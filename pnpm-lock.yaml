@@ -31,7 +31,7 @@ importers:
         version: 0.8.1
       '@pulumi/digitalocean':
         specifier: ^4.75.0
-        version: 4.86.0(typescript@7.0.2)
+        version: 4.87.0(typescript@7.0.2)
       '@pulumi/hcloud':
         specifier: ^1.44.0
         version: 1.44.0(typescript@7.0.2)
@@ -985,8 +985,8 @@ packages:
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
-  '@pulumi/digitalocean@4.86.0':
-    resolution: {integrity: sha512-DS3C146vD+ye3OFjg6sOIHUCZvO+HKycaCcdzkDcGEK3i9nCu8oGh7uCG7dADNuBnKA/kxjs7ZpE2egoGEEjlw==}
+  '@pulumi/digitalocean@4.87.0':
+    resolution: {integrity: sha512-sgVFwjxPb2gLZbedgxmeyzoQYMKC15snyfcIqRl+s/vM93VbsB6wW6YJQ9vKGznAr1HM+LT1wFXJLnYOt/Va+Q==}
 
   '@pulumi/hcloud@1.44.0':
     resolution: {integrity: sha512-AA5gWIqksjmv0x+UoxE+f5+KwyrJvtRhduOsMbevJJZ8Co08RHP6WeYD8oE6jxewyWwnrqoeVjsfl7KVv0LjZg==}
@@ -3908,7 +3908,7 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
-  '@pulumi/digitalocean@4.86.0(typescript@7.0.2)':
+  '@pulumi/digitalocean@4.87.0(typescript@7.0.2)':
     dependencies:
       '@pulumi/pulumi': 3.279.0(typescript@7.0.2)
     transitivePeerDependencies:
