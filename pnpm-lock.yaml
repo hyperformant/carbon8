@@ -46,7 +46,7 @@ importers:
         version: 1.64.0(typescript@7.0.2)
       opentype.js:
         specifier: ^2.0.0
-        version: 2.0.0
+        version: 2.0.1
       protobufjs:
         specifier: ^8.8.0
         version: 8.8.1
@@ -2235,6 +2235,7 @@ packages:
   marked-terminal@7.3.0:
     resolution: {integrity: sha512-t4rBvPsHc57uE/2nJOLmMbZCQ4tgAccAED3ngXQqW6g+TxA488JzJ+FK3lQkzBQOI1mRV/r/Kq+1ZlJ4D0owQw==}
     engines: {node: '>=16.0.0'}
+    deprecated: Contains a bug, please upgrade to 7.3.1
     peerDependencies:
       marked: '>=1 <16'
 
@@ -2431,8 +2432,8 @@ packages:
     resolution: {integrity: sha512-1FlR+gjXK7X+AsAHso35MnyN5KqGwJRi/31ft6x0M194ht7S+rWAvd7PHss9xSKMzE0asv1pyIHaJYq+BbacAQ==}
     engines: {node: '>=12'}
 
-  opentype.js@2.0.0:
-    resolution: {integrity: sha512-kCyjv6xdDY1W/jLWZ/L3QhhTlKUqDZMQ5+Jdlw12b3dXkKNpYBqqlMMj0YDQPShWFTMwgZI1hG14kN3XUDSg/A==}
+  opentype.js@2.0.1:
+    resolution: {integrity: sha512-P4rQdJ4EY09DSqRk41cFK6Qo25bPVIZXOi23g4E9iJCTFXMsalX+QQfsaSepDAdGDmbO3LzYyF/ksiFDB9E+5Q==}
     hasBin: true
 
   oxc-parser@0.161.0:
@@ -5216,7 +5217,7 @@ snapshots:
     dependencies:
       mimic-fn: 4.0.0
 
-  opentype.js@2.0.0: {}
+  opentype.js@2.0.1: {}
 
   oxc-parser@0.161.0:
     dependencies:
