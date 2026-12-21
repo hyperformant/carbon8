@@ -43,7 +43,7 @@ importers:
         version: 3.280.0(typescript@7.0.2)
       '@pulumiverse/scaleway':
         specifier: ^1.64.0
-        version: 1.64.0(typescript@7.0.2)
+        version: 1.65.0(typescript@7.0.2)
       opentype.js:
         specifier: ^2.0.0
         version: 2.0.2
@@ -1006,8 +1006,8 @@ packages:
       typescript:
         optional: true
 
-  '@pulumiverse/scaleway@1.64.0':
-    resolution: {integrity: sha512-TjUKCsnGvCb/+JEThlkZUabJcBQj2Voiq68gkhVw4CP9+BdNdSJOAc+/SwBQkts+FTPZrLTHWr5Vr5rI8/oqxA==}
+  '@pulumiverse/scaleway@1.65.0':
+    resolution: {integrity: sha512-/3DGwAaVqWwREg3kFZj5TNQEKjfA9yRdwdZYS5NMI4nwgt2IAPl2hTljs2/TVOAEyYhxn0q46G1NPioz/H+LUA==}
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     resolution: {integrity: sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q==}
@@ -3963,7 +3963,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@pulumiverse/scaleway@1.64.0(typescript@7.0.2)':
+  '@pulumiverse/scaleway@1.65.0(typescript@7.0.2)':
     dependencies:
       '@pulumi/pulumi': 3.280.0(typescript@7.0.2)
     transitivePeerDependencies:
