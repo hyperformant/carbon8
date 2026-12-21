@@ -34,7 +34,7 @@ importers:
         version: 4.87.0(typescript@7.0.2)
       '@pulumi/hcloud':
         specifier: ^1.44.0
-        version: 1.44.0(typescript@7.0.2)
+        version: 1.45.0(typescript@7.0.2)
       '@pulumi/linode':
         specifier: ^6.4.0
         version: 6.10.0(typescript@7.0.2)
@@ -988,8 +988,8 @@ packages:
   '@pulumi/digitalocean@4.87.0':
     resolution: {integrity: sha512-sgVFwjxPb2gLZbedgxmeyzoQYMKC15snyfcIqRl+s/vM93VbsB6wW6YJQ9vKGznAr1HM+LT1wFXJLnYOt/Va+Q==}
 
-  '@pulumi/hcloud@1.44.0':
-    resolution: {integrity: sha512-AA5gWIqksjmv0x+UoxE+f5+KwyrJvtRhduOsMbevJJZ8Co08RHP6WeYD8oE6jxewyWwnrqoeVjsfl7KVv0LjZg==}
+  '@pulumi/hcloud@1.45.0':
+    resolution: {integrity: sha512-5VlL38722UqXR+myRpBd17SLUG2HJcZdYp4CKu6nIDmef1P4YuAAFNUmD0tTsgouErVhr3PuKh07Gd/gceri6A==}
 
   '@pulumi/linode@6.10.0':
     resolution: {integrity: sha512-KkVodMolPh1YbnbXb297J8O38l/rE6lTkJRVLboD3SoIYtmizLkFeugsgfnRTPAO4qdr3FI87TDbDbkqyhhEqA==}
@@ -3916,7 +3916,7 @@ snapshots:
       - ts-node
       - typescript
 
-  '@pulumi/hcloud@1.44.0(typescript@7.0.2)':
+  '@pulumi/hcloud@1.45.0(typescript@7.0.2)':
     dependencies:
       '@pulumi/pulumi': 3.280.0(typescript@7.0.2)
     transitivePeerDependencies:
