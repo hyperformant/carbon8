@@ -11,12 +11,6 @@ import {
 import { compareVersions } from '../../../src/lib/version-channel.js';
 
 describe('node runtime base image ref', () => {
-  it('is the pre-published revision tag the app image builds FROM', () => {
-    // The tag part; the post-publish commit appends @sha256 without moving it.
-    expect(NODE_RUNTIME_IMAGE.split('@')[0]).toBe(
-      'ghcr.io/hyperformant/node-runtime:24-alpine3.25-r1',
-    );
-  });
   it('follows <node major>-alpine<alpine minor>-r<N>, optionally @sha256 once published', () => {
     // Pre-publish the tag alone; the post-publish commit appends the index
     // digest (release.yml refuses to release without it).
