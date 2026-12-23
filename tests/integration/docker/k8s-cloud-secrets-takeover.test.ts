@@ -419,7 +419,7 @@ describe.skipIf(SKIPPED)(
             const secret = read(namespace, name);
             expect(secret.data).toEqual(stringData);
             // Both applied every key; the values are the CLI's.
-            expect(secret.managers.sort()).toEqual(['vctest-other:Apply', 'carbon8-cli:Apply']);
+            expect(secret.managers.sort()).toEqual(['carbon8-cli:Apply', 'vctest-other:Apply']);
           }
           // The other owner's value was the one in effect.
           expect(restarted()).toEqual(READERS[providerId]);
