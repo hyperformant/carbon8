@@ -23,8 +23,9 @@ describe('node runtime base image ref', () => {
 describe('db image ref', () => {
   it('is the pre-published multi-arch tag (no project/sha/timestamp)', () => {
     expect(DB_IMAGE).toBe('ghcr.io/hyperformant/postgres');
-    expect(DB_IMAGE_TAG).toBe('17.12-walg3.0.9-r2');
-    expect(dbImageRef()).toBe('ghcr.io/hyperformant/postgres:17.12-walg3.0.9-r2');
+    // The tag's parts are checked against the Dockerfile in walg-dockerfile-arch.test.ts.
+    expect(DB_IMAGE_TAG).toMatch(/^\d+\.\d+-walg\d+\.\d+\.\d+-r[1-9]\d*$/);
+    expect(dbImageRef()).toBe(`ghcr.io/hyperformant/postgres:${DB_IMAGE_TAG}`);
   });
 });
 
