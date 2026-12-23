@@ -41,6 +41,7 @@ describe('the temp-dir census', () => {
       ['carbon8-pulumi-c3d4', 'dir'],
       ['node-compile-cache', 'dir'],
       ['tsx-1000', 'dir'],
+      ['tsx-cache-1000', 'dir'],
       ['vc-deploy-bundle-x1', 'dir'],
       ['carbon8-1000/delta-1', 'dir'],
       ['carbon8-1001', 'dir'],
