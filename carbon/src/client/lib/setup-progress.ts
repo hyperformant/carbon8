@@ -29,13 +29,7 @@ export interface SetupFlags {
 }
 
 export type SetupStepId =
-  | 'create'
-  | 'customize'
-  | 'email'
-  | 'oauth'
-  | 'analytics'
-  | 'payments'
-  | 'deploy';
+  'create' | 'customize' | 'email' | 'oauth' | 'analytics' | 'payments' | 'deploy';
 
 /** Icon key resolved to a Tabler icon in the component. */
 export type SetupIcon = 'sparkles' | 'paint' | 'mail' | 'key' | 'chart' | 'card' | 'rocket';

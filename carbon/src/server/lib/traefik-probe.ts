@@ -33,8 +33,7 @@ export const TRAEFIK_HEALTH_URL = isKubernetes
     : `http://localhost:${devTraefikPort()}/`;
 
 export type TraefikProbe =
-  | { ok: true; latencyMs: number }
-  | { ok: false; latencyMs: number; error: string };
+  { ok: true; latencyMs: number } | { ok: false; latencyMs: number; error: string };
 
 /** Whether an HTTP status is Traefik answering (see the module comment). */
 export function isTraefikAnswer(status: number): boolean {
