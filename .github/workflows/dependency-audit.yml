@@ -1,0 +1,50 @@
+name: Dependency audit
+
+# Nightly, the same audit gates a pull request meets, run with no pull request:
+# an advisory published against a lockfile nobody touched turns this red, and a
+# red scheduled run opens an issue (ci-failure-issue.yml). Nothing is
+# installed, so no package's install script runs: both audits read the
+# lockfile only. The thresholds are the gates' own; do not loosen them here.
+# Why: docs/decisions/2026-12-23-bundled-services-supply-chain-and-ci.md
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    name: The CLI's lockfile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+      - name: Audit pnpm-lock.yaml (high and critical fail)
+        run: pnpm audit --audit-level high
+
+  template:
+    name: The lockfile every project ships
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+      # The Template Tests job's gate (test.yml), unchanged.
+      - name: Audit the shipped lockfile
+        working-directory: carbon
+        run: node ../scripts/audit-shipped-lockfile.mjs

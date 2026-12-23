@@ -42,6 +42,8 @@ function pinnedMajor(): number {
  */
 const PNPM_WORKFLOWS: Record<string, string[]> = {
   // matrix (one per provider leg, but they share one job template) + publish-perf.
+  // cli audits the root lockfile; template audits carbon's with npm.
+  [join('.github', 'workflows', 'dependency-audit.yml')]: [ROOT_PKG],
   [join('.github', 'workflows', 'docker-newest.yml')]: [ROOT_PKG],
   [join('.github', 'workflows', 'e2e-residue-audit.yml')]: [ROOT_PKG],
   [join('.github', 'workflows', 'e2e-us-perf.yml')]: [ROOT_PKG, ROOT_PKG],
@@ -62,6 +64,7 @@ const NON_PNPM_WORKFLOWS = [
   join('.github', 'workflows', 'dependabot-auto-merge.yml'),
   join('.github', 'workflows', 'cleanup-db-image-dev.yml'),
   join('.github', 'workflows', 'ci-failure-issue.yml'),
+  join('.github', 'workflows', 'image-scan.yml'),
   join('.github', 'workflows', 'mirror-images.yml'),
   join('.github', 'workflows', 'native-multiarch-image.yml'),
   join('.github', 'workflows', 'publish-db-image-dev.yml'),

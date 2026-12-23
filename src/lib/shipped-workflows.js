@@ -30,6 +30,7 @@ export const SHIPPED_WORKFLOWS = Object.freeze({
     'sha256:f8617883e836bd21324728d9f47faee64b62a2dddcc77aecb56edb0576910a71', // deploy-branch runs only where configure cicd set CARBON8_GITOPS 2026-12-01
     'sha256:631d5230ab9ea8e189357e88d7a22726a096c204f82c3c503ca68da7d6325efe', // no per-environment build args 2026-12-02
     'sha256:c69ca2b9e1a67bc47d1cc0a42e009d78de632d89973a17f1ccf9d4d3a12d3b22', // renamed to carbon8-build.yml 2026-12-06
+    'sha256:af25b0d4d1dee02bcab3a27a925ffce3785fecfd07541a5e35e1a77d496611a1', // actions pinned by commit, no persisted credentials 2026-12-23
   ]),
 });
 
