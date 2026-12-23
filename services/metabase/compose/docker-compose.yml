@@ -12,7 +12,7 @@ services:
       - ./volumes/db/metabase-init.sh:/docker-entrypoint-initdb.d/zz-metabase-init.sh:Z
 
   metabase:
-    image: metabase/metabase:v0.65.3.4@sha256:e8f38a6d846accfdd44cf8f31d9fb50648162ddf22daf469dac3a1e4727a7657
+    image: metabase/metabase:v0.65.9.3@sha256:d5538bcfce46b303b477d09cd84003ed39c9b67138b05a01c1d8a0441bcd357e
     container_name: "{{PROJECT_NAME}}-metabase"
     restart: unless-stopped
     ports:
