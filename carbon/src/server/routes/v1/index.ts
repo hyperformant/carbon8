@@ -585,9 +585,9 @@ v1Routes.get('/organizations/:orgId/members', async (c) => {
 // or already has a pending invite, so the route is no account oracle; both
 // branches do the same database work. The invitee joins only by accepting
 // (POST /invitations/:id/accept).
-// SECURITY: per-user (and per-org path) cap on invites; createRateLimiter keys
-// by user id once the session middleware has run.
-const inviteLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20 });
+// SECURITY: 20 invites an hour per user across every org (fixed scope, so
+// creating orgs buys no fresh budget); keyed by user id after the session.
+const inviteLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20, scope: 'org-invite' });
 
 v1Routes.post('/organizations/:orgId/members', inviteLimiter, async (c) => {
   const user = c.get('user');
