@@ -116,7 +116,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
-    "@semantic-release/github": "^12.0.9",
+    "@semantic-release/github": "^13.0.2",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.4.0",
     "@vitest/coverage-v8": "^5.0.5",
