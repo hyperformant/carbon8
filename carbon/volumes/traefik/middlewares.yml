@@ -17,6 +17,25 @@ http:
           - "127.0.0.1/32"
           - "::1/128"
 
+    # Edge limits on the app's catch-all route, the same as k8s
+    # (k8s/base/traefik/middleware.yaml): at most 50 requests in flight and
+    # 50 a second (bursts to 100) per client. Traefik is the edge (published
+    # ports), so the remote address is the client; IPv6 counts per /64. The
+    # app's own limits (src/server/lib/rate-limiter.ts) sit behind these.
+    edge-in-flight:
+      inFlightReq:
+        amount: 50
+        sourceCriterion:
+          ipStrategy:
+            ipv6Subnet: 64
+    edge-rate-limit:
+      rateLimit:
+        average: 50
+        burst: 100
+        sourceCriterion:
+          ipStrategy:
+            ipv6Subnet: 64
+
     # Strip identity headers from client requests before ForwardAuth sets real values.
     # Prevents spoofing if a request bypasses Traefik or hits the service directly.
     # (authResponseHeaders below already overwrites these from the auth response;

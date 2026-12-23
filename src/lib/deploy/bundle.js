@@ -311,10 +311,12 @@ export function renderTraefikRoutes({ domain, features = {} }) {
       middlewares: ['redirect-to-https'],
       service: 'app',
     },
+    // Per-client edge limits (middlewares.yml), as on the k8s app route.
     app: {
       rule: host,
       priority: 1,
       entryPoints: ['websecure'],
+      middlewares: ['edge-in-flight', 'edge-rate-limit'],
       service: 'app',
       tls: { certResolver: 'letsencrypt' },
     },
