@@ -51,6 +51,19 @@ describe('version-channel workflow', () => {
     expect(Object.keys(workflow.on).sort()).toEqual(['schedule', 'workflow_dispatch']);
   });
 
+  // Its imports reach undici (fetch-retry.js): without an install it fails at
+  // load, every night.
+  it('installs dependencies before every step that runs the script', () => {
+    for (const [name, job] of Object.entries(jobs)) {
+      const steps = job.steps ?? [];
+      const script = steps.findIndex((s) => s.run?.includes('scripts/version-channel.mjs'));
+      if (script === -1) continue;
+      const install = steps.findIndex((s) => s.run === 'pnpm install');
+      expect(install, name).toBeGreaterThan(-1);
+      expect(install, name).toBeLessThan(script);
+    }
+  });
+
   it('runs one at a time', () => {
     expect(workflow.concurrency.group).toBe('version-channel');
   });
