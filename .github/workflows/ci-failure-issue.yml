@@ -74,10 +74,11 @@ jobs:
             exit 0
           fi
 
-          # The first error lines, without colour codes; a log that cannot be
+          # The first error lines, without colour codes (gh prints the escape
+          # as a raw byte or as the two characters ^[); a log that cannot be
           # read still gets the issue.
           errors=$(gh run view "$RUN_ID" --log-failed 2>/dev/null \
-            | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' \
+            | sed -E 's/(\x1b|\^\[)\[[0-9;]*[A-Za-z]//g' \
             | grep -E '##\[error\]|FAIL|Error' | head -n 20 || true)
           # shellcheck disable=SC2016 # the backticks are a Markdown fence
           body=$(printf '%s run %s (%s) on commit %s.\n\nRun: %s\n\n```\n%s\n```\n' \
