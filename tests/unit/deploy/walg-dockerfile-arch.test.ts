@@ -19,21 +19,21 @@ import { DB_IMAGE_TAG } from '../../../src/lib/images.js';
 import { escapeRegExp } from '../../_shared/regexp.js';
 import { REPO_ROOT, readRepoFile, sourceFiles } from '../../_shared/source-files.js';
 
+const WALG_BUILDER = join('docker', 'wal-g', 'Dockerfile');
+const DB_IMAGE_DOCKERFILE = join('docker', 'postgres-walg', 'Dockerfile');
 const WALG_VERSION = 'v3.0.9';
 const WALG_IMAGE = `ghcr.io/hyperformant/wal-g:${WALG_VERSION.slice(1)}`;
-// postgres:<major>.<minor>-alpine<alpine>, by multi-arch index digest.
-const PG_BASE = 'postgres:17.12-alpine3.24';
-const PG_BASE_DIGEST = 'sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73';
+// The base is whatever Dependabot last pinned (postgres:<major>.<minor>-
+// alpine<alpine>@<index digest>); the checks below hold every other site to it.
+const PG_BASE_REF =
+  readRepoFile(DB_IMAGE_DOCKERFILE).match(/^FROM (postgres:\S+) AS pg_cron$/m)?.[1] ?? '';
 /** The server version in the pin above: `17.12`. */
-const PG_VERSION = PG_BASE.split(':')[1].replace(/-alpine.*$/, '');
+const PG_VERSION = PG_BASE_REF.match(/^postgres:(\d+\.\d+)-alpine/)?.[1] ?? '';
 // The base image's own GOSU_VERSION, restated in the last stage. Read it from
 // the new base on every bump: `docker buildx imagetools inspect <base> --format
 // '{{json .Image}}'`.
 const GOSU_VERSION = '1.20';
 const PG_CRON_VERSION = '1.6.8';
-
-const WALG_BUILDER = join('docker', 'wal-g', 'Dockerfile');
-const DB_IMAGE_DOCKERFILE = join('docker', 'postgres-walg', 'Dockerfile');
 
 // Dot-dirs are skipped wholesale (.git, .claude/worktrees — which would
 // otherwise re-walk a whole copy of the repo — .turbo, …) alongside build and
@@ -114,11 +114,10 @@ describe(`${DB_IMAGE_DOCKERFILE} is the one db image`, () => {
   const lastFrom = instructions.findLastIndex((i) => /^FROM\b/.test(i));
   const scratchStage = instructions.slice(lastFrom);
 
-  it(`both postgres stages are FROM ${PG_BASE} pinned by the same digest`, () => {
+  it('both postgres stages are FROM one postgres Alpine ref pinned by digest', () => {
+    expect(PG_BASE_REF).toMatch(/^postgres:\d+\.\d+-alpine\d+\.\d+@sha256:[a-f0-9]{64}$/);
     expect(pgFroms).toHaveLength(2);
-    for (const from of pgFroms) {
-      expect(from.split(/\s+/)[1]).toBe(`${PG_BASE}@${PG_BASE_DIGEST}`);
-    }
+    for (const from of pgFroms) expect(from.split(/\s+/)[1]).toBe(PG_BASE_REF);
   });
 
   it('the db stage is named `db` and the last stage is FROM scratch, copying db whole', () => {
