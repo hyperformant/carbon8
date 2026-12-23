@@ -16,9 +16,7 @@ export const OBSERVABILITY_CHECK_NAMES = [
 ] as const;
 
 export type ObservabilityStepPlan =
-  | { kind: 'off' }
-  | { kind: 'run' }
-  | { kind: 'skip'; reason: string };
+  { kind: 'off' } | { kind: 'run' } | { kind: 'skip'; reason: string };
 
 const PILOT_LIGHT_OBSERVABILITY_SKIP_REASON =
   'k8s-ha pilot-light design: the standby never installs observability, so the ' +

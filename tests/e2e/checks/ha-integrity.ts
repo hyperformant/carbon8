@@ -227,8 +227,7 @@ export interface DbIncarnation {
 }
 
 export type IncarnationRead =
-  | { ok: true; incarnation: DbIncarnation }
-  | { ok: false; error: string };
+  { ok: true; incarnation: DbIncarnation } | { ok: false; error: string };
 
 export function buildDbIncarnationCommand(mode: DeployMode, projectName: string): string {
   if (isComposeTier(mode)) {

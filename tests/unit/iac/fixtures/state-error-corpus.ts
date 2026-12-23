@@ -13,11 +13,7 @@
 export type StatePhase = 'pre-mutation' | 'post-mutation' | 'unknown';
 
 export type StateRecovery =
-  | 'retry-in-place'
-  | 'reread-outputs'
-  | 'guarded-rerun'
-  | 'verify-and-continue'
-  | 'fail';
+  'retry-in-place' | 'reread-outputs' | 'guarded-rerun' | 'verify-and-continue' | 'fail';
 
 export type StateCause =
   | 'throttle'

@@ -74,7 +74,19 @@ jobs:
         with:
           ref: channel
           path: published
-      # scripts/version-channel.mjs has no dependencies, so no install step.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+
+      # The script runs the CLI's own modules, which import undici.
+      - name: Install dependencies
+        run: pnpm install
+
       - id: plan
         name: Plan
         run: node scripts/version-channel.mjs plan published
@@ -175,6 +187,18 @@ jobs:
         with:
           ref: channel
           path: published
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install
 
       # The CLI's own validator, once more, on what is about to go out, for
       # every release the lists serve.
