@@ -14,9 +14,8 @@
  * shape releases up to v0.55.2 read.
  * Why: docs/decisions/2026-12-02-every-released-cli-keeps-its-own-minor-s-patches-after-main.md
  *
- * Dependency-free apart from images.js and deploy/tier-registry.js (which
- * imports nothing): scripts/version-channel.mjs runs this validator on what
- * it is about to publish, in a CI job with no install step.
+ * scripts/version-channel.mjs runs this validator on what it is about to
+ * publish, so its CI jobs install dependencies (fetch-retry.js needs undici).
  */
 
 import { isK8sTier, tierOrNull } from './deploy/tier-registry.js';
