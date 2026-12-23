@@ -306,6 +306,66 @@ export const memberships = pgTable(
   ]
 );
 
+// A pending invitation to join an organization, by email. The invitee becomes
+// a member only by accepting it (routes/v1, as the signed-in owner of that
+// email), so adding someone needs their consent and the invite route never
+// says whether the email has an account. One row per (org, email): a
+// re-invite while it is pending changes nothing. Accepting or declining
+// deletes the row; an expired one is refreshed by the next invite.
+// Only the org's owners and admins see or write them under RLS; the invitee's
+// side goes through the server, which checks the email itself.
+export const organizationInvitations = pgTable(
+  'organization_invitations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id').notNull(),
+    email: text('email').notNull(),
+    role: text('role').default('MEMBER').notNull(),
+    invitedBy: uuid('invited_by'),
+    expiresAt: timestamp('expires_at', tz).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('organization_invitations_role_check', sql`role IN ('ADMIN', 'MEMBER')`),
+    check('organization_invitations_email_check', sql`email = lower(email)`),
+    foreignKey({
+      name: 'organization_invitations_organization_id_fkey',
+      columns: [t.organizationId],
+      foreignColumns: [organizations.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'organization_invitations_invited_by_fkey',
+      columns: [t.invitedBy],
+      foreignColumns: [user.id],
+    }).onDelete('set null'),
+    // Leads with organization_id, so it is also the org lookup index.
+    unique('organization_invitations_organization_id_email_key').on(t.organizationId, t.email),
+    index('idx_organization_invitations_email').on(t.email),
+    index('idx_organization_invitations_invited_by').on(t.invitedBy),
+    pgPolicy('Admins can view invitations', {
+      for: 'select',
+      using: sql`organization_id IN (SELECT get_user_admin_org_ids())`,
+    }),
+    // Owner is transferred, never invited; the inviter is always the caller.
+    pgPolicy('Admins can invite non-owner members', {
+      for: 'insert',
+      withCheck: sql`organization_id IN (SELECT get_user_admin_org_ids())
+    AND role IN ('ADMIN', 'MEMBER') AND invited_by = (SELECT app.user_id())`,
+    }),
+    pgPolicy('Admins can refresh invitations', {
+      for: 'update',
+      using: sql`organization_id IN (SELECT get_user_admin_org_ids())`,
+      withCheck: sql`organization_id IN (SELECT get_user_admin_org_ids())
+    AND role IN ('ADMIN', 'MEMBER') AND invited_by = (SELECT app.user_id())`,
+    }),
+    pgPolicy('Admins can revoke invitations', {
+      for: 'delete',
+      using: sql`organization_id IN (SELECT get_user_admin_org_ids())`,
+    }),
+  ]
+);
+
 // ---------------------------------------------------------------------------
 // Billing (Stripe)
 // ---------------------------------------------------------------------------

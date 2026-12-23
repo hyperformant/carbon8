@@ -272,6 +272,19 @@
     },
     {
       "schema": "public",
+      "name": "organization_invitations",
+      "kind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "acl": [
+        "app_service=arwd/postgres",
+        "app_user=arwd/postgres",
+        "postgres=arwdDxtm/postgres"
+      ]
+    },
+    {
+      "schema": "public",
       "name": "organizations",
       "kind": "r",
       "owner": "postgres",
@@ -1569,6 +1582,94 @@
     },
     {
       "schema": "public",
+      "table": "organization_invitations",
+      "position": 1,
+      "name": "id",
+      "type": "uuid",
+      "not_null": true,
+      "default": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "position": 2,
+      "name": "organization_id",
+      "type": "uuid",
+      "not_null": true,
+      "default": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "position": 3,
+      "name": "email",
+      "type": "text",
+      "not_null": true,
+      "default": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "position": 4,
+      "name": "role",
+      "type": "text",
+      "not_null": true,
+      "default": "'MEMBER'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "position": 5,
+      "name": "invited_by",
+      "type": "uuid",
+      "not_null": false,
+      "default": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "position": 6,
+      "name": "expires_at",
+      "type": "timestamp with time zone",
+      "not_null": true,
+      "default": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "position": 7,
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "not_null": true,
+      "default": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "position": 8,
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "not_null": true,
+      "default": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
       "table": "organizations",
       "position": 1,
       "name": "id",
@@ -2396,6 +2497,48 @@
     },
     {
       "schema": "public",
+      "table": "organization_invitations",
+      "name": "organization_invitations_email_check",
+      "type": "c",
+      "definition": "CHECK ((email = lower(email)))"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "organization_invitations_invited_by_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (invited_by) REFERENCES \"user\"(id) ON DELETE SET NULL"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "organization_invitations_organization_id_email_key",
+      "type": "u",
+      "definition": "UNIQUE (organization_id, email)"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "organization_invitations_organization_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "organization_invitations_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "organization_invitations_role_check",
+      "type": "c",
+      "definition": "CHECK ((role = ANY (ARRAY['ADMIN'::text, 'MEMBER'::text])))"
+    },
+    {
+      "schema": "public",
       "table": "organizations",
       "name": "organizations_pkey",
       "type": "p",
@@ -2741,6 +2884,30 @@
       "table": "notifications",
       "name": "notifications_pkey",
       "definition": "CREATE UNIQUE INDEX notifications_pkey ON public.notifications USING btree (id)"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "idx_organization_invitations_email",
+      "definition": "CREATE INDEX idx_organization_invitations_email ON public.organization_invitations USING btree (email)"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "idx_organization_invitations_invited_by",
+      "definition": "CREATE INDEX idx_organization_invitations_invited_by ON public.organization_invitations USING btree (invited_by)"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "organization_invitations_organization_id_email_key",
+      "definition": "CREATE UNIQUE INDEX organization_invitations_organization_id_email_key ON public.organization_invitations USING btree (organization_id, email)"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "organization_invitations_pkey",
+      "definition": "CREATE UNIQUE INDEX organization_invitations_pkey ON public.organization_invitations USING btree (id)"
     },
     {
       "schema": "public",
@@ -3160,6 +3327,54 @@
     },
     {
       "schema": "public",
+      "table": "organization_invitations",
+      "name": "Admins can invite non-owner members",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "INSERT",
+      "using": null,
+      "with_check": "((organization_id IN ( SELECT get_user_admin_org_ids() AS get_user_admin_org_ids)) AND (role = ANY (ARRAY['ADMIN'::text, 'MEMBER'::text])) AND (invited_by = ( SELECT app.user_id() AS user_id)))"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "Admins can refresh invitations",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "UPDATE",
+      "using": "(organization_id IN ( SELECT get_user_admin_org_ids() AS get_user_admin_org_ids))",
+      "with_check": "((organization_id IN ( SELECT get_user_admin_org_ids() AS get_user_admin_org_ids)) AND (role = ANY (ARRAY['ADMIN'::text, 'MEMBER'::text])) AND (invited_by = ( SELECT app.user_id() AS user_id)))"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "Admins can revoke invitations",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "DELETE",
+      "using": "(organization_id IN ( SELECT get_user_admin_org_ids() AS get_user_admin_org_ids))",
+      "with_check": null
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "Admins can view invitations",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "SELECT",
+      "using": "(organization_id IN ( SELECT get_user_admin_org_ids() AS get_user_admin_org_ids))",
+      "with_check": null
+    },
+    {
+      "schema": "public",
       "table": "organizations",
       "name": "Authenticated users can create organizations",
       "permissive": "PERMISSIVE",
@@ -3453,6 +3668,13 @@
       "name": "notifications_updated_at",
       "enabled": "O",
       "definition": "CREATE TRIGGER notifications_updated_at BEFORE UPDATE ON public.notifications FOR EACH ROW EXECUTE FUNCTION update_updated_at()"
+    },
+    {
+      "schema": "public",
+      "table": "organization_invitations",
+      "name": "organization_invitations_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER organization_invitations_updated_at BEFORE UPDATE ON public.organization_invitations FOR EACH ROW EXECUTE FUNCTION update_updated_at()"
     },
     {
       "schema": "public",

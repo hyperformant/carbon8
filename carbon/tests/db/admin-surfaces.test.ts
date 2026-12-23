@@ -601,7 +601,7 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
   });
 
   describe('organization members', () => {
-    it('invite by email finds the user (any case); the member list carries profile details', async () => {
+    it('an invite (any case) is accepted by the invitee; the member list carries profile details', async () => {
       const owner = await member('Owner');
       const invitee = await member('Invitee');
       const slug = `org-${randomUUID().slice(0, 8)}`;
@@ -615,19 +615,13 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
         { email: invitee.email.toUpperCase(), role: 'MEMBER' },
         owner.jar
       );
-      expect(added.status).toBe(201);
-      expect((await added.json()).member.user).toEqual({
-        id: invitee.id,
-        email: invitee.email,
-        name: 'Invitee',
-      });
+      expect(added.status).toBe(202);
+      expect(await added.json()).toEqual({ invited: true });
 
-      const missing = await post(
-        `/api/v1/organizations/${orgId}/members`,
-        { email: `nobody-${randomUUID()}@example.test`, role: 'MEMBER' },
-        owner.jar
-      );
-      expect(missing.status).toBe(404);
+      const pending = await (await get('/api/v1/invitations', invitee.jar)).json();
+      expect(pending.invitations).toHaveLength(1);
+      const accepted = await post(`/api/v1/invitations/${pending.invitations[0].id}/accept`, {}, invitee.jar);
+      expect(accepted.status).toBe(200);
 
       const list = await (await get(`/api/v1/organizations/${orgId}/members`, owner.jar)).json();
       const users = list.members.map((m: { user: unknown }) => m.user);

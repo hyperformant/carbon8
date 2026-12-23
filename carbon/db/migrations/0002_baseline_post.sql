@@ -254,6 +254,11 @@ CREATE TRIGGER memberships_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at();
 --> statement-breakpoint
+CREATE TRIGGER organization_invitations_updated_at
+  BEFORE UPDATE ON organization_invitations
+  FOR EACH ROW
+  EXECUTE FUNCTION update_updated_at();
+--> statement-breakpoint
 CREATE TRIGGER update_customers_updated_at
   BEFORE UPDATE ON customers
   FOR EACH ROW

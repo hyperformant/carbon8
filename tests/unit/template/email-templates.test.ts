@@ -14,12 +14,24 @@ describe('orgInviteEmail', () => {
     inviterName: 'Bob',
     organizationName: 'Acme Corp',
     role: 'ADMIN',
-    loginUrl: 'https://app.example.com/login',
+    hasAccount: true,
+    url: 'https://app.example.com/dashboard',
   };
 
-  it('returns correct subject with org name', () => {
+  // The org name is the inviter's own text: body only, never the subject.
+  it('keeps the org name out of the subject', () => {
     const { subject } = orgInviteEmail(params);
-    expect(subject).toContain('Acme Corp');
+    expect(subject).not.toContain('Acme Corp');
+  });
+
+  it('asks someone without an account to sign up first', () => {
+    const { html } = orgInviteEmail({
+      ...params,
+      hasAccount: false,
+      url: 'https://app.example.com/signup',
+    });
+    expect(html).toContain('Create an account');
+    expect(html).toContain('href="https://app.example.com/signup"');
   });
 
   it('contains inviter name', () => {
@@ -37,9 +49,9 @@ describe('orgInviteEmail', () => {
     expect(html).toContain('ADMIN');
   });
 
-  it('contains login URL as link', () => {
+  it('contains the link', () => {
     const { html } = orgInviteEmail(params);
-    expect(html).toContain('href="https://app.example.com/login"');
+    expect(html).toContain('href="https://app.example.com/dashboard"');
   });
 
   it('escapes HTML in the inviter and organization names', () => {

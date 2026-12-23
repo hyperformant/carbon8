@@ -15,22 +15,31 @@ export type Member = {
   } | null;
 };
 
-async function fetchMembers(orgId: string): Promise<Member[]> {
-  const data = await apiJson<{ members: Member[] }>(
+/** A pending invitation, listed only to the organization's owners and admins. */
+export type PendingInvitation = {
+  id: string;
+  email: string;
+  role: 'ADMIN' | 'MEMBER';
+  expiresAt: string;
+};
+
+async function fetchMembers(
+  orgId: string
+): Promise<{ members: Member[]; invitations: PendingInvitation[] }> {
+  return apiJson<{ members: Member[]; invitations: PendingInvitation[] }>(
     `/api/v1/organizations/${orgId}/members`,
     {},
     'Failed to fetch members'
   );
-  return data.members;
 }
 
-async function addMember(orgId: string, email: string, role: 'ADMIN' | 'MEMBER'): Promise<Member> {
-  const data = await apiJson<{ member: Member }>(
+// The server answers the same whether or not the email has an account.
+async function addMember(orgId: string, email: string, role: 'ADMIN' | 'MEMBER'): Promise<void> {
+  await apiJson<{ invited: true }>(
     `/api/v1/organizations/${orgId}/members`,
     { method: 'POST', body: { email, role } },
-    'Failed to add member'
+    'Failed to send the invitation'
   );
-  return data.member;
 }
 
 async function updateMemberRole(orgId: string, userId: string, role: MemberRole): Promise<void> {
@@ -93,7 +102,8 @@ export function useOrganizationMembers(orgId: string | undefined) {
   });
 
   return {
-    members: membersQuery.data ?? [],
+    members: membersQuery.data?.members ?? [],
+    invitations: membersQuery.data?.invitations ?? [],
     isLoading: membersQuery.isLoading,
     error: membersQuery.error,
     refetch: membersQuery.refetch,

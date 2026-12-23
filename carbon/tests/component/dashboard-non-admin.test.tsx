@@ -46,6 +46,7 @@ vi.mock('@/hooks/useNotifications', () => ({
 // fetch — docs-visibility gating has its own test.
 vi.mock('@/hooks/api', () => ({
   useDocsVisibility: () => ({ userDocsEnabled: true, apiDocsEnabled: true, isLoading: false }),
+  useInvitations: () => ({ invitations: [], verifyEmail: false, respond: {} }),
 }));
 
 import Dashboard from '@/pages/Dashboard';

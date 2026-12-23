@@ -109,6 +109,12 @@ await signUp('user@example.com', 'password', 'Jane Smith');
 
 The `name` parameter is stored in `user.name`.
 
+With SMTP set up, sign-up, password reset and sign-in answer the same whether or not an email already has an account, so nobody can use them to test which emails are registered. Without SMTP, sign-up signs the new user straight in and has to refuse an email that is taken, which tells the caller it exists; the rate limit on `/api/auth` is the only control then, so set up SMTP (`carbon8 configure`) before you open sign-up to the public.
+
+## Organization Invitations
+
+Owners and admins invite people to an organization by email (`POST /api/v1/organizations/:orgId/members`). The answer is always `202 { invited: true }`, whether or not the email has an account, and nobody joins until they accept: the invitee sees the invitation on their dashboard once signed in with that email (verified, when SMTP is set up) and accepts or declines it there. An invitation expires after 7 days; inviting the same email again while one is pending sends nothing new. Each user may send 20 invitations an hour per organization and own at most 10 organizations.
+
 ## Route Protection
 
 Two route guard components are defined in `App.tsx`:
