@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { auth } from '@server/auth';
-import { capImpersonationExpiry } from '@server/auth/impersonation';
+import { capSessionExpiry } from '@server/auth/impersonation';
 import { adminDb } from '@server/db/client';
 import { appSettings } from '@server/db/schema';
 import { __resetMfaSettingsCache } from '@server/lib/mfa-settings';
@@ -237,11 +237,11 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
           getSignedCookie: async () => rows[0].token,
         };
         const far = new Date(Date.now() + 7 * 24 * 3600_000);
-        expect(await capImpersonationExpiry({ expiresAt: far }, ctx)).toEqual({
+        expect(await capSessionExpiry({ expiresAt: far }, ctx)).toEqual({
           data: { expiresAt: rows[0].expires_at },
         });
         // No request at all (a server-side call): nothing to cap.
-        expect(await capImpersonationExpiry({ expiresAt: far }, null)).toBeUndefined();
+        expect(await capSessionExpiry({ expiresAt: far }, null)).toBeUndefined();
       });
 
       it('may not take sensitive actions (requireAal2 routes), even with MFA off', async () => {

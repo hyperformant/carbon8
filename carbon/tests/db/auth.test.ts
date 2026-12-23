@@ -364,14 +364,22 @@ describe.skipIf(!dbTestsEnabled)('auth (real database)', () => {
       expect((await signIn(email, PASSWORD, '203.0.113.23')).status).toBe(200);
     });
 
-    it('a successful sign-in clears the failures for that pair', async () => {
+    it("a successful sign-in clears the account's failures from every IP", async () => {
       const email = newEmail();
       const ip = '203.0.113.24';
       await signUp(email);
       for (let i = 0; i < 4; i++) await signIn(email, 'wrong-password', ip);
+      await signIn(email, 'wrong-password', '203.0.113.27');
       expect(await failureCount(email, ip)).toBe(4);
       expect((await signIn(email, PASSWORD, ip)).status).toBe(200);
       expect(await failureCount(email, ip)).toBe(0);
+      expect(await failureCount(email, '203.0.113.27')).toBe(0);
+    });
+
+    it('rejects a new password under 15 characters at sign-up', async () => {
+      const res = await signUp(newEmail(), 'fourteen-chars');
+      expect(res.status).toBe(400);
+      expect((await res.json()).code).toBe('PASSWORD_TOO_SHORT');
     });
 
     it('counts failures for an unknown email too, under the same generic 401', async () => {

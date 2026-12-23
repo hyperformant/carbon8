@@ -152,7 +152,7 @@ jobsRoutes.post('/trigger', async (c) => {
 
     try {
       if (body.jobName === 'cleanup-login-attempts') {
-        await adminDb.execute(sql`select public.cleanup_old_login_attempts(${24}::integer)`);
+        await adminDb.execute(sql`select public.cleanup_old_login_attempts(${720}::integer)`);
       } else if (body.jobName === 'cleanup-expired-notifications') {
         await adminDb
           .delete(notifications)

@@ -23,6 +23,10 @@ export interface AuthSettings {
       microsoft: boolean;
     };
     magicLinkEnabled?: boolean;
+    /** false when SIGNUP_ENABLED=false: no self-service accounts. */
+    signUpEnabled?: boolean;
+    /** Cloudflare Turnstile site key, or null when the challenge is off. */
+    turnstileSiteKey?: string | null;
   } | null;
 }
 

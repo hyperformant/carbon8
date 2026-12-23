@@ -368,10 +368,14 @@ describe('Auth: only the in-process auth exists, and it is not permissive', () =
     expect(authConfig).toContain('disableCSRFCheck: false');
   });
 
-  it('a password minimum length (>=8) is set', () => {
-    const m = authConfig.match(/minPasswordLength:\s*(\d+)/);
-    expect(m, 'minPasswordLength missing in src/server/auth/index.ts').not.toBeNull();
-    expect(Number(m?.[1])).toBeGreaterThanOrEqual(8);
+  it('passwords need at least 15 characters and may have 64 or more (NIST SP 800-63B-4)', () => {
+    expect(authConfig).toMatch(/minPasswordLength:\s*MIN_PASSWORD_LENGTH/);
+    expect(authConfig).toMatch(/maxPasswordLength:\s*MAX_PASSWORD_LENGTH/);
+    const policy = read('src/server/auth/password-policy.ts');
+    const min = Number(policy.match(/MIN_PASSWORD_LENGTH = (\d+)/)?.[1]);
+    const max = Number(policy.match(/MAX_PASSWORD_LENGTH = (\d+)/)?.[1]);
+    expect(min).toBeGreaterThanOrEqual(15);
+    expect(max).toBeGreaterThanOrEqual(64);
   });
 
   it('the TS comment strip removes comments but keeps code and URLs', () => {

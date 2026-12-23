@@ -137,6 +137,11 @@ class RedisStore implements RateLimitStore {
   isHealthy(): boolean {
     return this.healthy;
   }
+
+  /** The connection itself, for other short-lived shared counters. */
+  get redis(): Redis {
+    return this.client;
+  }
 }
 
 // =============================================================================
@@ -180,6 +185,11 @@ class HybridStore implements RateLimitStore {
   isHealthy(): boolean {
     return this.redisStore?.isHealthy() || this.memoryStore.isHealthy();
   }
+
+  /** The Redis connection while it is up, else null. */
+  healthyRedis(): Redis | null {
+    return this.redisStore?.isHealthy() ? this.redisStore.redis : null;
+  }
 }
 
 // =============================================================================
@@ -193,6 +203,11 @@ function getStore(): HybridStore {
     store = new HybridStore(env.REDIS_URL);
   }
   return store;
+}
+
+/** The rate limiter's Redis connection while it is up, else null (lib/security-events.ts). */
+export function sharedRedis(): Redis | null {
+  return getStore().healthyRedis();
 }
 
 // =============================================================================

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { AuthCardLayout } from '../components/auth/AuthCardLayout';
 import { syncAdminCookie, useAuth } from '../components/auth/AuthProvider';
 import { FormError } from '../components/auth/FormError';
+import { Turnstile } from '../components/auth/Turnstile';
 import { Button } from '../components/ui/button';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -12,6 +13,9 @@ import { authErrorKey } from '../lib/auth-errors';
 import { getSafeRedirect, leavesTheApp, performRedirect } from '../lib/safe-redirect';
 
 type OAuthProvider = 'google' | 'microsoft';
+
+const MIN_PASSWORD_LENGTH = 15;
+const MAX_PASSWORD_LENGTH = 128;
 
 const providerConfig: Record<OAuthProvider, { label: string; icon: React.ReactNode }> = {
   google: {
@@ -59,7 +63,7 @@ export default function Login() {
   const { data: authSettings } = useAuthSettings();
 
   // Default to signup mode if on /signup route
-  const [isSignUp, setIsSignUp] = useState(location.pathname === '/signup');
+  const [isSignUpRoute, setIsSignUpRoute] = useState(location.pathname === '/signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -85,10 +89,17 @@ export default function Login() {
           ? t('auth.oauthFailed')
           : '';
   const magicLinkEnabled = authSettings?.settings?.magicLinkEnabled ?? true;
+  // SIGNUP_ENABLED=false: /signup shows sign-in and nothing offers sign-up.
+  const signUpEnabled = authSettings?.settings?.signUpEnabled ?? true;
+  const signingUp = isSignUpRoute && signUpEnabled;
+  const siteKey = authSettings?.settings?.turnstileSiteKey ?? null;
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const captchaPending = !!siteKey && !captchaToken;
 
-  // Sync isSignUp state with route
+  // Sync isSignUpRoute state with route
   useEffect(() => {
-    setIsSignUp(location.pathname === '/signup');
+    setIsSignUpRoute(location.pathname === '/signup');
   }, [location.pathname]);
 
   // Redirect if already logged in. Await the ForwardAuth-cookie mint first:
@@ -118,11 +129,11 @@ export default function Login() {
 
       // On success the session lands in the AuthProvider, and the effect
       // above mints the admin cookie and redirects.
-      if (isSignUp) {
-        const { signedIn } = await signUp(email, password, name);
+      if (signingUp) {
+        const { signedIn } = await signUp(email, password, name, captchaToken);
         if (!signedIn) setVerificationSent(true);
       } else {
-        const { requiresMfa } = await signIn.email(email, password);
+        const { requiresMfa } = await signIn.email(email, password, captchaToken);
         if (requiresMfa) {
           // Second step, keeping the intended destination
           navigate(`/mfa-verify?redirect=${encodeURIComponent(safeRedirect)}`);
@@ -132,6 +143,7 @@ export default function Login() {
       setError(t(authErrorKey(err)));
     } finally {
       setLoading(false);
+      setCaptchaReset((n) => n + 1);
     }
   };
 
@@ -142,12 +154,13 @@ export default function Login() {
     setLoading(true);
 
     try {
-      await signIn.magicLink(email);
+      await signIn.magicLink(email, captchaToken);
       setMagicLinkSent(true);
     } catch (err) {
       setError(t(authErrorKey(err, 'auth.magicLinkFailed')));
     } finally {
       setLoading(false);
+      setCaptchaReset((n) => n + 1);
     }
   };
 
@@ -168,7 +181,7 @@ export default function Login() {
         <CardTitle className="text-2xl text-primary">
           {magicLinkSent || verificationSent
             ? t('auth.checkYourEmail')
-            : isSignUp
+            : signingUp
               ? t('auth.createAccount')
               : t('auth.signIn')}
         </CardTitle>
@@ -177,7 +190,7 @@ export default function Login() {
             ? t('auth.magicLinkSent', { email })
             : verificationSent
               ? t('auth.verificationSent', { email })
-              : isSignUp
+              : signingUp
                 ? t('auth.signUpDescription')
                 : t('auth.signInDescription')}
         </CardDescription>
@@ -212,7 +225,10 @@ export default function Login() {
                 required
                 autoFocus
               />
-              <Button type="submit" disabled={loading} className="w-full">
+              {siteKey && (
+                <Turnstile siteKey={siteKey} onToken={setCaptchaToken} resetKey={captchaReset} />
+              )}
+              <Button type="submit" disabled={loading || captchaPending} className="w-full">
                 {loading ? t('auth.sending') : t('auth.sendMagicLink')}
               </Button>
             </form>
@@ -234,7 +250,7 @@ export default function Login() {
               )}
               {error && <FormError>{error}</FormError>}
 
-              {isSignUp && (
+              {signingUp && (
                 <Input
                   type="text"
                   placeholder={t('auth.namePlaceholder')}
@@ -258,11 +274,14 @@ export default function Login() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                minLength={8}
+                // The server's rule (auth/password-policy.ts); sign-in takes any length.
+                minLength={signingUp ? MIN_PASSWORD_LENGTH : undefined}
+                maxLength={MAX_PASSWORD_LENGTH}
+                autoComplete={signingUp ? 'new-password' : 'current-password'}
               />
 
               <div className="flex justify-between items-center">
-                {magicLinkEnabled && !isSignUp && (
+                {magicLinkEnabled && !signingUp && (
                   <button
                     type="button"
                     onClick={() => setShowMagicLink(true)}
@@ -271,7 +290,7 @@ export default function Login() {
                     {t('auth.signInWithMagicLink')}
                   </button>
                 )}
-                {!isSignUp && (
+                {!signingUp && (
                   <Link
                     to="/forgot-password"
                     className="text-sm text-primary hover:underline ml-auto"
@@ -281,10 +300,14 @@ export default function Login() {
                 )}
               </div>
 
-              <Button type="submit" disabled={loading} className="w-full">
+              {siteKey && (
+                <Turnstile siteKey={siteKey} onToken={setCaptchaToken} resetKey={captchaReset} />
+              )}
+
+              <Button type="submit" disabled={loading || captchaPending} className="w-full">
                 {loading
                   ? t('common.loading')
-                  : isSignUp
+                  : signingUp
                     ? t('auth.signUp')
                     : t('auth.signInAction')}
               </Button>
@@ -324,16 +347,18 @@ export default function Login() {
               </>
             )}
 
-            <p className="text-center text-sm text-muted-foreground">
-              {isSignUp ? t('auth.alreadyHaveAccount') : t('auth.dontHaveAccount')}{' '}
-              <button
-                type="button"
-                onClick={() => navigate(isSignUp ? '/login' : '/signup')}
-                className="text-primary hover:underline font-medium cursor-pointer"
-              >
-                {isSignUp ? t('auth.signIn') : t('nav.signUp')}
-              </button>
-            </p>
+            {signUpEnabled && (
+              <p className="text-center text-sm text-muted-foreground">
+                {signingUp ? t('auth.alreadyHaveAccount') : t('auth.dontHaveAccount')}{' '}
+                <button
+                  type="button"
+                  onClick={() => navigate(signingUp ? '/login' : '/signup')}
+                  className="text-primary hover:underline font-medium cursor-pointer"
+                >
+                  {signingUp ? t('auth.signIn') : t('nav.signUp')}
+                </button>
+              </p>
+            )}
           </>
         )}
       </CardContent>

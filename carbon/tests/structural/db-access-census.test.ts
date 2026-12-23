@@ -39,6 +39,8 @@ const ADMIN_DB_ALLOWLIST: Record<string, string> = {
   'billing/records.ts': 'billing webhooks write customer and subscription rows (no user session)',
   'jobs/host-maintenance-email.ts':
     'server-only job: lists super admins and keeps its own record; takes a try-lock on a dedicated client',
+  'jobs/security-alert-email.ts':
+    'server-only job: keeps its own last-sent record in app_settings (no user session)',
   'lib/docs-settings.ts': 'reads app_settings.api_docs_enabled for the public API-docs gate',
   'lib/mfa-settings.ts': 'reads app_settings.mfa_enabled for the MFA gate',
   'middleware/crawler-tracking.ts': 'records anonymous crawler hits',

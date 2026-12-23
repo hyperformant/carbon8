@@ -71,7 +71,7 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 |-------|-------------|
 | `GET /api/health` | Liveness probe (no DB check, public) |
 | `GET /api/health/ready` | Readiness probe (checks DB connectivity, public) |
-| `GET/POST /api/auth/*` | In-process auth (Better Auth): sign-up, sign-in (with account lockout), sign-out, session, OAuth callbacks, email verification, password reset, magic link |
+| `GET/POST /api/auth/*` | In-process auth (Better Auth): sign-up, sign-in (with account lockout), sign-out, session, OAuth callbacks, email verification, password reset, magic link. Lockout, password, session, sign-up and Turnstile rules: `content/docs/authentication.mdx` |
 | `GET /api/v1/auth/settings` | Auth settings (enabled providers, MFA config) |
 | `GET /api/v1/me` | Current user info with memberships |
 | `GET/POST /api/v1/organizations` | List/create organizations (at most 10 owned per user) |
@@ -95,6 +95,7 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 | `POST/DELETE /api/v1/admin/forwardauth-cookie` | Mint/clear the `vc-admin-token` ForwardAuth cookie (super admin, aal2 while MFA is on) |
 | `GET/POST /api/v1/admin/notifications` | Manage notifications (super admin) |
 | `GET /api/v1/admin/stats` | Platform-wide stats (super admin) |
+| `GET /api/v1/admin/security-events` | Wrong passwords, 429s, 401s and 403s per minute, last hour (super admin) |
 | `GET /api/v1/admin/performance` | Service performance/health checks (super admin) |
 | `GET /api/v1/admin/crawlers` | AI/search crawler analytics, `?days=1..365` (super admin) |
 | `GET /api/v1/admin/jobs` | Background jobs and execution history (super admin) |
@@ -107,7 +108,7 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 | `GET /api/files/<key>` | 302 to a 5-minute signed download URL (404 unless you may read it) |
 | `GET /api/_internal/verify-role` | Traefik ForwardAuth |
 | `POST /api/webhooks/billing` | Billing webhook handler (Stripe/Paddle/Polar) |
-| `GET /api/docs` | Scalar API reference (dev only) |
+| `GET /api/docs` | Scalar API reference (dev only; the spec at `/api/openapi.json` is off in production until a super admin turns it on) |
 
 ### Authentication Flow
 

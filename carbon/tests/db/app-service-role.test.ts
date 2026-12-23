@@ -59,7 +59,6 @@ const ADMIN_DB_FUNCTIONS = [
   'admin_unlock_account',
   'check_account_lockout',
   'cleanup_old_login_attempts',
-  'clear_failed_logins',
   'get_cron_jobs',
   'get_locked_accounts',
   'record_failed_login',
@@ -183,8 +182,7 @@ describe.skipIf(!dbTestsEnabled)('app_service: the role the app connects as', ()
     const calls = [
       'select admin_unlock_account($1)',
       "select check_account_lockout($1, '127.0.0.1'::inet)",
-      'select public.cleanup_old_login_attempts(24)',
-      "select clear_failed_logins($1, '127.0.0.1'::inet)",
+      'select public.cleanup_old_login_attempts(720)',
       'select jobname from public.get_cron_jobs()',
       'select email from get_locked_accounts()',
       "select record_failed_login($1, '127.0.0.1'::inet)",
