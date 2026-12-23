@@ -73,7 +73,11 @@ const STATE_RECOVERY = {
  * @returns {string|null}
  */
 export function failingPulumiCommandVerb(message) {
-  const match = /command failed[^\n:]*:\s*(\S+)\s+(\S+)(?:\s+(\S+))?/i.exec(message || '');
+  // Global flags may come first: @pulumi/pulumi 3.281 puts --non-interactive
+  // before the verb (earlier SDKs appended it).
+  const match = /command failed[^\n:]*:\s*(\S+)(?:\s+--\S+)*\s+(\S+)(?:\s+(\S+))?/i.exec(
+    message || '',
+  );
   if (!match) return null;
   const [, binary, verb, sub] = match;
   // Guard against matching some other tool's "command failed" line.

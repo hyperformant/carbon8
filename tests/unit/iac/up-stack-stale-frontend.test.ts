@@ -249,6 +249,14 @@ describe('failingPulumiCommandVerb — which pulumi command 404d', () => {
     );
   });
 
+  it('skips the global flags @pulumi/pulumi 3.281 puts before the verb', async () => {
+    const { failingPulumiCommandVerb } = await import('../../../src/lib/iac/index.js');
+    const up = commandError('pulumi --non-interactive up --yes --stack e1').message;
+    expect(failingPulumiCommandVerb(up)).toBe('up');
+    const read = commandError('pulumi --non-interactive stack output --json --stack e1', 255);
+    expect(failingPulumiCommandVerb(read.message)).toBe('stack output');
+  });
+
   it('tolerates an absolute pulumi binary path (PULUMI_HOME installs)', async () => {
     const { failingPulumiCommandVerb } = await import('../../../src/lib/iac/index.js');
     const msg = commandError('/home/u/.pulumi/bin/pulumi up --yes --stack e1').message;

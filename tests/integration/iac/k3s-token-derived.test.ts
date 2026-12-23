@@ -252,7 +252,7 @@ describe.runIf(hasPulumi || process.env.CI)(
       // upStack made (the seal marker) or the backend's files. Non-vacuous:
       // the shim saw the ups, the backend holds the stack.
       const argv = readFileSync(argvLog, 'utf8');
-      expect(argv).toMatch(/^up\b/m);
+      expect(argv).toMatch(/^(?:--\S+ )*up\b/m);
       const ledgerFiles = existsSync(join(projectDir, '.carbon8'))
         ? filesUnder(join(projectDir, '.carbon8'))
         : [];

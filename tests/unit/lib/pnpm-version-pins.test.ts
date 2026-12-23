@@ -46,7 +46,7 @@ const PNPM_WORKFLOWS: Record<string, string[]> = {
   [join('.github', 'workflows', 'e2e-residue-audit.yml')]: [ROOT_PKG],
   [join('.github', 'workflows', 'e2e-us-perf.yml')]: [ROOT_PKG, ROOT_PKG],
   [join('.github', 'workflows', 'release.yml')]: [ROOT_PKG],
-  [join('.github', 'workflows', 'version-channel.yml')]: [ROOT_PKG],
+  [join('.github', 'workflows', 'version-channel.yml')]: [ROOT_PKG, ROOT_PKG, ROOT_PKG],
   // lint, unit, integration, engines-min, template. The Template Tests job
   // sets pnpm up only to run the CLI that creates its project; the project
   // itself installs and tests with npm (npm ships with the Node the action
@@ -61,6 +61,7 @@ const PNPM_WORKFLOWS: Record<string, string[]> = {
 const NON_PNPM_WORKFLOWS = [
   join('.github', 'workflows', 'dependabot-auto-merge.yml'),
   join('.github', 'workflows', 'cleanup-db-image-dev.yml'),
+  join('.github', 'workflows', 'ci-failure-issue.yml'),
   join('.github', 'workflows', 'mirror-images.yml'),
   join('.github', 'workflows', 'native-multiarch-image.yml'),
   join('.github', 'workflows', 'publish-db-image-dev.yml'),
