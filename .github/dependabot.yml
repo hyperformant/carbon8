@@ -4,6 +4,13 @@ updates:
   # Root CLI package
   - package-ecosystem: npm
     directory: /
+    # semantic-release 26 and @semantic-release/github 13 need Node >=26.13;
+    # we run Node 24 (.nvmrc). Drop this when .nvmrc moves to 26.
+    ignore:
+      - dependency-name: semantic-release
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@semantic-release/*"
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
       day: monday
