@@ -22,7 +22,7 @@ ARG NODE_IMAGE=node:24-alpine3.25@sha256:c20202e30389495313c0525dea9595a486ff2b0
 # supported for --from"); a stage built FROM the global ARG is the workaround.
 FROM ${NODE_IMAGE} AS node
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 RUN apk add --no-cache libstdc++ && \
     addgroup -g 1001 -S hono && \
