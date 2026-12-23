@@ -13,14 +13,14 @@
 // already has. Reset to -r1 when PostgreSQL or wal-g moves. The major stays 17:
 // data and wal-g backups do not cross majors, so 18 is a data migration.
 export const DB_IMAGE = 'ghcr.io/hyperformant/postgres';
-export const DB_IMAGE_TAG = '17.12-walg3.0.9-r2';
+export const DB_IMAGE_TAG = '17.12-walg3.0.9-r3';
 
 // sha256 fingerprint of docker/postgres-walg's inputs (every file there but
 // README.md; see tests/unit/deploy/db-image-fingerprint.test.ts for the exact
 // hashing). Changing any input fails that test until you bump the -r revision
 // in DB_IMAGE_TAG above AND paste the new hash here: a deliberate two-line edit.
 export const DB_IMAGE_INPUTS_SHA256 =
-  '7e256e8fb774322947b992de0c6ffe0e7caa8e2802df26a37095f8d8aea2e408';
+  'f8d2a28a946f27b2a41f17ac3a83ec42cbfb3d1b58389d2fab2a07fcd3726e96';
 
 /** @returns {string} e.g. "ghcr.io/hyperformant/postgres:17.12-walg3.0.9-r2" */
 export function dbImageRef() {
