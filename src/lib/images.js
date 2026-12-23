@@ -140,7 +140,7 @@ export function localComposeEnv(base = process.env) {
 // carbon/Dockerfile; release.yml checks both. `pnpm node:sync` rewrites the
 // major when .nvmrc moves; `pnpm node-runtime:build-local` builds a test tag.
 // biome-ignore format: publish-node-runtime-image.yml and scripts/sync-node-version.js read this declaration as one line
-export const NODE_RUNTIME_IMAGE = 'ghcr.io/hyperformant/node-runtime:24-alpine3.25-r1@sha256:d855ab0026603058e5184d27d0b8821bf813013ed2b3afcd876390abb26a6a54';
+export const NODE_RUNTIME_IMAGE = 'ghcr.io/hyperformant/node-runtime:24-alpine3.25-r2';
 
 // sha256 fingerprint of docker/node-runtime's inputs (every file there but
 // README.md; tests/unit/deploy/node-runtime-image-fingerprint.test.ts has the
@@ -148,7 +148,7 @@ export const NODE_RUNTIME_IMAGE = 'ghcr.io/hyperformant/node-runtime:24-alpine3.
 // fails that test until the hash AND the -r revision move together (and the
 // carbon/Dockerfile copy with them).
 export const NODE_RUNTIME_INPUTS_SHA256 =
-  '3ee6ab68e0b330762fe78bd8e6aca08275339248a7745be99c83d33e5d999978';
+  'e0dd47d9d6348c19100938c8ae246c19f90585d46843b6593772fdab3b243a8e';
 
 // Single source of truth for the pre-published carbon-autoscaler image
 // (src/autoscaler/). Built once per version by
