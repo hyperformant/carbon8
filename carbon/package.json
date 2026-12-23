@@ -56,7 +56,7 @@
     "@hono/node-server": "^2.1.13",
     "@mdx-js/rollup": "^3.1.1",
     "@scalar/api-reference-react": "^0.9.107",
-    "@tabler/icons-react": "^3.57.0",
+    "@tabler/icons-react": "^3.60.0",
     "@tanstack/react-query": "^5.108.8",
     "better-auth": "1.7.30",
     "class-variance-authority": "^0.7.1",
