@@ -50,7 +50,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
     "@aws-sdk/s3-request-presigner": "^3.1194.0",
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@fontsource-variable/noto-sans": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@hono/node-server": "^2.1.13",
