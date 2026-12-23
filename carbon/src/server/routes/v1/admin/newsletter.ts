@@ -8,7 +8,7 @@ import { sendEmail } from '../../../lib/email';
 import { env } from '../../../lib/env';
 import { sanitizeError } from '../../../lib/errors';
 import { logger } from '../../../lib/logger';
-import { parseJsonBody } from '../../../lib/validation';
+import { parseJsonBody, queryInt } from '../../../lib/validation';
 import { requireSuperAdmin } from '../../../middleware/requireSuperAdmin';
 import type { HonoVariables } from '../../../types';
 
@@ -39,8 +39,8 @@ function csvCell(value: string | null | undefined): string {
  * List subscribers with pagination and filtering
  */
 adminNewsletterRoutes.get('/', async (c) => {
-  const page = Math.max(1, Number(c.req.query('page') || '1'));
-  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || '20')));
+  const page = queryInt(c.req.query('page'), 1, 1, 1_000_000);
+  const limit = queryInt(c.req.query('limit'), 20, 1, 100);
   const status = c.req.query('status');
   const search = c.req.query('search');
   const offset = (page - 1) * limit;
