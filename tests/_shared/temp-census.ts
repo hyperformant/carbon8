@@ -13,7 +13,7 @@ export const TEMP_CENSUS_EXEMPT: ReadonlyArray<{ name: RegExp; why: string; file
     why: "Node's module compile cache, which corepack's pnpm turns on and keeps across runs",
   },
   {
-    name: /^tsx-\d+$/,
+    name: /^tsx-(cache-)?\d+$/,
     why: "tsx's per-user transform cache, kept across runs",
   },
 ];

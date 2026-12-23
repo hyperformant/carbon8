@@ -178,7 +178,7 @@ The rules. The lists, the reasons and the step-by-step procedures are in [docs/i
 - **Never add a `docker.io` (or other public registry) mirror whose endpoint is another public registry.**
 - **Every image ref is pinned** as `name:tag@sha256:<multi-arch index digest>`. `tests/unit/deploy/image-digest-census.test.ts` fails on anything else.
 - **Templates name the version-channel set, never a literal** (`{{TRAEFIK_IMAGE}}` and friends). The channel validator is a security boundary: add to it, never loosen it.
-- **A change under `docker/node-runtime/` or to the db image** bumps its `-r<N>` revision and fingerprint together.
+- **A change under `docker/node-runtime/` or to the db image** bumps its `-r<N>` revision and fingerprint together. `pnpm pins:update` does it (and keeps a shared image's compose and k8s refs equal), so run it on a red Dependabot image PR; `pnpm pins:check` reports without writing.
 - **The app image reaches servers only through `deliverImage`.** `buildRemote` is for direct mode only.
 - **Release order:** merge the image change, let its publish workflow run, flip a new package public, pin the digest, then release. Before a release that changes default sizes, run `node scripts/cost-grid.js --write`.
 - **Debugging an ImagePullBackOff or ACME failure on k8s:** first check whether a placeholder reached the cluster (`app.example.com`, `ghcr.io/{{`). A standby Certificate on `carbon8-standby-selfsigned` is by design.
