@@ -30,7 +30,7 @@ describe('Generated Project Lint and Build', () => {
           '-admin-email',
           'test@example.com',
           '-admin-password',
-          'testpass123',
+          'testpass1234567',
         ],
         {
           cwd: tempDir,

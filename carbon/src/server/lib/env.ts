@@ -72,7 +72,7 @@ const envSchema = z.object({
   // Super admin ensured at startup (see auth/bootstrap-admin.ts). Both unset:
   // no bootstrap. An existing account is promoted, never re-passworded.
   ADMIN_EMAIL: z.string().email().optional(),
-  ADMIN_PASSWORD: z.string().min(8).optional(),
+  ADMIN_PASSWORD: z.string().min(15).optional(),
 
   // SMTP (auth emails and transactional emails). Without it, email
   // verification is not required and auth emails are logged, not sent.

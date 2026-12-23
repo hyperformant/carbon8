@@ -177,7 +177,8 @@ const SPEC = {
   examples: [
     { command: 'carbon8 create my-saas', description: 'create a project interactively' },
     {
-      command: 'carbon8 create my-saas -y -admin-email admin@example.com -admin-password secret123',
+      command:
+        'carbon8 create my-saas -y -admin-email admin@example.com -admin-password correct-horse-battery',
       description: 'non-interactive (CI/CD)',
     },
     {
@@ -584,7 +585,7 @@ async function bootstrap(cliArgs) {
         adminPassword: () => {
           if (adminPassword) return Promise.resolve(adminPassword);
           return p.password({
-            message: 'Admin password (min 8 characters):',
+            message: 'Admin password (min 15 characters):',
             validate: (value) => {
               const err = validateAdminPassword(value);
               if (err) return err;
