@@ -148,6 +148,21 @@ CREATE TABLE "notifications" (
 );
 --> statement-breakpoint
 ALTER TABLE "notifications" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "organization_invitations" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"organization_id" uuid NOT NULL,
+	"email" text NOT NULL,
+	"role" text DEFAULT 'MEMBER' NOT NULL,
+	"invited_by" uuid,
+	"expires_at" timestamp with time zone NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "organization_invitations_organization_id_email_key" UNIQUE("organization_id","email"),
+	CONSTRAINT "organization_invitations_role_check" CHECK (role IN ('ADMIN', 'MEMBER')),
+	CONSTRAINT "organization_invitations_email_check" CHECK (email = lower(email))
+);
+--> statement-breakpoint
+ALTER TABLE "organization_invitations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "organizations" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"name" text NOT NULL,
@@ -242,6 +257,8 @@ ALTER TABLE "notification_dismissals" ADD CONSTRAINT "notification_dismissals_no
 ALTER TABLE "notification_dismissals" ADD CONSTRAINT "notification_dismissals_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "organization_invitations" ADD CONSTRAINT "organization_invitations_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "organization_invitations" ADD CONSTRAINT "organization_invitations_invited_by_fkey" FOREIGN KEY ("invited_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_impersonated_by_fkey" FOREIGN KEY ("impersonated_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_customer_id_fkey" FOREIGN KEY ("customer_id") REFERENCES "public"."customers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -266,6 +283,8 @@ CREATE INDEX "idx_notification_dismissals_user" ON "notification_dismissals" USI
 CREATE INDEX "idx_notifications_active" ON "notifications" USING btree ("is_active","starts_at","ends_at") WHERE is_active = true;--> statement-breakpoint
 CREATE INDEX "idx_notifications_org" ON "notifications" USING btree ("organization_id") WHERE organization_id IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "idx_notifications_created_by" ON "notifications" USING btree ("created_by") WHERE created_by IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "idx_organization_invitations_email" ON "organization_invitations" USING btree ("email");--> statement-breakpoint
+CREATE INDEX "idx_organization_invitations_invited_by" ON "organization_invitations" USING btree ("invited_by");--> statement-breakpoint
 CREATE INDEX "idx_session_user_id" ON "session" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "idx_session_impersonated_by" ON "session" USING btree ("impersonated_by") WHERE impersonated_by IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "idx_subscriptions_customer_id" ON "subscriptions" USING btree ("customer_id");--> statement-breakpoint
@@ -320,6 +339,12 @@ CREATE POLICY "Anonymous users can view public notifications" ON "notifications"
 CREATE POLICY "Super admins can create notifications" ON "notifications" AS PERMISSIVE FOR INSERT TO public WITH CHECK (is_super_admin());--> statement-breakpoint
 CREATE POLICY "Super admins can update notifications" ON "notifications" AS PERMISSIVE FOR UPDATE TO public USING (is_super_admin()) WITH CHECK (is_super_admin());--> statement-breakpoint
 CREATE POLICY "Super admins can delete notifications" ON "notifications" AS PERMISSIVE FOR DELETE TO public USING (is_super_admin());--> statement-breakpoint
+CREATE POLICY "Admins can view invitations" ON "organization_invitations" AS PERMISSIVE FOR SELECT TO public USING (organization_id IN (SELECT get_user_admin_org_ids()));--> statement-breakpoint
+CREATE POLICY "Admins can invite non-owner members" ON "organization_invitations" AS PERMISSIVE FOR INSERT TO public WITH CHECK (organization_id IN (SELECT get_user_admin_org_ids())
+    AND role IN ('ADMIN', 'MEMBER') AND invited_by = (SELECT app.user_id()));--> statement-breakpoint
+CREATE POLICY "Admins can refresh invitations" ON "organization_invitations" AS PERMISSIVE FOR UPDATE TO public USING (organization_id IN (SELECT get_user_admin_org_ids())) WITH CHECK (organization_id IN (SELECT get_user_admin_org_ids())
+    AND role IN ('ADMIN', 'MEMBER') AND invited_by = (SELECT app.user_id()));--> statement-breakpoint
+CREATE POLICY "Admins can revoke invitations" ON "organization_invitations" AS PERMISSIVE FOR DELETE TO public USING (organization_id IN (SELECT get_user_admin_org_ids()));--> statement-breakpoint
 CREATE POLICY "Users can view their organizations" ON "organizations" AS PERMISSIVE FOR SELECT TO public USING (id IN (SELECT get_user_org_ids()));--> statement-breakpoint
 CREATE POLICY "Authenticated users can create organizations" ON "organizations" AS PERMISSIVE FOR INSERT TO public WITH CHECK ((SELECT app.user_id()) IS NOT NULL);--> statement-breakpoint
 CREATE POLICY "Owners and admins can update organizations" ON "organizations" AS PERMISSIVE FOR UPDATE TO public USING (id IN (SELECT get_user_admin_org_ids())) WITH CHECK (id IN (SELECT get_user_admin_org_ids()));--> statement-breakpoint

@@ -1,6 +1,6 @@
 {
-  "id": "ab70a622-bef2-4d17-899f-fe11d05f6028",
-  "prevId": "46e8a425-f890-446c-9c50-3dfd3377794b",
+  "id": "0e6beaa6-0839-414c-a11f-d7f2f7c660d6",
+  "prevId": "fd8b5949-768c-429b-a085-87ebcc515623",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1549,6 +1549,185 @@
         "notifications_visibility_check": {
           "name": "notifications_visibility_check",
           "value": "visibility IN ('all', 'authenticated', 'public')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.organization_invitations": {
+      "name": "organization_invitations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'MEMBER'"
+        },
+        "invited_by": {
+          "name": "invited_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_organization_invitations_email": {
+          "name": "idx_organization_invitations_email",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_organization_invitations_invited_by": {
+          "name": "idx_organization_invitations_invited_by",
+          "columns": [
+            {
+              "expression": "invited_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organization_invitations_organization_id_fkey": {
+          "name": "organization_invitations_organization_id_fkey",
+          "tableFrom": "organization_invitations",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "organization_invitations_invited_by_fkey": {
+          "name": "organization_invitations_invited_by_fkey",
+          "tableFrom": "organization_invitations",
+          "tableTo": "user",
+          "columnsFrom": [
+            "invited_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "organization_invitations_organization_id_email_key": {
+          "name": "organization_invitations_organization_id_email_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id",
+            "email"
+          ]
+        }
+      },
+      "policies": {
+        "Admins can view invitations": {
+          "name": "Admins can view invitations",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "public"
+          ],
+          "using": "organization_id IN (SELECT get_user_admin_org_ids())"
+        },
+        "Admins can invite non-owner members": {
+          "name": "Admins can invite non-owner members",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "public"
+          ],
+          "withCheck": "organization_id IN (SELECT get_user_admin_org_ids())\n    AND role IN ('ADMIN', 'MEMBER') AND invited_by = (SELECT app.user_id())"
+        },
+        "Admins can refresh invitations": {
+          "name": "Admins can refresh invitations",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "public"
+          ],
+          "using": "organization_id IN (SELECT get_user_admin_org_ids())",
+          "withCheck": "organization_id IN (SELECT get_user_admin_org_ids())\n    AND role IN ('ADMIN', 'MEMBER') AND invited_by = (SELECT app.user_id())"
+        },
+        "Admins can revoke invitations": {
+          "name": "Admins can revoke invitations",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "public"
+          ],
+          "using": "organization_id IN (SELECT get_user_admin_org_ids())"
+        }
+      },
+      "checkConstraints": {
+        "organization_invitations_role_check": {
+          "name": "organization_invitations_role_check",
+          "value": "role IN ('ADMIN', 'MEMBER')"
+        },
+        "organization_invitations_email_check": {
+          "name": "organization_invitations_email_check",
+          "value": "email = lower(email)"
         }
       },
       "isRLSEnabled": false

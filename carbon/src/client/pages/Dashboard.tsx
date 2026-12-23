@@ -22,6 +22,7 @@ import { Link } from 'react-router';
 import { useAuth } from '../components/auth/AuthProvider';
 import { ContentPanel } from '../components/ContentPanel';
 import { PageHeader } from '../components/PageHeader';
+import { PendingInvitations } from '../components/PendingInvitations';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -242,6 +243,8 @@ export default function Dashboard() {
             </div>
           </CardHeader>
         </Card>
+
+        <PendingInvitations />
 
         {/* User-scoped stats */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

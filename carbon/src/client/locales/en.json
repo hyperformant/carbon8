@@ -700,5 +700,13 @@
       "privacy": "Privacy",
       "terms": "Terms"
     }
+  },
+  "invitations": {
+    "title": "Invitations",
+    "description": "You have been invited to join these organizations.",
+    "verifyEmail": "Verify your email address to see and accept the organization invitations sent to it.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "failed": "Something went wrong. Try again."
   }
 }

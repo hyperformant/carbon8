@@ -19,6 +19,12 @@ export {
 export { getGitHubRepoUrl, gitHubStarsQueryKey, useGitHubStars } from './useGitHubStars';
 export { hostMaintenanceQueryKey, useHostMaintenance } from './useHostMaintenance';
 export {
+  type Invitation,
+  type InvitationsResponse,
+  invitationsQueryKey,
+  useInvitations,
+} from './useInvitations';
+export {
   type Subscription,
   type SubscriptionResponse,
   subscriptionQueryKey,

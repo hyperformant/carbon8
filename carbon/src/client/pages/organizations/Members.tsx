@@ -75,7 +75,7 @@ export default function Members() {
   const { orgId } = useParams<{ orgId: string }>();
   const { user } = useAuth();
   const { organizations } = useOrganizations();
-  const { members, isLoading, error, addMember, updateRole, removeMember } =
+  const { members, invitations, isLoading, error, addMember, updateRole, removeMember } =
     useOrganizationMembers(orgId);
 
   const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
@@ -250,6 +250,34 @@ export default function Members() {
             )}
           </CardContent>
         </Card>
+
+        {isAdmin && invitations.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Pending Invitations ({invitations.length})</CardTitle>
+              <CardDescription>They join once they accept.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {invitations.map((invitation) => (
+                <div
+                  key={invitation.id}
+                  className="flex items-center justify-between rounded-lg border p-3"
+                >
+                  <div>
+                    <p className="font-medium">{invitation.email}</p>
+                    <p className="text-sm text-muted-foreground">
+                      Expires {new Date(invitation.expiresAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <Badge variant={getRoleBadgeVariant(invitation.role)}>
+                    <span className="mr-1">{getRoleIcon(invitation.role)}</span>
+                    {invitation.role}
+                  </Badge>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
       </ContentPanel>
 
       {/* Add Member Dialog */}
@@ -258,7 +286,8 @@ export default function Members() {
           <DialogHeader>
             <DialogTitle>Add Member</DialogTitle>
             <DialogDescription>
-              Invite someone to join this organization. They must already have an account.
+              Invite someone by email. They get an email to accept, and can sign up first if they
+              have no account yet.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
@@ -312,7 +341,7 @@ export default function Members() {
               <p className="text-sm text-destructive">
                 {addMember.error instanceof Error
                   ? addMember.error.message
-                  : 'Failed to add member'}
+                  : 'Failed to send the invitation'}
               </p>
             )}
           </div>
@@ -332,7 +361,7 @@ export default function Members() {
               onClick={handleAddMember}
               disabled={!newMemberEmail.trim() || addMember.isPending}
             >
-              {addMember.isPending ? 'Adding...' : 'Add Member'}
+              {addMember.isPending ? 'Inviting...' : 'Send Invitation'}
             </Button>
           </DialogFooter>
         </DialogContent>

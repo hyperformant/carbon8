@@ -124,7 +124,7 @@ vi.mock('@server/lib/logger', () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn(async () => undefined) }));
-vi.mock('@server/lib/email', () => ({ sendEmail }));
+vi.mock('@server/lib/email', () => ({ sendEmail, isEmailConfigured: () => true }));
 
 const { v1Routes } = await import('@server/routes/v1/index');
 
@@ -229,8 +229,21 @@ describe('POST /organizations', () => {
   const create = (body: unknown, caller: string | null = OWNER) =>
     as(caller).request('/api/v1/organizations', send('POST', body));
 
+  // The owned-organizations count the cap reads first.
+  beforeEach(() => {
+    db.admin = [[{ value: 0 }]];
+  });
+
   it('answers 401 with no user', async () => {
     expect((await create({ name: 'Org', slug: 'org' }, null)).status).toBe(401);
+    expect(db.writes).toEqual([]);
+  });
+
+  it('answers 403 once the caller owns 10 organizations, and creates nothing', async () => {
+    db.admin = [[{ value: 10 }]];
+    const res = await create({ name: 'One Too Many', slug: 'one-too-many' });
+    expect(res.status).toBe(403);
+    expect(await errorOf(res)).toBe('You can own at most 10 organizations');
     expect(db.writes).toEqual([]);
   });
 
@@ -449,44 +462,83 @@ describe('POST /organizations/:orgId/members', () => {
     expect(db.writes).toEqual([]);
   });
 
-  it('answers 404 when nobody has signed up with that email', async () => {
-    db.admin = [[]];
-    const res = await add(ADMIN, { email: 'new@example.test' });
-    expect(res.status).toBe(404);
-    expect(await errorOf(res)).toBe('User not found. They must sign up first.');
-    expect(db.writes).toEqual([]);
-  });
+  const invites = () => db.writes.filter((w) => w.table === 'organization_invitations');
 
-  it('answers 400 when that user is already a member', async () => {
-    db.admin = [[TARGET], [{ id: 'm-existing' }]];
-    const res = await add(ADMIN, { email: 'new@example.test' });
-    expect(res.status).toBe(400);
-    expect(await errorOf(res)).toBe('User is already a member of this organization');
-    expect(db.writes).toEqual([]);
-  });
-
-  it('an owner adds an admin, found by lowercased email, and the invite goes out', async () => {
-    db.admin = [[TARGET], [], [{ name: 'Acme' }]];
-    const res = await add(OWNER, { email: 'New@Example.test', role: 'ADMIN' });
-    expect(res.status).toBe(201);
-    expect((await res.json()).member).toEqual({
-      id: NEW_ID,
-      role: 'ADMIN',
-      createdAt: AT_JSON,
-      user: TARGET,
-    });
+  // The same answer whether or not the email has an account: no oracle.
+  it.each([
+    ['an email nobody has signed up with', [[], [{ name: 'Acme' }]], '/signup'],
+    ['an email with an account', [[{ id: OUTSIDER, memberId: null }], [{ name: 'Acme' }]], '/dashboard'],
+  ])('answers 202 { invited: true } for %s, and invites it', async (_name, admin, link) => {
+    db.admin = admin as unknown[][];
+    const res = await add(ADMIN, { email: 'New@Example.test' });
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({ invited: true });
     expect(db.reads[0].params).toEqual(['new@example.test']);
-    expect(db.writes.map((w) => [w.op, w.table, w.values])).toEqual([
-      ['insert', 'memberships', { userId: OUTSIDER, organizationId: ORG, role: 'ADMIN' }],
+    expect(invites().map((w) => [w.op, w.values])).toEqual([
+      ['insert', expect.objectContaining({ organizationId: ORG, email: 'new@example.test', role: 'MEMBER', invitedBy: ADMIN })],
     ]);
-    expect(sendEmail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ to: 'new@example.test' }));
+    expect(sendEmail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ to: 'new@example.test', html: expect.stringContaining(link) })
+    );
+    // No organization name in the subject: it is the inviter's text.
+    expect(sendEmail.mock.calls[0][0].subject).not.toContain('Acme');
   });
 
-  it('an admin adds a member, and the role defaults to MEMBER', async () => {
-    db.admin = [[TARGET], [], [{ name: 'Acme' }]];
-    const res = await add(ADMIN, { email: 'new@example.test' });
-    expect(res.status).toBe(201);
-    expect(db.writes[0].values).toMatchObject({ role: 'MEMBER' });
+  it('answers the same 202 for someone already a member, and invites nobody', async () => {
+    db.admin = [[{ id: MEMBER, memberId: 'm-3' }]];
+    const res = await add(ADMIN, { email: 'member@example.test' });
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({ invited: true });
+    expect(db.writes).toEqual([]);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('a repeat invite while one is pending sends no second email', async () => {
+    db.admin = [[]];
+    db.returned = [];
+    const res = await add(OWNER, { email: 'new@example.test', role: 'ADMIN' });
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({ invited: true });
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('invitee routes', () => {
+  const INVITE = '00000000-0000-4000-8000-0000000000aa';
+  const verified = (extra: Partial<AuthUser> = {}) => ({ emailVerified: true, ...extra });
+  const accept = (caller: string | null, extra?: Partial<AuthUser>) =>
+    as(caller, verified(extra)).request(`/api/v1/invitations/${INVITE}/accept`, send('POST'));
+
+  it('answers 401 with no user', async () => {
+    expect((await accept(null)).status).toBe(401);
+  });
+
+  it('accept adds the membership with the invited role and removes the invitation', async () => {
+    db.returned = [{ id: INVITE, organizationId: ORG, role: 'ADMIN' }];
+    const res = await accept(OUTSIDER);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ organizationId: ORG });
+    expect(db.writes.map((w) => [w.op, w.table])).toEqual([
+      ['delete', 'organization_invitations'],
+      ['insert', 'memberships'],
+    ]);
+    // Matched on the caller's own email, from the session.
+    expect(db.writes[0].params).toContain(`${OUTSIDER.slice(-1)}@example.test`);
+    expect(db.writes[1].values).toEqual({ userId: OUTSIDER, organizationId: ORG, role: 'ADMIN' });
+  });
+
+  it('answers 403 to an unverified email while SMTP is set up, before touching an invitation', async () => {
+    const res = await accept(OUTSIDER, { emailVerified: false });
+    expect(res.status).toBe(403);
+    expect(await errorOf(res)).toBe('Verify your email address to accept or decline invitations');
+    expect(db.writes).toEqual([]);
+  });
+
+  it('answers 404 when no pending invitation matches the caller (wrong email or expired)', async () => {
+    db.returned = [];
+    const res = await accept(OUTSIDER);
+    expect(res.status).toBe(404);
+    expect(db.writes.map((w) => w.op)).toEqual(['delete']);
   });
 });
 

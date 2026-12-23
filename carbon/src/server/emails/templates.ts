@@ -43,24 +43,35 @@ function layout(content: string): string {
 </html>`;
 }
 
+/**
+ * An invitation to join an organization. The subject names no organization:
+ * the org and inviter names are chosen by whoever sends the invite, so they
+ * stay in the (escaped) body and the link always points at this app.
+ * `hasAccount` picks the wording: sign in to accept, or sign up with this
+ * email first.
+ */
 export function orgInviteEmail(params: {
   inviterName: string;
   organizationName: string;
   role: string;
-  loginUrl: string;
+  hasAccount: boolean;
+  url: string;
 }): { subject: string; html: string } {
   const inviter = escapeHtml(params.inviterName);
   const org = escapeHtml(params.organizationName);
   const role = escapeHtml(params.role);
+  const next = params.hasAccount
+    ? 'Sign in to accept or decline it from your dashboard.'
+    : 'Create an account with this email address to accept or decline it.';
   return {
-    subject: `You've been invited to ${params.organizationName}`,
+    subject: `You've been invited to join a team on ${PROJECT_DISPLAY_NAME}`,
     html: layout(`
       <h1>You've been invited</h1>
-      <p><strong>${inviter}</strong> has invited you to join <strong>${org}</strong> as a <strong>${role}</strong>.</p>
+      <p><strong>${inviter}</strong> has invited you to join <strong>${org}</strong> as a <strong>${role}</strong>. ${next}</p>
       <p style="text-align: center; margin: 24px 0;">
-        <a href="${params.loginUrl}" class="btn">Accept Invitation</a>
+        <a href="${params.url}" class="btn">${params.hasAccount ? 'View Invitation' : 'Create Account'}</a>
       </p>
-      <p style="font-size: 12px; color: #71717a;">If you don't have an account yet, you'll be able to create one after clicking the link above.</p>
+      <p style="font-size: 12px; color: #71717a;">The invitation expires in 7 days. If you were not expecting it, you can ignore this email.</p>
     `),
   };
 }

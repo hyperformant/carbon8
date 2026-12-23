@@ -74,9 +74,12 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 | `GET/POST /api/auth/*` | In-process auth (Better Auth): sign-up, sign-in (with account lockout), sign-out, session, OAuth callbacks, email verification, password reset, magic link |
 | `GET /api/v1/auth/settings` | Auth settings (enabled providers, MFA config) |
 | `GET /api/v1/me` | Current user info with memberships |
-| `GET/POST /api/v1/organizations` | List/create organizations |
+| `GET/POST /api/v1/organizations` | List/create organizations (at most 10 owned per user) |
 | `PATCH /api/v1/organizations/:orgId` | Rename an organization (owner or admin) |
-| `GET/POST /api/v1/organizations/:orgId/members` | Manage members |
+| `GET /api/v1/organizations/:orgId/members` | Members, plus pending invitations for owners and admins |
+| `POST /api/v1/organizations/:orgId/members` | Invite by email: always 202 `{ invited: true }` (no account oracle); 20/hour per user |
+| `GET /api/v1/invitations` | The caller's pending invitations (verified email when SMTP is set up) |
+| `POST /api/v1/invitations/:id/accept` / `decline` | Join with the invited role, or drop the invitation |
 | `PATCH /api/v1/organizations/:orgId/members/:userId` | Update member role |
 | `GET /api/v1/notifications` | User's active notifications |
 | `POST /api/v1/notifications/:id/dismiss` | Dismiss notification |
@@ -261,6 +264,7 @@ still untranslated. English cannot be removed: it is i18next's `fallbackLng`.
 | `user`, `session`, `account`, `verification`, `two_factor` | Auth (Better Auth). Server-only: RLS on with no policies, `app_user` has no privileges. `user.role = 'super_admin'` is the platform admin. Every `user_id` FK references `"user"(id)` |
 | `organizations` | Multi-tenant organizations (name, slug, plan) |
 | `memberships` | User-org relationships (role: OWNER, ADMIN, MEMBER) |
+| `organization_invitations` | Pending invitations by email (ADMIN or MEMBER, 7 days); visible to the org's owners and admins |
 | `customers` | Billing customer records (user or org, any provider) |
 | `subscriptions` | Billing subscription data |
 | `notifications` | System-wide or org-specific notifications |

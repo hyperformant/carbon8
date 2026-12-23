@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
@@ -113,15 +114,26 @@ export const auth = betterAuth({
     // A reset is how an owner takes a compromised account back, so every
     // session issued on the old password ends with it, the attacker's too.
     revokeSessionsOnPasswordReset: true,
+    // SECURITY: with SMTP set up, a sign-up with a taken email gets a made-up
+    // user instead of an error, so sign-up is no account oracle. Ours have
+    // uuid ids like real ones (Better Auth's default id would tell them apart).
+    customSyntheticUser: ({ coreFields, additionalFields }) => ({
+      ...coreFields,
+      ...additionalFields,
+      id: randomUUID(),
+    }),
+    // SECURITY: not awaited, here and for the verification email: an SMTP
+    // round trip only for emails that have an account would time-leak which
+    // ones do. sendAuthEmail never throws.
     sendResetPassword: async ({ user, url }) => {
-      await sendAuthEmail('password reset', user.email, url);
+      void sendAuthEmail('password reset', user.email, url);
     },
   },
   emailVerification: {
     sendOnSignUp: emailConfigured,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
-      await sendAuthEmail('verification', user.email, url);
+      void sendAuthEmail('verification', user.email, url);
     },
   },
   account: {

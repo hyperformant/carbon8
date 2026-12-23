@@ -7,15 +7,17 @@ import {
   memberships,
   notificationDismissals,
   notifications,
+  organizationInvitations,
   organizations,
   user as userTable,
 } from '../../db/schema';
 import { containsPattern, isoTimestamp, isUuid, pgErrorCode } from '../../db/values';
 import { orgInviteEmail } from '../../emails/templates';
 import { isSuperAdmin } from '../../lib/auth';
-import { sendEmail } from '../../lib/email';
+import { isEmailConfigured, sendEmail } from '../../lib/email';
 import { sanitizeError } from '../../lib/errors';
 import { logger } from '../../lib/logger';
+import { createRateLimiter } from '../../lib/rate-limiter';
 import { parseJsonBody } from '../../lib/validation';
 import { assertAal2, requireAal2 } from '../../middleware/requireAal2';
 import { checkSuperAdmin } from '../../middleware/requireSuperAdmin';
@@ -126,6 +128,12 @@ function paginationJson(page: number, limit: number, total: number) {
 }
 
 type OrgRole = 'OWNER' | 'ADMIN' | 'MEMBER';
+
+/** How long an organization invitation stays open. */
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Organizations one user may own; bounds self-signup accounts fanning out orgs (and invites). */
+const MAX_OWNED_ORGS = 10;
 
 /**
  * `userId`'s role in an organization, as RLS lets the caller of `tx` see it:
@@ -365,6 +373,14 @@ v1Routes.post('/organizations', async (c) => {
   if ('response' in parsed) return parsed.response;
   const body = parsed.data;
 
+  const [{ value: owned }] = await adminDb
+    .select({ value: count() })
+    .from(memberships)
+    .where(and(eq(memberships.userId, user.id), eq(memberships.role, 'OWNER')));
+  if (owned >= MAX_OWNED_ORGS) {
+    return c.json({ error: `You can own at most ${MAX_OWNED_ORGS} organizations` }, 403);
+  }
+
   // The org row and the creator's OWNER membership go in through adminDb, in
   // one transaction: the creator is not a member until the membership exists,
   // so RLS would hide the new org from them, and a failed membership insert
@@ -481,11 +497,15 @@ v1Routes.get('/organizations/:orgId/members', async (c) => {
   // biome-ignore lint/style/noNonNullAssertion: orgId is always defined when this route matches
   const orgId = c.req.param('orgId')!;
 
-  // RLS returns rows only if the caller is a member of this organization.
+  // RLS returns rows only if the caller is a member of this organization, and
+  // pending invitations only to its owners and admins (an empty list for
+  // everyone else). An invitation carries the email the admin typed and
+  // nothing about any account behind it.
   let members: Array<{ id: string; role: string | null; createdAt: string; userId: string }>;
+  let invitations: Array<{ id: string; email: string; role: string; expiresAt: string }>;
   try {
-    members = await withUserDb(user.id, (tx) =>
-      tx
+    [members, invitations] = await withUserDb(user.id, async (tx) => [
+      await tx
         .select({
           id: memberships.id,
           role: memberships.role,
@@ -493,8 +513,22 @@ v1Routes.get('/organizations/:orgId/members', async (c) => {
           userId: memberships.userId,
         })
         .from(memberships)
-        .where(eq(memberships.organizationId, orgId))
-    );
+        .where(eq(memberships.organizationId, orgId)),
+      await tx
+        .select({
+          id: organizationInvitations.id,
+          email: organizationInvitations.email,
+          role: organizationInvitations.role,
+          expiresAt: organizationInvitations.expiresAt,
+        })
+        .from(organizationInvitations)
+        .where(
+          and(
+            eq(organizationInvitations.organizationId, orgId),
+            gt(organizationInvitations.expiresAt, sql`now()`)
+          )
+        ),
+    ]);
   } catch (error) {
     return c.json({ error: sanitizeError(error, 'Failed to fetch members') }, 500);
   }
@@ -540,11 +574,22 @@ v1Routes.get('/organizations/:orgId/members', async (c) => {
     user: userDetailsMap.get(member.userId) || null,
   }));
 
-  return c.json({ members: membersWithDetails });
+  return c.json({
+    members: membersWithDetails,
+    invitations: invitations.map((i) => ({ ...i, expiresAt: isoTimestamp(i.expiresAt) })),
+  });
 });
 
-// Add member to organization
-v1Routes.post('/organizations/:orgId/members', async (c) => {
+// Invite someone to an organization by email (OWNER or ADMIN). The answer is
+// the same 202 whether or not the email has an account, is already a member
+// or already has a pending invite, so the route is no account oracle; both
+// branches do the same database work. The invitee joins only by accepting
+// (POST /invitations/:id/accept).
+// SECURITY: per-user (and per-org path) cap on invites; createRateLimiter keys
+// by user id once the session middleware has run.
+const inviteLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20 });
+
+v1Routes.post('/organizations/:orgId/members', inviteLimiter, async (c) => {
   const user = c.get('user');
 
   if (!user) {
@@ -563,86 +608,62 @@ v1Routes.post('/organizations/:orgId/members', async (c) => {
   const parsed = await parseJsonBody(c, addMemberSchema);
   if ('response' in parsed) return parsed.response;
   const body = parsed.data;
+  const email = body.email.toLowerCase();
 
-  // Find the user by email (stored lowercase by the auth API).
-  let targetUser: { id: string; email: string; name: string } | undefined;
   try {
-    [targetUser] = await adminDb
-      .select({ id: userTable.id, email: userTable.email, name: userTable.name })
+    // Who the email belongs to, and whether they are in this org already
+    // (emails are stored lowercase by the auth API).
+    const [target] = await adminDb
+      .select({ id: userTable.id, memberId: memberships.id })
       .from(userTable)
-      .where(eq(userTable.email, body.email.toLowerCase()))
+      .leftJoin(
+        memberships,
+        and(eq(memberships.userId, userTable.id), eq(memberships.organizationId, orgId))
+      )
+      .where(eq(userTable.email, email))
       .limit(1);
-  } catch (userLookupError) {
-    return c.json({ error: sanitizeError(userLookupError, 'Failed to look up user') }, 500);
+    if (target?.memberId) return c.json({ invited: true }, 202);
+
+    // A new invite, or a refresh of an expired one; a pending one is left as
+    // it is (no row comes back), so a repeated invite sends no second email.
+    const expiresAt = new Date(Date.now() + INVITE_TTL_MS).toISOString();
+    const [invitation] = await withUserDb(user.id, (tx) =>
+      tx
+        .insert(organizationInvitations)
+        .values({ organizationId: orgId, email, role: body.role, invitedBy: user.id, expiresAt })
+        .onConflictDoUpdate({
+          target: [organizationInvitations.organizationId, organizationInvitations.email],
+          set: { role: body.role, invitedBy: user.id, expiresAt },
+          setWhere: lte(organizationInvitations.expiresAt, sql`now()`),
+        })
+        .returning({ id: organizationInvitations.id })
+    );
+
+    if (invitation) {
+      logger.info({ orgId, invitationId: invitation.id, invitedBy: user.id }, 'Invitation created');
+      const [org] = await adminDb
+        .select({ name: organizations.name })
+        .from(organizations)
+        .where(eq(organizations.id, orgId))
+        .limit(1);
+      const baseUrl = process.env.SITE_URL || 'http://localhost:5173';
+      const template = orgInviteEmail({
+        inviterName: user.name || user.email || 'A team member',
+        organizationName: org?.name ?? 'an organization',
+        role: body.role,
+        hasAccount: Boolean(target),
+        url: target ? `${baseUrl}/dashboard` : `${baseUrl}/signup`,
+      });
+      // Fire-and-forget: a slow or failing SMTP server must not change the answer.
+      sendEmail({ to: email, ...template }).catch((err) => {
+        logger.error({ error: err }, 'Failed to send org invite email');
+      });
+    }
+  } catch (error) {
+    return c.json({ error: sanitizeError(error, 'Failed to invite member') }, 500);
   }
 
-  if (!targetUser) {
-    return c.json({ error: 'User not found. They must sign up first.' }, 404);
-  }
-
-  // Check if user is already a member
-  const [existingMembership] = await adminDb
-    .select({ id: memberships.id })
-    .from(memberships)
-    .where(and(eq(memberships.userId, targetUser.id), eq(memberships.organizationId, orgId)))
-    .limit(1);
-
-  if (existingMembership) {
-    return c.json({ error: 'User is already a member of this organization' }, 400);
-  }
-
-  // Add membership using admin client
-  let membership: typeof memberships.$inferSelect;
-  try {
-    [membership] = await adminDb
-      .insert(memberships)
-      .values({ userId: targetUser.id, organizationId: orgId, role: body.role })
-      .returning();
-  } catch (memberError) {
-    return c.json({ error: sanitizeError(memberError, 'Failed to add member') }, 500);
-  }
-
-  logger.info(
-    { orgId, targetUserId: targetUser.id, role: body.role, addedBy: user.id },
-    'Member added to organization'
-  );
-
-  // Send invite email (fire-and-forget, don't block response)
-  const [orgData] = await adminDb
-    .select({ name: organizations.name })
-    .from(organizations)
-    .where(eq(organizations.id, orgId))
-    .limit(1);
-
-  if (targetUser.email && orgData) {
-    const inviterName = user.name || user.email || 'A team member';
-    const baseUrl = process.env.SITE_URL || 'http://localhost:5173';
-    const template = orgInviteEmail({
-      inviterName,
-      organizationName: orgData.name,
-      role: body.role,
-      loginUrl: `${baseUrl}/login`,
-    });
-    sendEmail({ to: targetUser.email, ...template }).catch((err) => {
-      logger.error({ error: err }, 'Failed to send org invite email');
-    });
-  }
-
-  return c.json(
-    {
-      member: {
-        id: membership.id,
-        role: membership.role,
-        createdAt: isoTimestamp(membership.createdAt),
-        user: {
-          id: targetUser.id,
-          email: targetUser.email,
-          name: targetUser.name || null,
-        },
-      },
-    },
-    201
-  );
+  return c.json({ invited: true }, 202);
 });
 
 // Update member role
@@ -859,6 +880,117 @@ v1Routes.delete('/organizations/:orgId', requireAal2, async (c) => {
   logger.info({ orgId, deletedBy: user.id }, 'Organization deleted');
 
   return c.json({ success: true });
+});
+
+// ============================================================================
+// INVITATION ENDPOINTS (the invitee's side)
+// ============================================================================
+
+/**
+ * The caller's email, when it may claim invitations: verified, or any email
+ * while no SMTP server is set up (then nobody can verify one, as sign-up
+ * does not require it either). Null means the caller must verify first.
+ */
+function invitationEmail(user: { email: string; emailVerified: boolean }): string | null {
+  if (isEmailConfigured() && !user.emailVerified) return null;
+  return user.email.toLowerCase();
+}
+
+/** Invitations to the caller's email that have not expired. */
+function pendingInvitationsFor(email: string) {
+  return and(
+    eq(organizationInvitations.email, email),
+    gt(organizationInvitations.expiresAt, sql`now()`)
+  );
+}
+
+const verifyFirst = 'Verify your email address to accept or decline invitations';
+const noInvitation = 'Invitation not found or expired';
+
+// The caller's pending invitations. adminDb: the invitee is not yet a member,
+// so RLS shows them neither the invitation nor the org; the email filter
+// (from the session, never the request) is the authorization.
+v1Routes.get('/invitations', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'Unauthorized' }, 401);
+  const email = invitationEmail(user);
+  if (!email) return c.json({ invitations: [], verifyEmail: true });
+
+  try {
+    const rows = await adminDb
+      .select({
+        id: organizationInvitations.id,
+        role: organizationInvitations.role,
+        expiresAt: organizationInvitations.expiresAt,
+        organizationName: organizations.name,
+      })
+      .from(organizationInvitations)
+      .innerJoin(organizations, eq(organizations.id, organizationInvitations.organizationId))
+      .where(pendingInvitationsFor(email))
+      .orderBy(desc(organizationInvitations.createdAt));
+    return c.json({
+      invitations: rows.map((r) => ({ ...r, expiresAt: isoTimestamp(r.expiresAt) })),
+      verifyEmail: false,
+    });
+  } catch (error) {
+    return c.json({ error: sanitizeError(error, 'Failed to fetch invitations') }, 500);
+  }
+});
+
+// Accept: the membership and the invitation's removal in one transaction.
+v1Routes.post('/invitations/:id/accept', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'Unauthorized' }, 401);
+  const email = invitationEmail(user);
+  if (!email) return c.json({ error: verifyFirst }, 403);
+  // biome-ignore lint/style/noNonNullAssertion: id is always defined when this route matches
+  const id = c.req.param('id')!;
+  if (!isUuid(id)) return c.json({ error: noInvitation }, 404);
+
+  try {
+    const organizationId = await adminDb.transaction(async (tx) => {
+      const [invitation] = await tx
+        .delete(organizationInvitations)
+        .where(and(eq(organizationInvitations.id, id), pendingInvitationsFor(email)))
+        .returning();
+      if (!invitation) return null;
+      await tx
+        .insert(memberships)
+        .values({
+          userId: user.id,
+          organizationId: invitation.organizationId,
+          role: invitation.role,
+        })
+        .onConflictDoNothing();
+      return invitation.organizationId;
+    });
+    if (!organizationId) return c.json({ error: noInvitation }, 404);
+    logger.info({ orgId: organizationId, userId: user.id }, 'Invitation accepted');
+    return c.json({ organizationId });
+  } catch (error) {
+    return c.json({ error: sanitizeError(error, 'Failed to accept invitation') }, 500);
+  }
+});
+
+v1Routes.post('/invitations/:id/decline', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'Unauthorized' }, 401);
+  const email = invitationEmail(user);
+  if (!email) return c.json({ error: verifyFirst }, 403);
+  // biome-ignore lint/style/noNonNullAssertion: id is always defined when this route matches
+  const id = c.req.param('id')!;
+  if (!isUuid(id)) return c.json({ error: noInvitation }, 404);
+
+  try {
+    const removed = await adminDb
+      .delete(organizationInvitations)
+      .where(and(eq(organizationInvitations.id, id), pendingInvitationsFor(email)))
+      .returning({ id: organizationInvitations.id });
+    if (removed.length === 0) return c.json({ error: noInvitation }, 404);
+    return c.json({ success: true });
+  } catch (error) {
+    return c.json({ error: sanitizeError(error, 'Failed to decline invitation') }, 500);
+  }
 });
 
 // ============================================================================
