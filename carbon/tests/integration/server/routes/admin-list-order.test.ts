@@ -2,7 +2,7 @@ import { type SQL, sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { appWithUser } from '../../../_helpers/app';
-import { SUPER_ADMIN } from '../../../_helpers/factories';
+import { AAL2_SESSION, SUPER_ADMIN } from '../../../_helpers/factories';
 
 // The admin lists page with LIMIT/OFFSET, so their ORDER BY must be total:
 // rows that tie on the sort column (two orgs created in the same instant, two
@@ -45,7 +45,7 @@ vi.mock('@server/lib/logger', () => ({
 vi.mock('@server/lib/email', () => ({ sendEmail: vi.fn() }));
 
 const { v1Routes } = await import('@server/routes/v1/index');
-const app = appWithUser(SUPER_ADMIN, '/api/v1', v1Routes);
+const app = appWithUser(SUPER_ADMIN, '/api/v1', v1Routes, AAL2_SESSION);
 
 const dialect = new PgDialect();
 

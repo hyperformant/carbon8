@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '@server/auth';
 import { appWithUser } from '../../../_helpers/app';
-import { SUPER_ADMIN } from '../../../_helpers/factories';
+import { AAL2_SESSION, SUPER_ADMIN } from '../../../_helpers/factories';
 
 // The user, organization, membership and notification routes of
 // routes/v1/index.ts, requested through the real handlers. The database is a
@@ -689,7 +689,7 @@ describe('DELETE /organizations/:orgId/members/:userId', () => {
 });
 
 describe('the super-admin lists', () => {
-  const admin = appWithUser(SUPER_ADMIN, '/api/v1', v1Routes);
+  const admin = appWithUser(SUPER_ADMIN, '/api/v1', v1Routes, AAL2_SESSION);
   /** The list query finds no rows; the count query counts none. */
   const emptyList = () => {
     db.admin = [[], [{ value: 0 }]];
@@ -834,7 +834,7 @@ describe('POST /notifications/:id/dismiss', () => {
 });
 
 describe('POST /admin/notifications', () => {
-  const admin = appWithUser(SUPER_ADMIN, '/api/v1', v1Routes);
+  const admin = appWithUser(SUPER_ADMIN, '/api/v1', v1Routes, AAL2_SESSION);
   const create = (body: unknown) => admin.request('/api/v1/admin/notifications', send('POST', body));
 
   it('fills the defaults of a notification that names only a title', async () => {

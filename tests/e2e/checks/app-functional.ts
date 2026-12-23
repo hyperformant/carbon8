@@ -7,8 +7,10 @@
  */
 
 import crypto from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { totpCode } from '../../../carbon/tests/_helpers/totp.js';
 import { isHATier } from '../../../src/lib/deploy/tier-registry.js';
 import type { DeployMode, StepName, VerificationResult } from '../scenarios/types.js';
 import {
@@ -98,7 +100,7 @@ export class CookieJar {
 /** A signed-in session: the jar plus the user get-session reported. */
 export interface AuthSession {
   jar: CookieJar;
-  user: { id?: string; email?: string; role?: string };
+  user: { id?: string; email?: string; role?: string; twoFactorEnabled?: boolean };
 }
 
 /**
@@ -400,6 +402,49 @@ export async function checkAppApiMeAuthenticated(
   }
 }
 
+/** Where adminSignIn keeps each test admin's authenticator URI, keyed by domain and email. */
+export type AdminTotpStore = {
+  get(key: string): string | undefined;
+  set(key: string, uri: string): void;
+};
+
+// One file per admin (no shared read-modify-write between parallel
+// scenarios), so a later process on a kept rig can still sign in.
+const TOTP_DIR = fileURLToPath(new URL('../../results/.e2e-admin-totp/', import.meta.url));
+const totpFile = (key: string) =>
+  join(TOTP_DIR, crypto.createHash('sha256').update(key).digest('hex').slice(0, 32));
+
+const fileTotpStore: AdminTotpStore = {
+  get(key) {
+    try {
+      return readFileSync(totpFile(key), 'utf-8').trim() || undefined;
+    } catch {
+      return undefined;
+    }
+  },
+  set(key, uri) {
+    mkdirSync(TOTP_DIR, { recursive: true, mode: 0o700 });
+    writeFileSync(totpFile(key), uri, { mode: 0o600 });
+  },
+};
+
+/** POST a JSON body to the app's auth API with the jar's cookies; the jar absorbs the answer. */
+async function authPost(
+  domain: string,
+  path: string,
+  body: unknown,
+  jar: CookieJar,
+  fetcher: typeof safeFetch,
+): Promise<{ status: number; text: string }> {
+  const res = await fetcher(`https://${domain}/api/auth/${path}`, {
+    method: 'POST',
+    headers: apiHeaders(domain, jar),
+    body: JSON.stringify(body),
+  });
+  jar.absorb(res);
+  return { status: res.status, text: await res.text() };
+}
+
 /**
  * Verify the OPERATOR can log into their own deployed app as the configured
  * super-admin. This is distinct from the throwaway signup/signin checks below
@@ -424,6 +469,7 @@ export async function adminSignIn(
   adminEmail: string,
   adminPassword: string,
   fetcher: typeof safeFetch = safeFetch,
+  totpStore: AdminTotpStore = fileTotpStore,
 ): Promise<{ result: VerificationResult; jar?: CookieJar }> {
   const start = Date.now();
   const failed = (errorMessage: string, details?: Record<string, unknown>) => ({
@@ -444,6 +490,31 @@ export async function adminSignIn(
       );
     }
 
+    // Admin routes need two-factor (carbon/src/server/middleware/requireSuperAdmin.ts):
+    // answer the sign-in challenge with the code of the authenticator enrolled below.
+    const storeKey = `${domain} ${adminEmail}`;
+    if ((JSON.parse(body || '{}') as { twoFactorRedirect?: boolean }).twoFactorRedirect) {
+      const uri = totpStore.get(storeKey);
+      if (!uri) {
+        return failed(
+          `Admin ${adminEmail} has two-factor on, but this machine has no authenticator for it ` +
+            '(tests/results/.e2e-admin-totp/): it was enrolled elsewhere',
+        );
+      }
+      const verify = await authPost(
+        domain,
+        'two-factor/verify-totp',
+        { code: totpCode(uri) },
+        jar,
+        fetcher,
+      );
+      if (verify.status !== 200) {
+        return failed(
+          `Admin two-factor code returned ${verify.status}: ${verify.text.slice(0, 200)}`,
+        );
+      }
+    }
+
     const session = await fetchSessionUser(domain, jar, fetcher);
     if (session.status !== 200 || !session.user) {
       return failed(
@@ -459,6 +530,39 @@ export async function adminSignIn(
       );
     }
 
+    // First sign-in of this admin: enroll an authenticator the way the Security page does.
+    if (session.user.twoFactorEnabled !== true) {
+      const enable = await authPost(
+        domain,
+        'two-factor/enable',
+        { password: adminPassword },
+        jar,
+        fetcher,
+      );
+      const uri =
+        enable.status === 200
+          ? (JSON.parse(enable.text) as { totpURI?: string }).totpURI
+          : undefined;
+      if (!uri) {
+        return failed(
+          `Admin two-factor enable returned ${enable.status}: ${enable.text.slice(0, 200)}`,
+        );
+      }
+      totpStore.set(storeKey, uri);
+      const confirm = await authPost(
+        domain,
+        'two-factor/verify-totp',
+        { code: totpCode(uri) },
+        jar,
+        fetcher,
+      );
+      if (confirm.status !== 200) {
+        return failed(
+          `Admin two-factor confirm returned ${confirm.status}: ${confirm.text.slice(0, 200)}`,
+        );
+      }
+    }
+
     return { result: result('auth_admin_login', 'pass', start, { details: { role } }), jar };
   } catch (err) {
     return failed(err instanceof Error ? err.message : String(err));
@@ -468,7 +572,8 @@ export async function adminSignIn(
 // Request budget per verify pass against the per-IP caps
 // (carbon/src/server/middleware/auth-rate-limits.ts): 2 password sign-ins (cap
 // 10 per 15 min), 1 sign-up (cap 3 per 10 s), 2 get-session (shared 100 per
-// min). Several verify passes inside 15 minutes still fit. The observability
+// min), 1 two-factor code (2 on the admin's first sign-in, which enrolls; cap
+// 3 per 10 s). Several verify passes inside 15 minutes still fit. The observability
 // checks reuse the admin session returned here rather than a third sign-in.
 async function runAuthChecks(
   domain: string,

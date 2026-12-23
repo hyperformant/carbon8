@@ -11,11 +11,12 @@ type Ctx = Context<{ Variables: HonoVariables }>;
  *
  * Order: no user -> 401; not a super admin -> 403 (the server-controlled
  * `user.role` the session middleware read from the database, `isSuperAdmin`,
- * exact match); then the aal2 rule of `checkAal2`: while MFA is globally on,
- * THIS session must have verified a second factor (403 `mfa_required`, which
- * the client's apiFetch turns into a step-up prompt), and an impersonation
- * session is refused. Without the aal2 step, a stolen aal1 admin session
- * could turn global MFA off and walk through every other admin gate.
+ * exact match); then aal2 whatever the global MFA setting: THIS session
+ * must have verified a second factor (403 `mfa_required`; `mfa_enrolled:
+ * false` sends the client to enroll, true to a step-up prompt), and an
+ * impersonation session is refused. So a super admin without two-factor,
+ * the first-boot ADMIN_EMAIL account included, reaches no admin route
+ * until it enrolls; a stolen aal1 admin session reaches none either.
  *
  * Inline use, where a handler cannot take the middleware:
  *   const blocked = await checkSuperAdmin(c); if (blocked) return blocked;
@@ -28,12 +29,12 @@ export async function checkSuperAdmin(c: Ctx): Promise<Response | null> {
   if (!isSuperAdmin(user)) {
     return c.json({ error: 'Super admin access required' }, 403);
   }
-  return checkAal2(c);
+  return checkAal2(c, { always: true });
 }
 
 /**
  * Hono middleware: gate a route (or route group) behind the super_admin role
- * and, while MFA is globally on, a verified second factor (see
+ * and a verified second factor (see
  * `checkSuperAdmin`).
  *
  * Usage:

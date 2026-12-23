@@ -2,6 +2,7 @@ import type { AuthUser as User } from '@server/auth';
 import type { HonoVariables } from '@server/types';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AAL2_SESSION } from '../../../_helpers/factories';
 
 /**
  * GET /api/v1/admin/performance (src/server/routes/v1/performance.ts): who
@@ -40,6 +41,7 @@ function appAs(user: Partial<User> | null) {
   app.use('*', async (c, next) => {
     // biome-ignore lint/suspicious/noExplicitAny: minimal injected user
     if (user) c.set('user', user as any);
+    c.set('session', AAL2_SESSION);
     await next();
   });
   app.route('/performance', performanceRoutes);

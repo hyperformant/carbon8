@@ -17,7 +17,7 @@
 import type { HonoVariables } from '@server/types';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SUPER_ADMIN } from '../../../_helpers/factories';
+import { AAL2_SESSION, SUPER_ADMIN } from '../../../_helpers/factories';
 
 // These routes sit behind the aal2 gate; the MFA setting is not under test here.
 vi.mock('@server/lib/mfa-settings', () => ({ isMfaGloballyEnabled: async () => false }));
@@ -73,6 +73,7 @@ async function appWith(env: Record<string, string>) {
   app.use('*', async (c, next) => {
     // biome-ignore lint/suspicious/noExplicitAny: minimal injected user
     c.set('user', SUPER_ADMIN as any);
+    c.set('session', AAL2_SESSION);
     await next();
   });
   app.route('/status', servicesStatusRoutes);

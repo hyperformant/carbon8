@@ -283,14 +283,14 @@ const MATRIX: Entry[] = [
     label: 'auth_admin_login (get-session)',
     covers: ['app-functional.ts:adminSignIn'],
     isTarget: (u) => u.endsWith('/api/auth/get-session'),
-    real: authDeploy({ email: EMAIL, role: 'super_admin' }),
+    real: authDeploy({ email: EMAIL, role: 'super_admin', twoFactorEnabled: true }),
     run: async (f) => (await adminSignIn(D, EMAIL, PASSWORD, f)).result,
   },
   {
     label: 'auth_admin_login (sign-in)',
     covers: ['app-functional.ts:adminSignIn'],
     isTarget: (u) => u.endsWith('/api/auth/sign-in/email'),
-    real: authDeploy({ email: EMAIL, role: 'super_admin' }),
+    real: authDeploy({ email: EMAIL, role: 'super_admin', twoFactorEnabled: true }),
     run: async (f) => (await adminSignIn(D, EMAIL, PASSWORD, f)).result,
   },
   {
@@ -374,6 +374,8 @@ const EXEMPT: Record<string, string> = {
   'app-functional.ts:checkFileUploadRoundtrip':
     'asserts the uploaded bytes come back byte-for-byte; every leg (presign JSON shape, CSP, CORS, 302, bytes) is pinned in file-upload-roundtrip.test.ts',
   'feature-observability.ts:defaultFetcher': 'transport wrapper around dnsSafeFetch',
+  'app-functional.ts:authPost':
+    "returns status and body, no verdict; adminSignIn's two-factor legs are pinned in auth-session-checks.test.ts",
 };
 
 /** A call through the pinned transport or an injected fetcher. */

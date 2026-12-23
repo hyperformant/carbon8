@@ -425,9 +425,9 @@ describe('Super-admin routes: the role check always comes with the aal2 rule', (
     ).toEqual([]);
   });
 
-  it('checkSuperAdmin applies checkAal2 after the role', () => {
+  it('checkSuperAdmin applies checkAal2 after the role, whatever the MFA setting', () => {
     const mw = read('src/server/middleware/requireSuperAdmin.ts');
-    expect(mw).toMatch(/return checkAal2\(c\);/);
+    expect(mw).toMatch(/return checkAal2\(c, \{ always: true \}\);/);
   });
 });
 

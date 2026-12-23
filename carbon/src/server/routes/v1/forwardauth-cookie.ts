@@ -9,7 +9,7 @@ import {
 import { dbErrorForLog } from '../../db/errors';
 import { isSuperAdmin } from '../../lib/auth';
 import { logger } from '../../lib/logger';
-import { requireAal2 } from '../../middleware/requireAal2';
+import { checkAal2 } from '../../middleware/requireAal2';
 import type { HonoVariables } from '../../types';
 
 /**
@@ -25,8 +25,8 @@ import type { HonoVariables } from '../../types';
  * session it was minted from is alive. Minting
  * again keeps the session's two newest tokens (so overlapping mints both
  * land on a live one) and drops older ones. Only super admins ever
- * receive it, from an aal2 session while MFA is globally on (the same rule
- * as Better Auth's admin endpoints), and never from an impersonation
+ * receive it, from an aal2 session whatever the global MFA setting (the
+ * same rule as every admin route), and never from an impersonation
  * session. The SPA mints
  * it on load and sign-in (AuthProvider.syncAdminCookie) and clears it on
  * sign-out (DELETE forgets the token too). See spec
@@ -66,7 +66,7 @@ forwardAuthCookieRoutes.post(
     }
     await next();
   },
-  requireAal2,
+  async (c, next) => (await checkAal2(c, { always: true })) ?? next(),
   async (c) => {
     // biome-ignore lint/style/noNonNullAssertion: checked by the handler above
     const session = c.get('session')!;

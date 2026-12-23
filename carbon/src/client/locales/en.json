@@ -265,6 +265,7 @@
     "description": "Password, MFA, and session management",
     "mfaRequired": "Two-factor authentication required",
     "mfaRequiredDescription": "Your organization requires two-factor authentication. Please set it up to continue.",
+    "mfaRequiredAdminDescription": "Admin pages need two-factor authentication on your account. Set it up here, then go back to the admin page.",
     "twoFactor": "Two-Factor Authentication",
     "twoFactorDescription": "Add an extra layer of security to your account by requiring a verification code from your authenticator app.",
     "mfaEnabled": "Two-factor authentication is enabled",

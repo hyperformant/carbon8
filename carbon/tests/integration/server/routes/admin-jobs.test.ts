@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HonoVariables } from '@server/types';
 import { queryChain } from '../../../_helpers/drizzle-mock';
+import { AAL2_SESSION } from '../../../_helpers/factories';
 
 const db = vi.hoisted(() => ({
   execute: vi.fn(),
@@ -35,6 +36,7 @@ function adminApp() {
   const app = new Hono<{ Variables: HonoVariables }>();
   app.use('*', async (c, next) => {
     c.set('user', { id: 'u1', role: 'super_admin' } as unknown as User);
+    c.set('session', AAL2_SESSION);
     await next();
   });
   app.route('/api/v1/admin/jobs', jobsRoutes);

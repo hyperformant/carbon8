@@ -3,7 +3,6 @@ import { getCookie } from 'hono/cookie';
 import { resolveForwardAuthToken } from '../../auth/forwardauth-token';
 import { dbErrorForLog } from '../../db/errors';
 import { logger } from '../../lib/logger';
-import { isMfaGloballyEnabled } from '../../lib/mfa-settings';
 import type { HonoVariables } from '../../types';
 import { forwardAuthCookie } from '../v1/forwardauth-cookie';
 
@@ -39,8 +38,8 @@ function getValidatedSiteUrl(): string {
  * scheme gives it (`__Host-vc-admin-token` on https), a dedicated 1-hour
  * ForwardAuth token (auth/forwardauth-token.ts) looked up by hash, with its
  * session, in the database every time. Never the app's session cookie, a
- * Bearer or X-Forwarded-Access-Token header. MFA on (or unreadable) needs
- * aal2. Returns 200, 401 (no or dead session, aal1) or 403 (wrong role).
+ * Bearer or X-Forwarded-Access-Token header. Always needs aal2. Returns
+ * 200, 401 (no or dead session, aal1) or 403 (wrong role).
  * On 200 sets X-User-Id, X-User-Email, X-User-Role and X-Authenticated-User
  * (Grafana's auth-proxy; trusted only because Traefik strips client copies
  * and Grafana allowlists the proxy IP; services/observability H-9).
@@ -102,7 +101,8 @@ verifyRoleRoutes.all('/', async (c) => {
     }
 
     const { user, session } = data;
-    if (session.twoFactorVerified !== true && (await isMfaGloballyEnabled()) !== false) {
+    // Always aal2: only super admins hold this cookie (see checkSuperAdmin).
+    if (session.twoFactorVerified !== true) {
       logger.info({ userId: user.id }, 'verify-role: session has not passed two-factor');
       return c.text('Unauthorized', 401);
     }

@@ -202,6 +202,18 @@ Super admins can require MFA for all users from the admin dashboard. This sets t
 
 Your users can still turn their own two-factor off from **Settings → Security** while it is required. They confirm a code from their authenticator first (step-up), and then the requirement sends them back to enrollment.
 
+### Super Admins Always Need Two-Factor
+
+Admin access needs two-factor sign-in, whether or not you require MFA for everyone. A super admin without it can sign in and use their own account, but every admin page sends them to **Settings → Security** to set it up first. The same goes for the admin tools behind `/admin/*` and for impersonating a user.
+
+This includes the first admin, the account `carbon8 create` makes from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Your first steps after the first deploy:
+
+1. Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+2. Open **Settings → Security**, turn on two-factor, scan the QR code and enter the first code. Keep the backup codes somewhere safe.
+3. The admin pages open from then on. Later sign-ins ask for a code from your authenticator app.
+
+Why: a password alone can be phished or reused from another site, and an admin account reaches every user's data.
+
 ## Account Lockout
 
 Brute force protection is built in. After **5 failed login attempts** from the same email and IP address within a **15-minute window**, the account is locked.

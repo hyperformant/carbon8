@@ -11,15 +11,13 @@ vi.mock('@server/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-const { resolve, mfaOn } = vi.hoisted(() => ({
-  resolve: vi.fn(),
-  mfaOn: vi.fn(async () => false),
-}));
+const { resolve } = vi.hoisted(() => ({ resolve: vi.fn() }));
+// MFA off: verify-role must still refuse an aal1 session.
+vi.mock('@server/lib/mfa-settings', () => ({ isMfaGloballyEnabled: async () => false }));
 vi.mock('@server/auth/forwardauth-token', () => ({
   FORWARDAUTH_TTL_SECONDS: 3600,
   resolveForwardAuthToken: resolve,
 }));
-vi.mock('@server/lib/mfa-settings', () => ({ isMfaGloballyEnabled: mfaOn }));
 
 const { verifyRoleRoutes } = await import('@server/routes/_internal/verify-role');
 
@@ -33,7 +31,7 @@ const superAdmin = {
 
 function identity(
   user: Record<string, unknown>,
-  session: Record<string, unknown> = { id: 's1', twoFactorVerified: false }
+  session: Record<string, unknown> = { id: 's1', twoFactorVerified: true }
 ) {
   resolve.mockResolvedValue({ user, session });
 }
@@ -43,8 +41,6 @@ const request = (headers: Record<string, string>) => verifyRoleRoutes.request(UR
 
 beforeEach(() => {
   resolve.mockReset();
-  mfaOn.mockReset();
-  mfaOn.mockResolvedValue(false);
 });
 
 describe('verify-role', () => {
@@ -91,8 +87,7 @@ describe('verify-role', () => {
     expect((await request({ Cookie: 'vc-admin-token=t' })).status).toBe(200);
   });
 
-  it('MFA on: an aal1 session is refused, an aal2 session passes', async () => {
-    mfaOn.mockResolvedValue(true);
+  it('an aal1 session is refused whatever the MFA setting, an aal2 session passes', async () => {
     identity(superAdmin, { id: 's1', twoFactorVerified: false });
     expect((await request({ Cookie: 'vc-admin-token=t' })).status).toBe(401);
     identity(superAdmin, { id: 's1', twoFactorVerified: true });
