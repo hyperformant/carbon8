@@ -95,7 +95,7 @@ _m x
 # Retry up to 3 times - the download or the apply can fail if the API server is briefly unavailable
 CCM_IMAGE_REWRITES="${ccm_image_rewrites}"
 for i in 1 2 3; do
-  csi_fetch_mirrored https://github.com/hetznercloud/hcloud-cloud-controller-manager/releases/download/v1.39.2/ccm.yaml /root/ccm.yaml "$CCM_IMAGE_REWRITES" \
+  csi_fetch_mirrored https://github.com/hetznercloud/hcloud-cloud-controller-manager/releases/download/v1.39.3/ccm.yaml /root/ccm.yaml "$CCM_IMAGE_REWRITES" \
     && kubectl apply -f /root/ccm.yaml && break
   echo "CCM install attempt $i failed, retrying in 10s..."
   sleep 10
@@ -134,7 +134,7 @@ CSI_PATCHES='- patch: |
     metadata: {name: hcloud-csi-controller, namespace: kube-system}
     spec: {template: {spec: {containers: [{name: hcloud-csi-driver, env: [{name: HCLOUD_VOLUME_EXTRA_LABELS, value: "project=${project_name}"}]}]}}}'
 for i in 1 2 3; do
-  csi_fetch_mirrored https://raw.githubusercontent.com/hetznercloud/csi-driver/v2.24.1/deploy/kubernetes/hcloud-csi.yml /root/csi-driver.yaml \
+  csi_fetch_mirrored https://raw.githubusercontent.com/hetznercloud/csi-driver/v2.25.0/deploy/kubernetes/hcloud-csi.yml /root/csi-driver.yaml \
     && csi_patch /root/csi-driver.yaml "$CSI_PATCHES" \
     && kubectl apply -f /root/csi-driver.yaml && break
   echo "CSI install attempt $i failed, retrying in 10s..."

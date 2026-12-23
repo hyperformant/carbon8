@@ -29,7 +29,7 @@ import { VC_COMPOSE } from './lib/deploy/compose/command.js';
 import { certManagerLogArgv } from './lib/deploy/k8s/acme-challenges.js';
 import { isComposeTier, resolveTier } from './lib/deploy/tier-registry.js';
 import { buildHostKeyOpts } from './lib/host-keys.js';
-import { DIAG_BUSYBOX_IMAGE, DIAG_NETSHOOT_IMAGE } from './lib/images.js';
+import { DIAG_BUSYBOX_IMAGE, DIAG_NETPROBE_IMAGE } from './lib/images.js';
 import { clusterKubeconfigs } from './lib/kubeconfig.js';
 import { ensureOperatorIpAccessWarn } from './lib/operator-ip.js';
 import { assertInProjectDir } from './lib/project-guard.js';
@@ -51,7 +51,7 @@ export function hcloudGateSkipNote(providerId) {
 }
 
 // Sections that run as part of `diagnose all`. Egress is intentionally
-// excluded — its netshoot image pull + multi-probe battery can take 30-60s,
+// excluded: its probe image pull + multi-probe battery can take 30-60s,
 // which is fine for an explicit `diagnose <env> egress` invocation but
 // disproportionate for the default sweep.
 const SECTIONS = ['nodes', 'pods', 'tls', 'network', 'flux', 'hcloud'];
@@ -94,7 +94,7 @@ export const SPEC = {
     },
     {
       command: 'carbon8 diagnose e3 egress',
-      description: 'netshoot DNS + MTU + route battery',
+      description: 'probe pod DNS + MTU + route battery',
     },
     { command: 'carbon8 diagnose e3 flux', description: 'just Flux state' },
   ],
@@ -480,13 +480,13 @@ function diagnoseNetwork(report, env, kubeconfig, Provider) {
 }
 
 /**
- * Deep DNS + pod-network egress battery. Runs a netshoot pod with sleep,
+ * Deep DNS + pod-network egress battery. Runs a netprobe pod with sleep,
  * execs a multi-layered probe script, then deletes the pod. Distinguishes
  * between "DNS broken", "pod-network broken", "MTU mismatch", and "external
  * egress broken" — the four classes of bug that masquerade as the same
  * "i/o timeout to github.com" symptom that bit us 2026-04-24.
  *
- * Heavy enough (~30s netshoot pull, ~60s battery) that it's excluded from
+ * Heavy enough (the probe image pull, ~60s battery) that it's excluded from
  * `diagnose all`. Run explicitly when network is suspect:
  *   carbon8 diagnose <env> egress
  */
@@ -568,7 +568,7 @@ function diagnoseEgress(report, env, kubeconfig, sshKey, controlplaneIp, Provide
   // live cluster). Use the create+wait+exec+delete pattern: create with a
   // long sleep, wait for Ready, exec the battery (stdout is captured cleanly),
   // delete in finally-ish fashion (probe() never throws so cleanup always runs).
-  report.subsection('netshoot pod battery (DNS + curl + MTU)');
+  report.subsection('probe pod battery (DNS + curl + MTU)');
   const podName = `vc-egress-${Math.random().toString(36).slice(2, 8)}`;
   const battery = [
     'set +e',
@@ -598,7 +598,7 @@ function diagnoseEgress(report, env, kubeconfig, sshKey, controlplaneIp, Provide
       'default',
       'run',
       podName,
-      `--image=${DIAG_NETSHOOT_IMAGE}`,
+      `--image=${DIAG_NETPROBE_IMAGE}`,
       '--restart=Never',
       '--command',
       '--',

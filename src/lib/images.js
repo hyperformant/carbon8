@@ -13,14 +13,14 @@
 // already has. Reset to -r1 when PostgreSQL or wal-g moves. The major stays 17:
 // data and wal-g backups do not cross majors, so 18 is a data migration.
 export const DB_IMAGE = 'ghcr.io/hyperformant/postgres';
-export const DB_IMAGE_TAG = '17.12-walg3.0.9-r3';
+export const DB_IMAGE_TAG = '17.12-walg3.0.9-r4';
 
 // sha256 fingerprint of docker/postgres-walg's inputs (every file there but
 // README.md; see tests/unit/deploy/db-image-fingerprint.test.ts for the exact
 // hashing). Changing any input fails that test until you bump the -r revision
 // in DB_IMAGE_TAG above AND paste the new hash here: a deliberate two-line edit.
 export const DB_IMAGE_INPUTS_SHA256 =
-  'f8d2a28a946f27b2a41f17ac3a83ec42cbfb3d1b58389d2fab2a07fcd3726e96';
+  '5add443249bd17c05fcdcab28d450aca698e94314498725404cfeeac9432ed53';
 
 /** @returns {string} e.g. "ghcr.io/hyperformant/postgres:17.12-walg3.0.9-r2" */
 export function dbImageRef() {
@@ -140,7 +140,7 @@ export function localComposeEnv(base = process.env) {
 // carbon/Dockerfile; release.yml checks both. `pnpm node:sync` rewrites the
 // major when .nvmrc moves; `pnpm node-runtime:build-local` builds a test tag.
 // biome-ignore format: publish-node-runtime-image.yml and scripts/sync-node-version.js read this declaration as one line
-export const NODE_RUNTIME_IMAGE = 'ghcr.io/hyperformant/node-runtime:24-alpine3.25-r2@sha256:9c26b9a28374fb7c9409e47507c6c19275f55881e75e8033e9034655f2b918c2';
+export const NODE_RUNTIME_IMAGE = 'ghcr.io/hyperformant/node-runtime:24-alpine3.25-r3';
 
 // sha256 fingerprint of docker/node-runtime's inputs (every file there but
 // README.md; tests/unit/deploy/node-runtime-image-fingerprint.test.ts has the
@@ -148,7 +148,7 @@ export const NODE_RUNTIME_IMAGE = 'ghcr.io/hyperformant/node-runtime:24-alpine3.
 // fails that test until the hash AND the -r revision move together (and the
 // carbon/Dockerfile copy with them).
 export const NODE_RUNTIME_INPUTS_SHA256 =
-  'e0dd47d9d6348c19100938c8ae246c19f90585d46843b6593772fdab3b243a8e';
+  '4c087653453b3f39f74314562d7c4e859dab151a5261c491d5154ed1ac39ed46';
 
 // Single source of truth for the pre-published carbon-autoscaler image
 // (src/autoscaler/). Built once per version by
@@ -170,9 +170,11 @@ export const CARBON_AUTOSCALER_IMAGE = 'ghcr.io/hyperformant/carbon-autoscaler';
 //          whose firewall lookup fails is refused on every provider.
 //   0.1.8: health over HTTP on 127.0.0.1:8087; the Deployment's probes need it.
 //   0.1.9: the product's new name in the OCI LABELs (the config digest moves).
-export const CARBON_AUTOSCALER_TAG = '0.1.9';
+//   0.1.10: a newer node:24-alpine, Alpine upgraded, npm/corepack/yarn removed
+//           (the image scan's findings).
+export const CARBON_AUTOSCALER_TAG = '0.1.10';
 
-/** @returns {string} e.g. "ghcr.io/hyperformant/carbon-autoscaler:0.1.9" */
+/** @returns {string} e.g. "ghcr.io/hyperformant/carbon-autoscaler:0.1.10" */
 export function carbonAutoscalerImageRef() {
   return `${CARBON_AUTOSCALER_IMAGE}:${CARBON_AUTOSCALER_TAG}`;
 }
@@ -254,15 +256,15 @@ export const K8S_UPSTREAM_REGISTRY = 'registry.k8s.io';
  * derived from the manifest at these versions: re-derive them on any bump
  * (tests/unit/deploy/k8s-image-mirrors.test.ts checks the versions match).
  * Sources: hetznercloud/csi-driver deploy/kubernetes/hcloud-csi.yml;
- * csi-digitalocean releases/csi-digitalocean-v4.19.0/driver.yaml; Linode's
- * release asset linode-blockstorage-csi-driver-v1.1.5.yaml; vultr-csi
+ * csi-digitalocean releases/csi-digitalocean-v4.22.0/driver.yaml; Linode's
+ * release asset linode-blockstorage-csi-driver-v1.1.7.yaml; vultr-csi
  * docs/releases/v0.19.1.yml at the tag; Scaleway's Helm chart scaleway-csi
  * 0.2.2, rendered into carbon/cloud-init/k3s/_scaleway-csi.yaml (its header
  * holds the command).
  */
-export const HETZNER_CSI_VERSION = 'v2.24.1';
-export const DO_CSI_VERSION = 'v4.19.0';
-export const LINODE_CSI_VERSION = 'v1.1.5';
+export const HETZNER_CSI_VERSION = 'v2.25.0';
+export const DO_CSI_VERSION = 'v4.22.0';
+export const LINODE_CSI_VERSION = 'v1.1.7';
 export const VULTR_CSI_VERSION = 'v0.19.1';
 export const SCALEWAY_CSI_VERSION = 'v0.3.6';
 
@@ -275,7 +277,7 @@ export const DOCKERHUB_UPSTREAM_REGISTRY = 'docker.io';
  * IP: a fresh server often inherits an address that spent its quota. Mirrored
  * to ghcr like the sidecars, by the same matrix. Each digest is upstream's
  * linux/amd64 manifest and, where upstream has one, its index (read
- * 2026-12-02); DO's two images and Linode's are single manifests.
+ * 2026-12-23).
  *
  * These are mirrored on evidence now: the Vultr standby's driver pulled
  * straight from Docker Hub on every fresh node.
@@ -293,41 +295,45 @@ const VULTR_CSI_DRIVER = {
 const HETZNER_CSI_DRIVER = {
   upstream: DOCKERHUB_UPSTREAM_REGISTRY,
   repo: 'hetznercloud/hcloud-csi-driver',
-  tag: 'v2.24.1',
-  digest: 'sha256:eff8063c44cbf8a7a3095f4093a6570db61f61382ec94b3a4b37e685f1c62a12',
-  index: 'sha256:cc6f83a2b00f74656f23fdc25a67118b58a133184d30817a9528765b49eaca3e',
+  tag: 'v2.25.0',
+  digest: 'sha256:49bd6966f78e65c68d5fdf4af7ae6e56359467724e3cf51633643939e05b717f',
+  index: 'sha256:feecb2cbead3cb0cc82ce7a046ddd7a1aa574319dce17edc71c5f74273fdd3b1',
 };
 /** @type {MirroredImage} */
 const HETZNER_CCM_IMAGE = {
   upstream: DOCKERHUB_UPSTREAM_REGISTRY,
   repo: 'hetznercloud/hcloud-cloud-controller-manager',
-  tag: 'v1.39.2',
-  digest: 'sha256:943eeb91021fd059cbd75aaf0e6c53455f365ed7d2f3289d52f47d73f660d067',
-  index: 'sha256:74a757d1fa70acf06be1b84b6d5ebd73290b35d8ae2ac44f1c667565a54eca8b',
+  tag: 'v1.39.3',
+  digest: 'sha256:76ad0fe80bc33bbdd4c51399304d0968de39963543200d67b3a39adaca557fd2',
+  index: 'sha256:9d739ba54a13f1de79d6dbb93cbda5a2ed4a5bdb9bf2936e2687e24fa9ccfaf7',
 };
 /** @type {MirroredImage} */
 const DO_CSI_DRIVER = {
   upstream: DOCKERHUB_UPSTREAM_REGISTRY,
   repo: 'digitalocean/do-csi-plugin',
-  tag: 'v4.19.0',
-  digest: 'sha256:32176ee3f34b87dd35ea66517c6bd121068e5c9b637b395f907bc385dc033bcd',
-  manifestRef: 'digitalocean/do-csi-plugin:v4.19.0',
+  tag: 'v4.22.0',
+  digest: 'sha256:0cc6263b1c92516587f64190d07415c76dbe997f4f1f923378feaaf1b28585a2',
+  index: 'sha256:30178a778dc72794c4a8f3d6d25e37f0ad231481cf488db27c3f9e0b599c7743',
+  // Since v4.21.0 the manifest names DO's ghcr copy, the same amd64 manifest.
+  manifestRef: 'ghcr.io/digitalocean-packages/do-csi-plugin:v4.22.0',
 };
 /** @type {MirroredImage} */
 const DO_CCM_IMAGE = {
   upstream: DOCKERHUB_UPSTREAM_REGISTRY,
   repo: 'digitalocean/digitalocean-cloud-controller-manager',
-  tag: 'v0.1.72',
-  digest: 'sha256:69f1435411ad2146e5a518e67719727787eee096fc428fd6e300b2455024b810',
-  manifestRef: 'digitalocean/digitalocean-cloud-controller-manager:v0.1.72',
+  tag: 'v0.1.73',
+  digest: 'sha256:890fd0493f803f4ac06f4f56204f720a5132353c2b58675253d98593e5481513',
+  index: 'sha256:ac9eebb6b64c9fa68f248d83cb9b75ce40d77e31b52c53fade5dc35af1f305f5',
+  manifestRef: 'digitalocean/digitalocean-cloud-controller-manager:v0.1.73',
 };
 /** @type {MirroredImage} */
 const LINODE_CSI_DRIVER = {
   upstream: DOCKERHUB_UPSTREAM_REGISTRY,
   repo: 'linode/linode-blockstorage-csi-driver',
-  tag: 'v1.1.5',
-  digest: 'sha256:6866908e664800493523bca3dd671b0e6d4ed1368a8bdecda2bb42e11e9b8862',
-  manifestRef: 'linode/linode-blockstorage-csi-driver:v1.1.5',
+  tag: 'v1.1.7',
+  digest: 'sha256:df5bc3a6b1c8e5b6afb2f49457021d05c811f4695b9d7632eebe8fb6581ce0a0',
+  index: 'sha256:cf3ed329c84e6ea3d705302fd333dbc633d30cb5a0bb02c80aee6cd2675ab522',
+  manifestRef: 'linode/linode-blockstorage-csi-driver:v1.1.7',
 };
 /** @type {MirroredImage} */
 const SCALEWAY_CSI_DRIVER = {
@@ -352,7 +358,7 @@ const SCALEWAY_CSI_DRIVER = {
  * @type {Record<string, Array<{workload: string, manifest?: 'csi' | 'ccm', containers: Record<string, MirroredImage>}>>}
  */
 export const CSI_SIDECAR_MIRRORS = {
-  // hetznercloud/csi-driver v2.24.1 — everything lands in kube-system. Workload
+  // hetznercloud/csi-driver v2.25.0: everything lands in kube-system. Workload
   // names, kinds and container names have stayed the same since v2.9.0, so the
   // `kubectl set image` seam below survives a bump unchanged; only the sidecar
   // TAGS move.
@@ -371,13 +377,13 @@ export const CSI_SIDECAR_MIRRORS = {
         'hcloud-csi-driver': HETZNER_CSI_DRIVER,
         'csi-node-driver-registrar': {
           repo: 'sig-storage/csi-node-driver-registrar',
-          tag: 'v2.18.0',
-          digest: 'sha256:692a30d9f27d32a25ea2784d01251b73e189e9d1156dd43c58f87ad2b70ec1e6',
+          tag: 'v2.18.1',
+          digest: 'sha256:93ee850885664ca3f5696142d2c25fff3ec8da662b69029e08ae47776a50b272',
         },
         'liveness-probe': {
           repo: 'sig-storage/livenessprobe',
-          tag: 'v2.20.0',
-          digest: 'sha256:c3dc967a4d8b18655e14bab5553017f850fda96221b8b0d2abfd9f6213c30f35',
+          tag: 'v2.20.1',
+          digest: 'sha256:95c95d8115d5013ca68756eef1673048fd774d54d5ee0737c78a18e5e293febc',
         },
       },
     },
@@ -387,28 +393,28 @@ export const CSI_SIDECAR_MIRRORS = {
         'hcloud-csi-driver': HETZNER_CSI_DRIVER,
         'csi-attacher': {
           repo: 'sig-storage/csi-attacher',
-          tag: 'v4.13.0',
-          digest: 'sha256:3998c70f02511068e879b2222d7d4943db86fe044dd311f7bbb90812f778ad82',
+          tag: 'v4.13.1',
+          digest: 'sha256:adf565393a126e5feddde74a413ce2c7820aae019d3b0428021891b402c72e11',
         },
         'csi-resizer': {
           repo: 'sig-storage/csi-resizer',
-          tag: 'v2.2.1',
-          digest: 'sha256:da560f720351d2c5ed1d3f85ad5a03d3935967a0586810eb2c1ea4d3109493fa',
+          tag: 'v2.3.1',
+          digest: 'sha256:ffa2702b7cb50a18dcdc565bbab7b75dbdab8cdb97e2dc146fc94dcc05b6d9d4',
         },
         'csi-provisioner': {
           repo: 'sig-storage/csi-provisioner',
-          tag: 'v6.3.0',
-          digest: 'sha256:54de28a6565647405647b34d092eefb4a51c7be14f29bdafc721773a5ec0600c',
+          tag: 'v6.4.1',
+          digest: 'sha256:2438280c3c570d9d469ac4309f035be4321274ff2cf278b3fbe87a2e24614576',
         },
         'liveness-probe': {
           repo: 'sig-storage/livenessprobe',
-          tag: 'v2.20.0',
-          digest: 'sha256:c3dc967a4d8b18655e14bab5553017f850fda96221b8b0d2abfd9f6213c30f35',
+          tag: 'v2.20.1',
+          digest: 'sha256:95c95d8115d5013ca68756eef1673048fd774d54d5ee0737c78a18e5e293febc',
         },
       },
     },
   ],
-  // digitalocean/csi-digitalocean v4.19.0 — the same sig-storage sidecars, plus
+  // digitalocean/csi-digitalocean v4.22.0: the same sig-storage sidecars, plus
   // a snapshotter Hetzner does not ship. The two drivers release separately and
   // their tags often differ, which is why the mirror set is keyed by
   // (repo, tag) and not by name.
@@ -457,10 +463,9 @@ export const CSI_SIDECAR_MIRRORS = {
       },
     },
   ],
-  // linode/linode-blockstorage-csi-driver v1.1.5 — three sidecars on the
+  // linode/linode-blockstorage-csi-driver v1.1.7: three sidecars on the
   // controller StatefulSet (no snapshotter, no livenessprobe) and the registrar
-  // on the node DaemonSet. Its tags run behind Hetzner's and DO's, so these are
-  // their own (repo, tag) packages, not shared ones. The driver container
+  // on the node DaemonSet, the same tags as Hetzner's v2.25.0. The driver container
   // (docker.io/linode/linode-blockstorage-csi-driver) is not mirrored, as with
   // the other two.
   linode: [
@@ -470,18 +475,18 @@ export const CSI_SIDECAR_MIRRORS = {
         'csi-linode-plugin': LINODE_CSI_DRIVER,
         'csi-provisioner': {
           repo: 'sig-storage/csi-provisioner',
-          tag: 'v6.2.0',
-          digest: 'sha256:da2f5c41881009b963c121d3605c68ad9127490f2c209a849b4eb26074b0038b',
+          tag: 'v6.4.1',
+          digest: 'sha256:2438280c3c570d9d469ac4309f035be4321274ff2cf278b3fbe87a2e24614576',
         },
         'csi-attacher': {
           repo: 'sig-storage/csi-attacher',
-          tag: 'v4.11.0',
-          digest: 'sha256:4f6b1289ffe62dbe3d2317dd938cd9dd3fb0a7c0088d505cde4effa1e0771dc2',
+          tag: 'v4.13.1',
+          digest: 'sha256:adf565393a126e5feddde74a413ce2c7820aae019d3b0428021891b402c72e11',
         },
         'csi-resizer': {
           repo: 'sig-storage/csi-resizer',
-          tag: 'v2.1.0',
-          digest: 'sha256:69e7bf7d929e5d98a5a74e753b45220e6e7b04f35163e48e8a5958bf1d819b4c',
+          tag: 'v2.3.1',
+          digest: 'sha256:ffa2702b7cb50a18dcdc565bbab7b75dbdab8cdb97e2dc146fc94dcc05b6d9d4',
         },
       },
     },
@@ -491,8 +496,8 @@ export const CSI_SIDECAR_MIRRORS = {
         'csi-linode-plugin': LINODE_CSI_DRIVER,
         'csi-node-driver-registrar': {
           repo: 'sig-storage/csi-node-driver-registrar',
-          tag: 'v2.16.0',
-          digest: 'sha256:aeecba5b171b50558bab359fdb8e28b9da185f666cef35cd87ac9784e51956c5',
+          tag: 'v2.18.1',
+          digest: 'sha256:93ee850885664ca3f5696142d2c25fff3ec8da662b69029e08ae47776a50b272',
         },
       },
     },
@@ -553,13 +558,13 @@ export const CSI_SIDECAR_MIRRORS = {
         'scaleway-csi-plugin': SCALEWAY_CSI_DRIVER,
         'csi-node-driver-registrar': {
           repo: 'sig-storage/csi-node-driver-registrar',
-          tag: 'v2.18.0',
-          digest: 'sha256:692a30d9f27d32a25ea2784d01251b73e189e9d1156dd43c58f87ad2b70ec1e6',
+          tag: 'v2.18.1',
+          digest: 'sha256:93ee850885664ca3f5696142d2c25fff3ec8da662b69029e08ae47776a50b272',
         },
         'liveness-probe': {
           repo: 'sig-storage/livenessprobe',
-          tag: 'v2.20.0',
-          digest: 'sha256:c3dc967a4d8b18655e14bab5553017f850fda96221b8b0d2abfd9f6213c30f35',
+          tag: 'v2.20.1',
+          digest: 'sha256:95c95d8115d5013ca68756eef1673048fd774d54d5ee0737c78a18e5e293febc',
         },
       },
     },
@@ -569,23 +574,23 @@ export const CSI_SIDECAR_MIRRORS = {
         'scaleway-csi-plugin': SCALEWAY_CSI_DRIVER,
         'csi-provisioner': {
           repo: 'sig-storage/csi-provisioner',
-          tag: 'v6.3.0',
-          digest: 'sha256:54de28a6565647405647b34d092eefb4a51c7be14f29bdafc721773a5ec0600c',
+          tag: 'v6.4.1',
+          digest: 'sha256:2438280c3c570d9d469ac4309f035be4321274ff2cf278b3fbe87a2e24614576',
         },
         'csi-attacher': {
           repo: 'sig-storage/csi-attacher',
-          tag: 'v4.13.0',
-          digest: 'sha256:3998c70f02511068e879b2222d7d4943db86fe044dd311f7bbb90812f778ad82',
+          tag: 'v4.13.1',
+          digest: 'sha256:adf565393a126e5feddde74a413ce2c7820aae019d3b0428021891b402c72e11',
         },
         'csi-resizer': {
           repo: 'sig-storage/csi-resizer',
-          tag: 'v2.2.1',
-          digest: 'sha256:da560f720351d2c5ed1d3f85ad5a03d3935967a0586810eb2c1ea4d3109493fa',
+          tag: 'v2.3.1',
+          digest: 'sha256:ffa2702b7cb50a18dcdc565bbab7b75dbdab8cdb97e2dc146fc94dcc05b6d9d4',
         },
         'liveness-probe': {
           repo: 'sig-storage/livenessprobe',
-          tag: 'v2.20.0',
-          digest: 'sha256:c3dc967a4d8b18655e14bab5553017f850fda96221b8b0d2abfd9f6213c30f35',
+          tag: 'v2.20.1',
+          digest: 'sha256:95c95d8115d5013ca68756eef1673048fd774d54d5ee0737c78a18e5e293febc',
         },
       },
     },
@@ -625,25 +630,28 @@ export const PAUSE_IMAGE = {
 export const TRAEFIK_MIRROR = {
   upstream: DOCKERHUB_UPSTREAM_REGISTRY,
   repo: 'library/traefik',
-  tag: 'v3.8.0',
-  digest: 'sha256:2e288bd466b23d4c62a76c89ddddb2965798b7a3f925aaa4400982b5028e7f92',
-  index: 'sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17',
+  tag: 'v3.8.3',
+  digest: 'sha256:dcd30d229a11fabc2294845349b5a5b12b9d7a7a7fba5fde72c799394e1de56d',
+  index: 'sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09',
 };
 /** @type {MirroredImage} compose prod's two socket proxies (traefik's and the app's) */
 export const DOCKER_SOCKET_PROXY_MIRROR = {
   upstream: DOCKERHUB_UPSTREAM_REGISTRY,
   repo: 'tecnativa/docker-socket-proxy',
-  tag: 'v0.5.0',
-  digest: 'sha256:753044cb0851ce53ab44c2504872ff02ae37be9c294fa8abea3754074e61eab4',
-  index: 'sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459',
+  // Upstream's versioned tags stopped at v0.6.0 (Docker Hub has none past
+  // v0.5.0); it rebuilds `3.4` (HAProxy 3.4) weekly with Alpine's fixes, so
+  // the pin is that tag's index of 2026-12-20.
+  tag: '3.4',
+  digest: 'sha256:6a9d3a916d06d0390c69a1795e48d709d84cbeeb34d24c250ca2dd36a81b103a',
+  index: 'sha256:c515059ceacd2c91caae8c89476d2bdd16d5380cd87fd408dabc11a1ba106c78',
 };
 /** @type {MirroredImage} DO CSI's automount-udev-deleter init container */
 export const ALPINE_MIRROR = {
   upstream: DOCKERHUB_UPSTREAM_REGISTRY,
   repo: 'library/alpine',
-  tag: '3.25.0',
-  digest: 'sha256:9a02d613f3a6d99870f9a9dd74a8cd2fe7cd1e61ff8d0b44381464e26b8b8d0d',
-  index: 'sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc',
+  tag: '3.25.1',
+  digest: 'sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1',
+  index: 'sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e',
 };
 /**
  * @type {MirroredImage} the k8s in-cluster registry
@@ -652,24 +660,23 @@ export const ALPINE_MIRROR = {
 export const REGISTRY_MIRROR = {
   upstream: DOCKERHUB_UPSTREAM_REGISTRY,
   repo: 'library/registry',
-  tag: '3.1.2',
-  digest: 'sha256:52b489ad8e6f40d1a676702e3ce398ec796ce38f08fbb786e1f324baa12d84b8',
-  index: 'sha256:79c026787b4607fb4633d415966cf7c059c1f46f92f597c346eb23f818fe4a3d',
+  tag: '3.1.5',
+  digest: 'sha256:95c869e56b878d8b286aaac5ae39772c9ce0bb4fbfff740ab105ed4e3495f78e',
+  index: 'sha256:4462e9291b968e7103f505f94c7613450e6939a5e74809470b3984353f116e8e',
 };
 /**
  * @type {MirroredImage} the replication gateway (compose-ha SOCAT_IMAGE,
- * k8s-ha repl-gateway.yaml and registry-relay.yaml). Upstream has since
- * re-pushed Docker Hub's 1.8.1.3 tag; `index` keeps the bits this repo has
- * always pinned (the old index, sha256:fb3862c9…, and its amd64 child), so
- * the move to the mirror is content-neutral. ghcr's socat:1.8.1.3 therefore
- * names those OLD bits, not what Docker Hub's tag resolves to today.
+ * k8s-ha repl-gateway.yaml and registry-relay.yaml). Upstream re-pushes
+ * Docker Hub's 1.8.1.3 tag when it rebuilds on a newer Alpine; `index` names
+ * the rebuild of 2026-12-19, so ghcr's socat:1.8.1.3 moves to those bits too
+ * (a deploy pulls by digest, so an older pin still resolves).
  */
 export const SOCAT_MIRROR = {
   upstream: DOCKERHUB_UPSTREAM_REGISTRY,
   repo: 'alpine/socat',
   tag: '1.8.1.3',
-  digest: 'sha256:99316fc7e1e8b5f40308105c54c9bed5a45891acee6480e8f0f9d2f4e69dee02',
-  index: 'sha256:fb3862c949af7c79996d0e514ee96128644d840835ed5368eeecb14a869de361',
+  digest: 'sha256:e8016eb5ba03a525ba74490e5a94d3853675e7f1550882ec80851ecd96b2f780',
+  index: 'sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908',
 };
 /**
  * @type {MirroredImage} the backup CronJob's kubectl (carbon/k8s/base/backup/
@@ -679,16 +686,16 @@ export const SOCAT_MIRROR = {
 export const ALPINE_K8S_MIRROR = {
   upstream: DOCKERHUB_UPSTREAM_REGISTRY,
   repo: 'alpine/k8s',
-  tag: '1.37.3',
-  digest: 'sha256:9395d154a03d7d610c81bb2e57ada36077ef303f0b32e004eb8ef71a237ac6dc',
-  index: 'sha256:13dc944ef9f90986517337e9145e0f25457a825ff2b5c285e06252542326e5aa',
+  tag: '1.37.4',
+  digest: 'sha256:38d190f62e864232097cd97bdd0f12019c78960064c862d1da5b57477d1b55d8',
+  index: 'sha256:cab28545efcaa712d0493994d01040683f625ee4db65aa43c37d8e666a65a887',
 };
 
 /**
  * The k3s release a new cluster installs when the channel cannot be read. A
  * cluster keeps the version it was built with (src/lib/version-channel.js).
  */
-export const K3S_VERSION = 'v1.37.2+k3s1';
+export const K3S_VERSION = 'v1.37.4+k3s1';
 
 /**
  * The alias k3s's `--system-default-registry` names its system images under.
@@ -716,30 +723,30 @@ export const K3S_SYSTEM_IMAGE_MIRRORS = [
   {
     upstream: DOCKERHUB_UPSTREAM_REGISTRY,
     repo: 'rancher/mirrored-coredns-coredns',
-    tag: '1.14.7',
-    digest: 'sha256:2329f5f0e7e79fbe56dcdf11ecc4337ee2476bb251095bc275fe9461cb88a55b',
-    index: 'sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286',
+    tag: '1.15.0',
+    digest: 'sha256:3429e3bbffb1e839470c4a3541d4d78aca84a1394c75a539d0200c58c63196ac',
+    index: 'sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26',
   },
   {
     upstream: DOCKERHUB_UPSTREAM_REGISTRY,
     repo: 'rancher/local-path-provisioner',
-    tag: 'v0.0.37',
-    digest: 'sha256:c3f2c60ee2490eb83ac00101d7e239fd8c20a5b8b4038e2dfc36a7e66fe99c08',
-    index: 'sha256:e757967a5ec338f6a9b371c5a9688bedaa8c3578ea3dd4db329ea0084be0a86f',
+    tag: 'v0.0.38',
+    digest: 'sha256:0f06f43fe58c1aa24fc9d62efd8f6fffe62afa6204f026e5882313991bcb4af7',
+    index: 'sha256:fda898fc822433e0e6372c66eca1959c135d666a1677123782b6ce5364a2769c',
   },
   {
     upstream: DOCKERHUB_UPSTREAM_REGISTRY,
     repo: 'rancher/mirrored-metrics-server',
-    tag: 'v0.9.0',
-    digest: 'sha256:25d291fde59974547bac6f07fa9d6cf6f5bedd1f19d60c893311c5e741e0a42f',
-    index: 'sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0',
+    tag: 'v0.9.1',
+    digest: 'sha256:4dbfba731a021437b4cab5ba2092569edbd898030c27d10c6ec85e03b63789f6',
+    index: 'sha256:9b0ba1926e1d3089673f45461c3c1416109dea33b3ba3434048defd380df329b',
   },
   {
     upstream: DOCKERHUB_UPSTREAM_REGISTRY,
     repo: 'rancher/mirrored-library-busybox',
-    tag: '1.37.0',
-    digest: 'sha256:ad9fa4d07136a83e69a54ef00102f579d04eba431932de3b0f098cc5d5948f9f',
-    index: 'sha256:101b4afd76732482eff9b95cae5f94bcf295e521fbec4e01b69c5421f3f3f3e5',
+    tag: '1.38.0',
+    digest: 'sha256:f97baa533a26513c453a362be331a43eb60214302f449c16571b23cea141dce4',
+    index: 'sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e',
   },
   {
     upstream: DOCKERHUB_UPSTREAM_REGISTRY,
@@ -766,7 +773,7 @@ export const DOCKERHUB_MIRRORS = [
 
 /**
  * Upstream CSI containers that ship FLOATING in upstream's manifest, re-pinned
- * by digest through the same two seams as the mirrors. DO's v4.19.0
+ * by digest through the same two seams as the mirrors. DO's v4.22.0
  * driver.yaml runs its `automount-udev-deleter` init container as bare
  * `alpine:3`, a floating major on Docker Hub; it now runs our alpine mirror
  * (the set's `images.alpine`), so a rate-limited Docker Hub cannot hold up the
@@ -1000,15 +1007,15 @@ export function csiInstallImageRewrites(providerId, manifest = 'csi') {
 
 /**
  * Throwaway probe pods `carbon8 diagnose` runs in a cluster: busybox for
- * the in-cluster DNS/HTTP probe, netshoot for the deep network battery.
- * Pinned by tag and multi-arch index digest (both carry amd64), so a
- * diagnosis never depends on what a floating tag resolved to that day.
- * Dependabot sees them through .github/image-pins/Dockerfile.
+ * the in-cluster DNS/HTTP probe, pinned by tag and multi-arch index digest
+ * (Dependabot sees it through .github/image-pins/Dockerfile), and our
+ * netprobe (docker/netprobe/) for the deep network battery: the four tools
+ * it runs on Alpine, built by publish-images.yml. Its tag moves with any
+ * change to docker/netprobe. The package must be PUBLIC.
  */
 export const DIAG_BUSYBOX_IMAGE =
   'busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4';
-export const DIAG_NETSHOOT_IMAGE =
-  'nicolaka/netshoot:v0.16@sha256:b09d9b21381f47a79b3cbcb30da25266dc17186ea00ae65e99fdc51396f48e70';
+export const DIAG_NETPROBE_IMAGE = 'ghcr.io/hyperformant/netprobe:1';
 
 // ---------------------------------------------------------------------------
 // The version set: what a deploy runs

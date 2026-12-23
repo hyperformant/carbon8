@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: grafana
-        image: grafana/grafana:13.3.0@sha256:488984b716c0862639f91a698adbe2862677a5a07bad42da5f03f3030883b205
+        image: grafana/grafana:13.3.4@sha256:c6919b5b2ffb5faddc76c9080460a7048ae24b88978458248756841e510121b5
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 3000

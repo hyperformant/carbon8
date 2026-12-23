@@ -290,10 +290,11 @@ spec:
         - --csi-address=$(ADDRESS)
         - --feature-gates=Topology=true
         - --v=2
+        - --timeout=3m
         env:
         - name: ADDRESS
           value: /var/lib/csi/sockets/pluginproxy/csi.sock
-        image: registry.k8s.io/sig-storage/csi-provisioner:v6.2.0
+        image: registry.k8s.io/sig-storage/csi-provisioner:v6.4.1
         imagePullPolicy: IfNotPresent
         name: csi-provisioner
         securityContext:
@@ -307,11 +308,11 @@ spec:
       - args:
         - --v=2
         - --csi-address=$(ADDRESS)
-        - --timeout=30s
+        - --timeout=3m
         env:
         - name: ADDRESS
           value: /var/lib/csi/sockets/pluginproxy/csi.sock
-        image: registry.k8s.io/sig-storage/csi-attacher:v4.11.0
+        image: registry.k8s.io/sig-storage/csi-attacher:v4.13.1
         imagePullPolicy: IfNotPresent
         name: csi-attacher
         securityContext:
@@ -325,10 +326,11 @@ spec:
       - args:
         - --v=2
         - --csi-address=$(ADDRESS)
+        - --timeout=3m
         env:
         - name: ADDRESS
           value: /var/lib/csi/sockets/pluginproxy/csi.sock
-        image: registry.k8s.io/sig-storage/csi-resizer:v2.1.0
+        image: registry.k8s.io/sig-storage/csi-resizer:v2.3.1
         imagePullPolicy: IfNotPresent
         name: csi-resizer
         securityContext:
@@ -348,7 +350,8 @@ spec:
           value: https://api.linode.com/v4
         - name: DRIVER_ROLE
           value: controller
-        - name: LINODE_BS_PREFIX
+        - name: LINODE_SKIP_METADATA_SERVICE
+          value: "true"
         - name: NODE_NAME
           valueFrom:
             fieldRef:
@@ -359,7 +362,7 @@ spec:
             secretKeyRef:
               key: token
               name: linode
-        image: linode/linode-blockstorage-csi-driver:v1.1.5
+        image: linode/linode-blockstorage-csi-driver:v1.1.7
         name: csi-linode-plugin
         securityContext:
           allowPrivilegeEscalation: false
@@ -415,7 +418,7 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.nodeName
-        image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.16.0
+        image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.18.1
         name: csi-node-driver-registrar
         securityContext:
           allowPrivilegeEscalation: false
@@ -434,7 +437,7 @@ spec:
           value: unix:///csi/csi.sock
         - name: DRIVER_ROLE
           value: nodeserver
-        image: linode/linode-blockstorage-csi-driver:v1.1.5
+        image: linode/linode-blockstorage-csi-driver:v1.1.7
         imagePullPolicy: Always
         name: csi-linode-plugin
         securityContext:

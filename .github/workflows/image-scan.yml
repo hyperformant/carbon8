@@ -31,28 +31,50 @@ jobs:
           node-version-file: .nvmrc
       # Every image is read straight from its registry (no Docker daemon, no
       # credentials: every one is public). One failing image does not stop
-      # the rest; the summary lists each with its findings.
+      # the rest; the summary lists each with its findings. A finding we
+      # cannot fix yet is accepted in .trivyignore.yaml, each entry with its
+      # reason and an expiry, so only a new or an expired one fails. Trivy
+      # exits 3 on a finding and 1 on its own error (a layer it could not
+      # read in time, say): an error fails the run too, in its own section.
       - name: Scan
         run: |
           set -uo pipefail
           trivy=$(awk '$1 == "FROM" && $4 == "trivy" { print $2 }' .github/lint-tools/Dockerfile)
           mkdir -p "$RUNNER_TEMP/trivy-cache"
-          failed=()
-          echo '## Images with a fixable CRITICAL or HIGH vulnerability' >> "$GITHUB_STEP_SUMMARY"
+          found=()
+          errored=()
+          errors=''
           # The script prints only its fixed table of refs, so a ref never
           # reaches the shell as code.
           while IFS= read -r ref; do
             echo "::group::$ref"
-            if ! docker run --rm -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" "$trivy" \
+            docker run --rm -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+              -v "$PWD/.trivyignore.yaml:/trivyignore.yaml:ro" "$trivy" \
               image --quiet --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
-              --platform linux/amd64 --exit-code 1 --no-progress "$ref"; then
-              failed+=("$ref")
-              echo "- \`$ref\`" >> "$GITHUB_STEP_SUMMARY"
+              --ignorefile /trivyignore.yaml --timeout 20m \
+              --platform linux/amd64 --exit-code 3 --no-progress "$ref" 2> "$RUNNER_TEMP/err.txt"
+            rc=$?
+            cat "$RUNNER_TEMP/err.txt" >&2
+            if [ "$rc" -eq 3 ]; then
+              found+=("$ref")
+            elif [ "$rc" -ne 0 ]; then
+              errored+=("$ref")
+              errors+="- \`$ref\`: $(grep -m1 FATAL "$RUNNER_TEMP/err.txt" | cut -c1-300)"$'\n'
             fi
             echo '::endgroup::'
           done < <(node scripts/image-refs.mjs)
-          if [ "${#failed[@]}" -gt 0 ]; then
-            echo "::error::${#failed[@]} image(s) carry a fixable CRITICAL or HIGH vulnerability: ${failed[*]}"
-            exit 1
+          {
+            echo '## Images with a fixable CRITICAL or HIGH vulnerability'
+            if [ "${#found[@]}" -gt 0 ]; then printf -- '- `%s`\n' "${found[@]}"; else echo 'None.'; fi
+            if [ "${#errored[@]}" -gt 0 ]; then
+              echo '## Scan errors, not findings'
+              printf '%s' "$errors"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${#found[@]}" -gt 0 ]; then
+            echo "::error::${#found[@]} image(s) carry a fixable CRITICAL or HIGH vulnerability: ${found[*]}"
           fi
-          echo 'None.' >> "$GITHUB_STEP_SUMMARY"
+          if [ "${#errored[@]}" -gt 0 ]; then
+            echo "::error::Trivy could not scan ${#errored[@]} image(s): ${errored[*]}"
+          fi
+          [ "${#found[@]}" -eq 0 ] && [ "${#errored[@]}" -eq 0 ]

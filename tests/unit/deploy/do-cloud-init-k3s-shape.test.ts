@@ -18,10 +18,10 @@ describe('M3 Task 3 — do-master-init.sh shape', () => {
 
   it('installs the CCM before the CSI crds, the crds before the driver, and the ready marker last', () => {
     const ccmIdx = master.indexOf(
-      'digitalocean-cloud-controller-manager/v0.1.72/releases/digitalocean-cloud-controller-manager/v0.1.72.yml',
+      'digitalocean-cloud-controller-manager/v0.1.73/releases/digitalocean-cloud-controller-manager/v0.1.73.yml',
     );
-    const crdsIdx = master.indexOf('csi-digitalocean-v4.19.0/crds.yaml');
-    const driverIdx = master.indexOf('csi-digitalocean-v4.19.0/driver.yaml');
+    const crdsIdx = master.indexOf('csi-digitalocean-v4.22.0/crds.yaml');
+    const driverIdx = master.indexOf('csi-digitalocean-v4.22.0/driver.yaml');
     const markerIdx = master.indexOf('touch /tmp/k3s-ready');
 
     for (const idx of [ccmIdx, crdsIdx, driverIdx, markerIdx]) {
@@ -38,15 +38,15 @@ describe('M3 Task 3 — do-master-init.sh shape', () => {
     expect(master).not.toContain('create secret');
   });
 
-  it('pins the CCM to v0.1.72 and the CSI driver to v4.19.0 by tag (never `master`/`latest`)', () => {
+  it('pins the CCM to v0.1.73 and the CSI driver to v4.22.0 by tag (never `master`/`latest`)', () => {
     expect(master).toContain(
-      'https://raw.githubusercontent.com/digitalocean/digitalocean-cloud-controller-manager/v0.1.72/releases/digitalocean-cloud-controller-manager/v0.1.72.yml',
+      'https://raw.githubusercontent.com/digitalocean/digitalocean-cloud-controller-manager/v0.1.73/releases/digitalocean-cloud-controller-manager/v0.1.73.yml',
     );
     expect(master).toContain(
-      'https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.19.0/deploy/kubernetes/releases/csi-digitalocean-v4.19.0/crds.yaml',
+      'https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.22.0/deploy/kubernetes/releases/csi-digitalocean-v4.22.0/crds.yaml',
     );
     expect(master).toContain(
-      'https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.19.0/deploy/kubernetes/releases/csi-digitalocean-v4.19.0/driver.yaml',
+      'https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.22.0/deploy/kubernetes/releases/csi-digitalocean-v4.22.0/driver.yaml',
     );
   });
 
@@ -91,7 +91,7 @@ describe('M3 Task 3 — do-master-init.sh shape', () => {
     kind: DaemonSet
     metadata: {name: csi-do-node, namespace: kube-system}
     spec: {template: {spec: {tolerations: [{operator: Exists}]}}}'`);
-    const driverIdx = master.indexOf('csi-digitalocean-v4.19.0/driver.yaml');
+    const driverIdx = master.indexOf('csi-digitalocean-v4.22.0/driver.yaml');
     const patchIdx = master.indexOf('&& csi_patch /root/csi-driver.yaml "$CSI_PATCHES"');
     const applyIdx = master.indexOf('&& kubectl apply -f /root/csi-driver.yaml');
     const markerIdx = master.indexOf('touch /tmp/k3s-ready');
