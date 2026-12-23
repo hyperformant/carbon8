@@ -3,10 +3,10 @@
   "sets": [
     {
       "images": {
-        "traefik": "ghcr.io/hyperformant/traefik:v3.8.0@sha256:2e288bd466b23d4c62a76c89ddddb2965798b7a3f925aaa4400982b5028e7f92",
+        "traefik": "ghcr.io/hyperformant/traefik:v3.8.3@sha256:dcd30d229a11fabc2294845349b5a5b12b9d7a7a7fba5fde72c799394e1de56d",
         "dockerSocketProxy": "ghcr.io/hyperformant/docker-socket-proxy:v0.5.0@sha256:753044cb0851ce53ab44c2504872ff02ae37be9c294fa8abea3754074e61eab4",
-        "alpine": "ghcr.io/hyperformant/alpine:3.25.0@sha256:9a02d613f3a6d99870f9a9dd74a8cd2fe7cd1e61ff8d0b44381464e26b8b8d0d",
-        "registry": "ghcr.io/hyperformant/registry:3.1.3@sha256:0048f150f897f13caeb4874e7a9c581792c6a7a101f60b024ddec7d81835cf89",
+        "alpine": "ghcr.io/hyperformant/alpine:3.25.1@sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1",
+        "registry": "ghcr.io/hyperformant/registry:3.1.5@sha256:95c869e56b878d8b286aaac5ae39772c9ce0bb4fbfff740ab105ed4e3495f78e",
         "socat": "ghcr.io/hyperformant/socat:1.8.1.3@sha256:99316fc7e1e8b5f40308105c54c9bed5a45891acee6480e8f0f9d2f4e69dee02"
       },
       "kubernetes": {
