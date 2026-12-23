@@ -19,6 +19,8 @@
     "dev": "node scripts/dev.js",
     "node:sync": "node scripts/sync-node-version.js",
     "node:check": "node scripts/sync-node-version.js --check",
+    "pins:update": "node scripts/update-pins.mjs",
+    "pins:check": "node scripts/update-pins.mjs --check",
     "db-image:build-local": "node scripts/local-image.mjs db build",
     "db-image:remove-local": "node scripts/local-image.mjs db remove",
     "node-runtime:build-local": "node scripts/local-image.mjs node-runtime build",

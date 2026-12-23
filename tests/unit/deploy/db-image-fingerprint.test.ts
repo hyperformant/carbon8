@@ -9,14 +9,15 @@
  * forgetting it impossible: it fingerprints docker/postgres-walg and compares
  * with DB_IMAGE_INPUTS_SHA256, committed next to the tag in src/lib/images.js.
  *
- * Hashing: every file in docker/postgres-walg except README.md (docs, not a
- * build input), sorted by name, each as `name \0 contents \0`. A new file in
- * the directory counts automatically, since anything there can be COPY'd.
+ * Hashing (scripts/update-pins.mjs, which `pnpm pins:update` also uses): every
+ * file in docker/postgres-walg except README.md (docs, not a build input),
+ * sorted by name, each as `name \0 contents \0`. A new file in the directory
+ * counts automatically, since anything there can be COPY'd.
  */
-import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { fingerprintDir } from '../../../scripts/update-pins.mjs';
 import { DB_IMAGE_INPUTS_SHA256, DB_IMAGE_TAG } from '../../../src/lib/images.js';
 import { REPO_ROOT } from '../../_shared/source-files.js';
 
@@ -30,15 +31,7 @@ function inputFiles(): string[] {
     .sort();
 }
 
-function fingerprint(): string {
-  const hash = createHash('sha256');
-  for (const name of inputFiles()) {
-    hash.update(`${name}\0`);
-    hash.update(readFileSync(join(DIR, name)));
-    hash.update('\0');
-  }
-  return hash.digest('hex');
-}
+const fingerprint = () => fingerprintDir(DIR);
 
 describe('db image inputs are fingerprinted against the tag', () => {
   it('hashes the files the image is built from', () => {
@@ -52,7 +45,7 @@ describe('db image inputs are fingerprinted against the tag', () => {
     const actual = fingerprint();
     expect(
       actual,
-      `image inputs changed: bump the -r revision in DB_IMAGE_TAG (now ${DB_IMAGE_TAG}) ` +
+      `image inputs changed: run pnpm pins:update, or bump the -r revision in DB_IMAGE_TAG (now ${DB_IMAGE_TAG}) ` +
         `and update the hash. In src/lib/images.js set DB_IMAGE_INPUTS_SHA256 = '${actual}'. ` +
         'Servers pull with policy missing / IfNotPresent, so the same tag with new bits never ' +
         'reaches a server that already has it.',

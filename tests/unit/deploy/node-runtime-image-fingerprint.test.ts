@@ -1,7 +1,8 @@
 /**
  * NODE_RUNTIME_IMAGE's tag (its `-r<N>` revision) must move whenever
  * docker/node-runtime changes: a machine that holds the tag never sees a
- * republish under it. Like db-image-fingerprint.test.ts, this hashes every
+ * republish under it. Like db-image-fingerprint.test.ts (and with the same
+ * function, scripts/update-pins.mjs), this hashes every
  * file there except README.md, sorted by name, each as `name \0 contents \0`,
  * against NODE_RUNTIME_INPUTS_SHA256 in src/lib/images.js.
  *
@@ -11,10 +12,10 @@
  * shallow CI checkout without origin/main checks itself only.
  */
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { fingerprintDir } from '../../../scripts/update-pins.mjs';
 import { NODE_RUNTIME_IMAGE, NODE_RUNTIME_INPUTS_SHA256 } from '../../../src/lib/images.js';
 import { REPO_ROOT } from '../../_shared/source-files.js';
 
@@ -28,15 +29,7 @@ function inputFiles(): string[] {
     .sort();
 }
 
-function fingerprint(): string {
-  const hash = createHash('sha256');
-  for (const name of inputFiles()) {
-    hash.update(`${name}\0`);
-    hash.update(readFileSync(join(DIR, name)));
-    hash.update('\0');
-  }
-  return hash.digest('hex');
-}
+const fingerprint = () => fingerprintDir(DIR);
 
 const tagOf = (ref: string) => ref.split('@')[0];
 
@@ -65,7 +58,7 @@ describe('node runtime image inputs are fingerprinted against the tag', () => {
     const actual = fingerprint();
     expect(
       actual,
-      `image inputs changed: bump the -r revision in NODE_RUNTIME_IMAGE (now ${NODE_RUNTIME_IMAGE}), ` +
+      `image inputs changed: run pnpm pins:update, or bump the -r revision in NODE_RUNTIME_IMAGE (now ${NODE_RUNTIME_IMAGE}), ` +
         'copy the new ref into carbon/Dockerfile `ARG RUNTIME_IMAGE=`, and update the hash. ' +
         `In src/lib/images.js set NODE_RUNTIME_INPUTS_SHA256 = '${actual}'. A machine that ` +
         'already holds a tag never sees new bits published under it.',
