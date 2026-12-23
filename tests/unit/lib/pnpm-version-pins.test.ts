@@ -61,6 +61,7 @@ const PNPM_WORKFLOWS: Record<string, string[]> = {
 const NON_PNPM_WORKFLOWS = [
   join('.github', 'workflows', 'dependabot-auto-merge.yml'),
   join('.github', 'workflows', 'cleanup-db-image-dev.yml'),
+  join('.github', 'workflows', 'ci-failure-issue.yml'),
   join('.github', 'workflows', 'mirror-images.yml'),
   join('.github', 'workflows', 'native-multiarch-image.yml'),
   join('.github', 'workflows', 'publish-db-image-dev.yml'),

@@ -31,6 +31,7 @@ const NODE_MAJOR = read('.nvmrc').trim();
 const WORKFLOWS = [
   // CodeQL runs prebuilt analysis actions only — no setup-node, no Node pin.
   join('.github', 'workflows', 'cleanup-db-image-dev.yml'),
+  join('.github', 'workflows', 'ci-failure-issue.yml'),
   join('.github', 'workflows', 'codeql.yml'),
   join('.github', 'workflows', 'dependabot-auto-merge.yml'),
   join('.github', 'workflows', 'docker-newest.yml'),
