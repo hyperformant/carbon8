@@ -11,7 +11,7 @@ Complete technical reference for developing with Carbon8.
 | Layer | Technologies | Description |
 |-------|--------------|-------------|
 | **Frontend** | React 19 + Vite + Shadcn UI | Ultra-fast development with modern styling |
-| **Backend** | Hono 4 + Node.js | Lightweight API framework (~13KB) with full type safety |
+| **Backend** | Hono 5 + Node.js | Lightweight API framework (~13KB) with full type safety |
 | **Auth** | Better Auth (in the Hono app) | Email + password, magic links, Google/Microsoft OAuth, MFA; sessions are HttpOnly cookies |
 | **Database** | PostgreSQL 17 (pg_cron, WAL-G) + Drizzle ORM | Your own Postgres; the API server queries it directly; Row Level Security on every table |
 | **Storage** | Any S3-compatible bucket | Uploads go straight to the bucket through presigned URLs (Garage locally) |

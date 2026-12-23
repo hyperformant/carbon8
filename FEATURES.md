@@ -317,7 +317,7 @@
 
 ## API
 
-- Hono 4 framework on `@hono/node-server`
+- Hono 5 framework on `@hono/node-server`
 - Type-safe context injection (user and session per request)
 - Middleware stack: secure headers, timeout, logging, rate limiting, CORS, CSRF origin check, body size limit, session lookup
 - Structured logging via Pino (info in production, debug in development with pretty-printing)

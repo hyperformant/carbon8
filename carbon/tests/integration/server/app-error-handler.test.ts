@@ -29,7 +29,7 @@ function queryError() {
   return new DrizzleQueryError('select * from customers where email = $1', [EMAIL], cause);
 }
 
-function appThrowing(err: Error) {
+function appThrowing(err: unknown) {
   const app = new Hono();
   app.onError(handleAppError);
   const v1 = new Hono();
@@ -63,6 +63,16 @@ describe('app onError', () => {
       '/api/v1/boom'
     );
     expect(res.status).toBe(418);
+  });
+
+  // Hono 5 hands non-Error throws to onError too (Hono 4 left them to the adapter).
+  it('a thrown non-Error is a generic 500', async () => {
+    vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const res = await appThrowing('secret detail').request('/api/v1/boom');
+    expect(res.status).toBe(500);
+    const body = await res.text();
+    expect(JSON.parse(body)).toEqual({ error: 'Internal server error' });
+    expect(body).not.toContain('secret detail');
   });
 
   it('the server registers it', () => {
