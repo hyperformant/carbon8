@@ -16,13 +16,7 @@ export type DeployMode = 'compose' | 'compose-ha' | 'k8s' | 'k8s-ha';
  * DO scenario on DO DNS needs no credential beyond DIGITALOCEAN_API_TOKEN.
  */
 export type DnsProvider =
-  | 'hetzner'
-  | 'cloudflare'
-  | 'digitalocean'
-  | 'linode'
-  | 'vultr'
-  | 'scaleway'
-  | 'manual';
+  'hetzner' | 'cloudflare' | 'digitalocean' | 'linode' | 'vultr' | 'scaleway' | 'manual';
 /** Cloud provider a scenario provisions against. Always explicit (see `ScenarioConfig.provider`). */
 export type Provider = 'hetzner' | 'digitalocean' | 'linode' | 'vultr' | 'scaleway';
 
