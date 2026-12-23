@@ -311,14 +311,12 @@ describeDocker('Traefik on the rendered file routes, on the Docker under test', 
     expect(env).not.toContain('spoof');
   });
 
-  it.each(['%2F', '%5C', '%00', '%25'])('refuses %s in the path with a 400', (encoded) => {
-    expect(status(`/a${encoded}b`)).toMatch(/HTTP\/1\.1 400/);
-  });
-
-  it.each(['%3B', '%3F', '%23'])('passes %s in the path on to the backend', (encoded) => {
-    // busybox httpd has no such file: its 404 means Traefik let the request through.
-    expect(status(`/a${encoded}b`)).toMatch(/HTTP\/1\.1 404/);
-  });
+  it.each(['%2F', '%5C', '%00', '%25', '%3B', '%3F', '%23'])(
+    'refuses %s in the path with a 400',
+    (encoded) => {
+      expect(status(`/a${encoded}b`)).toMatch(/HTTP\/1\.1 400/);
+    },
+  );
 
   it('passes encoded characters in the query as sent', () => {
     const query = 'code=4%2F0Ab%25c%5Cd&state=e%3Bf%3Fg%23h&callbackURL=%2Fdashboard';

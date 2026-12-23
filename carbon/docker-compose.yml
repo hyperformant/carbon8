@@ -45,12 +45,16 @@ services:
       # Delete drops a request header whose name aliases another, such as
       # X_User_Id for X-User-Id, which CGI and PHP style backends read as one.
       - "--global.aliasHeadersStrategy=delete"
-      # A path with an encoded / \ NUL or % gets a 400: no route we serve
-      # needs one. %3B, %3F and %23 stay allowed. The query is not checked.
+      # A path with an encoded / \ NUL % ; ? or # gets a 400: no route we
+      # serve needs one. Traefik allows all seven unless told. The query is
+      # not checked.
       - "--entrypoints.web.http.encodedCharacters.allowEncodedSlash=false"
       - "--entrypoints.web.http.encodedCharacters.allowEncodedBackSlash=false"
       - "--entrypoints.web.http.encodedCharacters.allowEncodedNullCharacter=false"
       - "--entrypoints.web.http.encodedCharacters.allowEncodedPercent=false"
+      - "--entrypoints.web.http.encodedCharacters.allowEncodedSemicolon=false"
+      - "--entrypoints.web.http.encodedCharacters.allowEncodedQuestionMark=false"
+      - "--entrypoints.web.http.encodedCharacters.allowEncodedHash=false"
       - "--log.level=INFO"
     ports:
       - "${DEV_TRAEFIK_PORT:-80}:80"

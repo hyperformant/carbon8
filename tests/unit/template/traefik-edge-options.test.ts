@@ -1,8 +1,8 @@
 /**
  * Every Traefik the template runs sets the edge options Traefik 3.8 warns
  * about: `global.aliasHeadersStrategy=delete` (it covers every entry point,
- * the internal one too); `%2F`, `%5C`, `%00`, `%25` refused in paths on every
- * entry point (`%3B`, `%3F`, `%23` stay allowed);
+ * the internal one too); `%2F`, `%5C`, `%00`, `%25`, `%3B`, `%3F`, `%23` refused in
+ * paths on every entry point (Traefik allows all seven by default);
  * `providers.kubernetescrd.safeNaming=true`.
  * Why: docs/decisions/2026-12-01-traefik-3-8-is-the-bundled-proxy-and-the-edge-options-it.md
  *
@@ -19,7 +19,15 @@ import { parseAllDocuments } from 'yaml';
 const REPO = join(__dirname, '../../..');
 
 /** The encoded characters every entry point refuses, as Traefik's option names. */
-const REFUSED = ['Slash', 'BackSlash', 'NullCharacter', 'Percent'];
+const REFUSED = [
+  'Slash',
+  'BackSlash',
+  'NullCharacter',
+  'Percent',
+  'Semicolon',
+  'QuestionMark',
+  'Hash',
+];
 
 /** Every Traefik in a parsed YAML document: compose services and k8s containers. */
 function traefiks(doc: unknown, where: string): Array<{ where: string; flags: string[] }> {
