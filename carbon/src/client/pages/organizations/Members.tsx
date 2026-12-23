@@ -43,6 +43,7 @@ import {
 import {
   type Member,
   type MemberRole,
+  type PendingInvitation,
   useOrganizationMembers,
 } from '@/hooks/useOrganizationMembers';
 import { useOrganizations } from '@/hooks/useOrganizations';
@@ -75,13 +76,22 @@ export default function Members() {
   const { orgId } = useParams<{ orgId: string }>();
   const { user } = useAuth();
   const { organizations } = useOrganizations();
-  const { members, invitations, isLoading, error, addMember, updateRole, removeMember } =
-    useOrganizationMembers(orgId);
+  const {
+    members,
+    invitations,
+    isLoading,
+    error,
+    addMember,
+    updateRole,
+    removeMember,
+    cancelInvitation,
+  } = useOrganizationMembers(orgId);
 
   const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
   const [newMemberEmail, setNewMemberEmail] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<'ADMIN' | 'MEMBER'>('MEMBER');
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null);
+  const [invitationToCancel, setInvitationToCancel] = useState<PendingInvitation | null>(null);
 
   const organization = organizations.find((org) => org.id === orgId);
   const currentUserMembership = members.find((m) => m.user?.id === user?.id);
@@ -116,6 +126,17 @@ export default function Members() {
     try {
       await removeMember.mutateAsync(memberToRemove.user.id);
       setMemberToRemove(null);
+    } catch {
+      // Error is handled by mutation
+    }
+  };
+
+  const handleCancelInvitation = async () => {
+    if (!invitationToCancel) return;
+
+    try {
+      await cancelInvitation.mutateAsync(invitationToCancel.id);
+      setInvitationToCancel(null);
     } catch {
       // Error is handled by mutation
     }
@@ -269,10 +290,20 @@ export default function Members() {
                       Expires {new Date(invitation.expiresAt).toLocaleDateString()}
                     </p>
                   </div>
-                  <Badge variant={getRoleBadgeVariant(invitation.role)}>
-                    <span className="mr-1">{getRoleIcon(invitation.role)}</span>
-                    {invitation.role}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={getRoleBadgeVariant(invitation.role)}>
+                      <span className="mr-1">{getRoleIcon(invitation.role)}</span>
+                      {invitation.role}
+                    </Badge>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => setInvitationToCancel(invitation)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
               ))}
             </CardContent>
@@ -405,6 +436,41 @@ export default function Members() {
                 : memberToRemove?.user?.id === user?.id
                   ? 'Leave'
                   : 'Remove'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cancel Invitation Dialog */}
+      <Dialog open={!!invitationToCancel} onOpenChange={() => setInvitationToCancel(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancel Invitation</DialogTitle>
+            <DialogDescription>
+              {`Cancel the invitation to ${invitationToCancel?.email}? Its link stops working. No email is sent.`}
+            </DialogDescription>
+          </DialogHeader>
+          {cancelInvitation.error && (
+            <p className="text-sm text-destructive">
+              {cancelInvitation.error instanceof Error
+                ? cancelInvitation.error.message
+                : 'Failed to cancel the invitation'}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setInvitationToCancel(null)}
+              disabled={cancelInvitation.isPending}
+            >
+              Keep
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleCancelInvitation}
+              disabled={cancelInvitation.isPending}
+            >
+              {cancelInvitation.isPending ? 'Cancelling...' : 'Cancel Invitation'}
             </Button>
           </DialogFooter>
         </DialogContent>
