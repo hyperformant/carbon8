@@ -33,10 +33,6 @@ const COMPOSE_FILES = [
   'carbon/docker-compose.yml',
   'carbon/docker-compose.prod.yml',
   'carbon/docker-compose.override.yml',
-  'services/n8n/compose/docker-compose.yml',
-  'services/n8n/compose/docker-compose.prod.yml',
-  'services/metabase/compose/docker-compose.yml',
-  'services/metabase/compose/docker-compose.prod.yml',
 ];
 
 describe('compose prod overlay: the host status bind', () => {

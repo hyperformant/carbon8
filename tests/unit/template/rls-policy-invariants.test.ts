@@ -122,9 +122,8 @@ describe('Auth tables are server-only', () => {
       'REVOKE EXECUTE ON FUNCTION app.revoke_server_only_tables() FROM PUBLIC, app_user;',
     );
     expect(sql).toMatch(/^SELECT app\.revoke_server_only_tables\(\);$/m);
-    // Every role that is not a superuser, so app_user, the RLS-bypass add-on
-    // roles (metabase and n8n, whose default privileges cover public tables)
-    // and any role the image or an optional service creates. A fixed list
+    // Every role that is not a superuser, so app_user and any role the image
+    // or an optional service creates. A fixed list
     // would miss a role it never named and re-expose password hashes and
     // session tokens to it.
     const loop = sql.match(

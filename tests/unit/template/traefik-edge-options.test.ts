@@ -2,7 +2,7 @@
  * Every Traefik the template runs sets the edge options Traefik 3.8 warns
  * about: `global.aliasHeadersStrategy=delete` (it covers every entry point,
  * the internal one too); `%2F`, `%5C`, `%00`, `%25` refused in paths on every
- * entry point (`%3B`, `%3F`, `%23` stay allowed for Metabase filter search);
+ * entry point (`%3B`, `%3F`, `%23` stay allowed);
  * `providers.kubernetescrd.safeNaming=true`.
  * Why: docs/decisions/2026-12-01-traefik-3-8-is-the-bundled-proxy-and-the-edge-options-it.md
  *

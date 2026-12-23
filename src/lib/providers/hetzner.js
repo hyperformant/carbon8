@@ -430,8 +430,8 @@ export class HetznerProvider extends BaseProvider {
   /**
    * StorageClass name Hetzner's hcloud-csi driver (installed by
    * master-init.sh) creates by default. Value verified live — this is what
-   * `services/observability/k8s/{loki,grafana,prometheus}-pvc.yaml` and
-   * `services/n8n/k8s/pvc.yaml`'s `storageClassName: {{K8S_STORAGE_CLASS}}`
+   * `services/observability/k8s/{loki,grafana,prometheus}-pvc.yaml`'s
+   * `storageClassName: {{K8S_STORAGE_CLASS}}`
    * placeholder resolves to for a Hetzner deploy (M3 Task 4; see base.js
    * K8S_STORAGE_CLASS for why resolution happens PRE-APPLY inside
    * `applyK3sManifests`, not a deploy-time kubectl patch and not at `add`

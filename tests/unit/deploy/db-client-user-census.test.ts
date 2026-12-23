@@ -10,7 +10,7 @@
  * it). A retired role name fails the same way. So every invocation in the
  * shipped code carries an explicit `-U`/`--username` and names a role that
  * exists: postgres or replicator, directly or through a shell variable whose
- * value resolves to one (n8n's setup.sh connects as its own `n8n` role).
+ * value resolves to one.
  */
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
@@ -49,8 +49,7 @@ const INVOCATION = new RegExp(
 const ROLE = /(?:-U|--username)[\s'",=]+([$\w{}:-]+)/;
 /** Shell separators that end one command and start the next. */
 const SEPARATOR = /&&|\|\||;|\|/;
-// n8n is the role services/n8n/db/init.sh creates for n8n's own database.
-const ALLOWED = new Set(['postgres', 'replicator', 'n8n']);
+const ALLOWED = new Set(['postgres', 'replicator']);
 
 /**
  * The text of the ONE command starting at `col` on line `i`: the rest of the
@@ -116,10 +115,6 @@ describe('db client role census', () => {
 
   it('sees the argv-array shape (flags on the following lines)', () => {
     expect(found.some(({ where }) => where.startsWith('src/failover.js:'))).toBe(true);
-    // ...and the service scripts that connect as their own role.
-    expect(found.filter(({ where }) => where.startsWith('services/n8n/scripts/setup.sh:'))).toEqual(
-      [expect.objectContaining({ role: 'n8n' }), expect.objectContaining({ role: 'n8n' })],
-    );
   });
 
   it('every db client names an existing role', () => {
@@ -132,8 +127,8 @@ describe('db client role census', () => {
   it('covers every client and resolves shell variables to their role', () => {
     const shell = [
       // biome-ignore lint/suspicious/noTemplateCurlyInString: shell source text
-      'DB_USER="${N8N_DB_USER:-n8n}"',
-      'psql -h db -U "$DB_USER" -d n8n',
+      'DB_USER="${REPL_USER:-replicator}"',
+      'psql -h db -U "$DB_USER" -d app',
       'pg_dump -U postgres app > /tmp/a.sql',
       'pg_restore --username=postgres -d app /tmp/a.dump',
       'PGPASSWORD=x pg_basebackup \\',
@@ -143,7 +138,7 @@ describe('db client role census', () => {
       'psql -U "${PGUSER:-postgres}" -c "SELECT 1"',
     ].join('\n');
     expect(sitesIn('probe.sh', shell).map(({ role }) => role)).toEqual([
-      'n8n',
+      'replicator',
       'postgres',
       'postgres',
       'replicator',
