@@ -204,7 +204,7 @@ Your users can still turn their own two-factor off from **Settings → Security*
 
 ## Account Lockout
 
-Brute force protection is built in. After **5 failed login attempts** from the same email and IP address within a **15-minute window**, the account is locked.
+Brute force protection is built in. After **5 failed login attempts** from the same email and IP address within a **15-minute window**, that email and IP pair is locked. After **20 failed attempts** for one email from any mix of IP addresses in the same window, the email is locked for every IP.
 
 - Locked accounts receive an HTTP `429 Too Many Requests` response with `remaining_minutes`
 - Failed attempts are tracked in the `failed_login_attempts` table

@@ -22,6 +22,7 @@ import { magicLinkAvailable, sendAuthEmail } from './email';
 import { capImpersonationExpiry, impersonationGuard } from './impersonation';
 import { lockoutPlugin } from './lockout';
 import { socialProviders } from './providers';
+import { recipientLimitPlugin } from './recipient-limit';
 import { recordSignIn } from './sign-in-record';
 import { stripSessionToken } from './strip-session-token';
 
@@ -300,6 +301,7 @@ export const auth = betterAuth({
     // After sessionAssurance: an aal1 admin hears "verify a code" first.
     impersonationGuard(),
     lockoutPlugin(),
+    recipientLimitPlugin(),
     // Last, so it sees every other plugin's response: no session token in
     // any JSON body; the HttpOnly cookie is its only carrier.
     stripSessionToken(),

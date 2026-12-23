@@ -23,6 +23,7 @@ vi.mock('@server/lib/rate-limiter', () => ({
   createRateLimiter: () => async (_c: unknown, next: () => Promise<void>) => {
     await next();
   },
+  consumeRateLimit: async () => true,
 }));
 
 const { newsletterRoutes } = await import('@server/routes/v1/newsletter');
