@@ -37,8 +37,6 @@ const NOT_BOOTED_YET: Record<string, string> = {
     'tests/integration/docker/optional-services.test.ts boots it, and no workflow runs that file',
   redis:
     'k8s base runs it in every k8s e2e deploy, which is dispatch-only; nothing boots the compose add-on',
-  n8n: 'being removed',
-  metabase: 'being removed',
 };
 
 const workflow = (file: string) => readFileSync(`.github/workflows/${file}`, 'utf-8');
