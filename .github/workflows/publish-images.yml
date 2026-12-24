@@ -115,26 +115,51 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write   # push to ghcr
+      packages: write       # push to ghcr
+      id-token: write       # keyless signing of the attestations (Sigstore)
+      attestations: write   # record provenance and SBOM attestations
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - id: ref
         name: Resolve ref from src/lib/images.js
-        run: echo "image=$(node .github/scripts/image-const.mjs DIAG_NETPROBE_IMAGE)" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          IMG=$(node .github/scripts/image-const.mjs DIAG_NETPROBE_IMAGE)
+          echo "name=${IMG%%:*}" >> "$GITHUB_OUTPUT"
+          echo "image=$IMG" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: docker/netprobe
           platforms: linux/amd64
           push: true
           tags: ${{ steps.ref.outputs.image }}
+      # Signed keyless, stored beside the image: `gh attestation verify` (docs/security.md).
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.ref.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ steps.ref.outputs.name }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: ${{ runner.temp }}/sbom.spdx.json
+          upload-artifact: false
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ steps.ref.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: ${{ runner.temp }}/sbom.spdx.json
+          push-to-registry: true
       - name: Smoke-test the battery's tools on the published image
         run: |
           docker run --rm ${{ steps.ref.outputs.image }} sh -c \
