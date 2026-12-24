@@ -69,6 +69,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false   # the release waits for this job
 
       - name: Read the image refs the CLI pins
         run: node --input-type=module -e "const m = await import('./src/lib/images.js'); console.log('DB_IMAGE=' + m.DB_IMAGE); console.log('DB_IMAGE_TAG=' + m.DB_IMAGE_TAG); console.log('NODE_RUNTIME_IMAGE=' + m.NODE_RUNTIME_IMAGE);" >> "$GITHUB_ENV"
@@ -136,6 +137,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false   # the release waits for this job
 
       - name: Inspect each mirror ref and tag anonymously
         run: |

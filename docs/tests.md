@@ -26,13 +26,14 @@ A pull request is blocked only by what it changes. Anything the outside world ca
 | Template tests, and its database tests on a real Postgres | yes | | the same run |
 | CodeQL (`Analyze`) | yes | weekly | |
 | Both tiers on the oldest supported Node | Dependabot's only | yes | |
+| The dependency pins hold when pnpm resolves the template from the live registry (`pnpm-overrides.test.ts`) | | yes | |
 | Audit of the lockfile every project ships | only if it changes `carbon/package.json`, `carbon/package-lock.json`, `carbon/.npmrc` or the audit script | yes | yes |
 | Audit of the CLI's own lockfile | | yes | yes |
 | Vulnerability scan of every image | | yes | |
 | Newest upstream images and Docker (version channel) | | yes | |
 | Our images and mirrors are public, multi-arch and match their pins | | | yes |
 
-The required checks are `Lint`, `Unit Tests`, `Integration Tests`, `Unit + Integration (engines.node minimum)`, `Template Tests (carbon)`, `Template DB Tests (carbon, real Postgres + RLS)` and `Analyze`. A red nightly run opens an issue (`ci-failure-issue.yml`). A new check that reads a registry, an API or today's date belongs in the night column. Why: [the decision](./decisions/2026-12-23-a-pull-request-is-blocked-only-by-its-own-change.md).
+The required checks are `Lint`, `Unit Tests`, `Integration Tests`, `Unit + Integration (engines.node minimum)`, `Template Tests (carbon)`, `Template DB Tests (carbon, real Postgres + RLS)` and `Analyze`. A red nightly run opens an issue (`ci-failure-issue.yml`). A new check that reads a registry, an API or today's date belongs in the night column. In the integration tier, gate it on `REGISTRY_TESTS=true`, which only the nightly run sets. Why: [the decision](./decisions/2026-12-23-a-pull-request-is-blocked-only-by-its-own-change.md).
 
 ## Integration sub-trees
 

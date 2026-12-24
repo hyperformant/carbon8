@@ -5,8 +5,9 @@
  * top-level `permissions`, no `pull_request_target`, a `workflow_run` job never
  * checks out the triggering run's code, every action pinned by full commit,
  * checkouts keep no git credentials, a workflow a pull request starts names
- * no secret but the run's own token, and (ours only) a job with credentials
- * restores no Actions cache, which any run on main can write. The December 2026 preview-build campaign
+ * no secret but the run's own token, and (ours only) a job with credentials,
+ * or one it waits for, restores no Actions cache, which any run on main can
+ * write. The December 2026 preview-build campaign
  * broke each one of these somewhere; each ALLOWLIST entry says why it must.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -16,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 type Step = { uses?: string; with?: Record<string, unknown> };
 type Job = {
   uses?: string;
+  needs?: string | string[];
   steps?: Step[];
   environment?: unknown;
   permissions?: Record<string, string> | string;
@@ -81,13 +83,35 @@ const restoresCache = ({ uses = '', with: input = {} }: Step): string | undefine
   return undefined;
 };
 
-describe('a job with credentials restores no Actions cache', () => {
-  const jobs = FILES.filter((f) => f.startsWith('.github/')).flatMap((file) => {
+/**
+ * The jobs with credentials, and every job one of them waits for: their
+ * results and outputs decide what it publishes. A job that calls another
+ * workflow brings that workflow's jobs.
+ */
+const trustedJobs = () => {
+  const found = new Map<string, Job>();
+  const add = (file: string, wf: Workflow, id: string) => {
+    const name = `${file.slice('.github/workflows/'.length)} ${id}`;
+    if (found.has(name)) return;
+    const job = wf.jobs[id];
+    found.set(name, job);
+    for (const need of [job.needs ?? []].flat()) add(file, wf, need);
+    if (job.uses?.startsWith('./')) {
+      const called = job.uses.slice(2);
+      const callee = read(called);
+      for (const inner of Object.keys(callee.jobs)) add(called, callee, inner);
+    }
+  };
+  for (const file of FILES.filter((f) => f.startsWith('.github/'))) {
     const wf = read(file);
-    return Object.entries(wf.jobs)
-      .filter(([, job]) => holdsCredentials(wf, job))
-      .map(([id, job]) => ({ name: `${file.slice('.github/workflows/'.length)} ${id}`, job }));
-  });
+    for (const [id, job] of Object.entries(wf.jobs))
+      if (holdsCredentials(wf, job)) add(file, wf, id);
+  }
+  return [...found].map(([name, job]) => ({ name, job }));
+};
+
+describe('a job with credentials, or one it waits for, restores no Actions cache', () => {
+  const jobs = trustedJobs();
 
   it('finds the jobs that hold them', () => {
     expect(jobs.map((j) => j.name)).toEqual(
@@ -97,6 +121,9 @@ describe('a job with credentials restores no Actions cache', () => {
         'e2e-us-perf.yml matrix',
         'e2e-us-perf.yml publish-perf',
         'version-channel.yml publish',
+        'version-channel.yml plan',
+        'version-channel.yml k3s-smoke',
+        'docker-newest.yml newest-docker',
       ]),
     );
   });

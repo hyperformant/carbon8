@@ -13,8 +13,11 @@
  * `writePnpmWorkspaceSettings` is the fix under test: it moves the pins into
  * pnpm-workspace.yaml, which pnpm 10.5+ and pnpm 11 both read.
  *
- * Needs the registry (metadata only — `--lockfile-only` downloads no tarballs)
- * and a pnpm on PATH. Skips itself cleanly without either.
+ * Needs the registry (metadata only: `--lockfile-only` downloads no tarballs)
+ * and a pnpm on PATH, so it runs only with REGISTRY_TESTS=true, which test.yml
+ * sets on its nightly run: a new release must not fail an unrelated pull
+ * request. That the pins move to pnpm-workspace.yaml at all needs no network
+ * and is checked in tests/unit/template/package-overrides-parity.test.ts.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -32,7 +35,9 @@ const CARBON = join(REPO_ROOT, 'carbon');
 // `packageManager` pin (carbon/package.json carries none), so the pnpm that
 // resolves it is whatever is on PATH — not the repo's own pinned version.
 // Reporting the repo's pin here would label a pnpm 11 resolution "pnpm 10".
+const live = process.env.REGISTRY_TESTS === 'true';
 const pnpmVersion = (() => {
+  if (!live) return null;
   const r = spawnSync('pnpm', ['--version'], { cwd: tmpdir(), encoding: 'utf-8' });
   return r.status === 0 ? r.stdout.trim() : null;
 })();
@@ -42,7 +47,7 @@ let lockfile = '';
 let resolveError = '';
 
 beforeAll(() => {
-  if (!pnpmVersion) return;
+  if (!live) return;
   projectDir = createTempDir('vc-pnpm-overrides-');
   copyFileSync(join(CARBON, 'package.json'), join(projectDir, 'package.json'));
 
@@ -95,7 +100,7 @@ function atLeast(version: string, floor: string): boolean {
   return true;
 }
 
-describe.skipIf(!pnpmVersion)(`pnpm ${pnpmVersion} enforces the template's dependency pins`, () => {
+describe.skipIf(!live)(`pnpm ${pnpmVersion} enforces the template's dependency pins`, () => {
   it('resolved the graph', () => {
     expect(resolveError, `pnpm install --lockfile-only failed:\n${resolveError}`).toBe('');
     expect(lockfile).toContain('packages:');

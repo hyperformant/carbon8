@@ -52,7 +52,8 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
-          cache: 'pnpm'
+          # No Actions cache: the version channel publishes on this result.
+          package-manager-cache: false
 
       - name: Install dependencies
         run: pnpm install

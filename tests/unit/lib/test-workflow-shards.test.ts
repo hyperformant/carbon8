@@ -72,6 +72,20 @@ describe('when test.yml runs what', () => {
     expect(floor).not.toContain("'push'");
   });
 
+  it('only the nightly run resolves packages from the live registry', () => {
+    const setsIt = Object.entries(jobs).flatMap(([id, job]) =>
+      (job.steps ?? []).flatMap((s) =>
+        s.env?.REGISTRY_TESTS ? [[id, s.run, s.env.REGISTRY_TESTS]] : [],
+      ),
+    );
+    expect(setsIt).toEqual([
+      ['engines-min', 'pnpm test:integration', `\${{ github.event_name == 'schedule' }}`],
+    ]);
+    expect(readRepoFile('tests/integration/template/pnpm-overrides.test.ts')).toContain(
+      "process.env.REGISTRY_TESTS === 'true'",
+    );
+  });
+
   it('a push cancels its own branch only; scheduled and dispatched runs stand alone', () => {
     expect(concurrency['cancel-in-progress']).toBe(true);
     expect(concurrency.group).toContain(

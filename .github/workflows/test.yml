@@ -263,6 +263,10 @@ jobs:
           pulumi-version: ${{ steps.pulumi-version.outputs.version }}
 
       - name: Run integration tests
+        env:
+          # The check that resolves the template's packages from the live
+          # registry. Nightly only: a new release must not fail a pull request.
+          REGISTRY_TESTS: ${{ github.event_name == 'schedule' }}
         run: pnpm test:integration
         timeout-minutes: 10
 

@@ -83,7 +83,8 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
-          cache: 'pnpm'
+          # No Actions cache: this job's result decides what is published.
+          package-manager-cache: false
 
       # The script runs the CLI's own modules, which import undici.
       - name: Install dependencies
@@ -151,7 +152,8 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
-          cache: 'pnpm'
+          # No Actions cache: this job's result decides what is published.
+          package-manager-cache: false
 
       - name: Install dependencies
         run: pnpm install
