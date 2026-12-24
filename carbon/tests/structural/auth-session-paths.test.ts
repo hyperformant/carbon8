@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
  * exactly, no range, since pnpm and bun resolve at create time.
  */
 
-const PINNED_VERSION = '1.7.30';
+const PINNED_VERSION = '1.7.31';
 
 const ROOT = join(__dirname, '..', '..');
 const DIST = join(ROOT, 'node_modules', 'better-auth', 'dist');
