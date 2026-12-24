@@ -441,8 +441,17 @@ describe.skipIf(!dbTestsEnabled)('two-factor and session assurance (real databas
       expect(await gotThrough(await impersonateNobody(jar))).toBe(true);
     });
 
-    it('MFA off: an aal1 super admin gets through', async () => {
+    it('MFA off: an aal1 super admin is still refused with mfa_required', async () => {
       const { jar } = await superAdmin();
+      await setMfa(false);
+      const res = await impersonateNobody(jar);
+      expect(res.status).toBe(403);
+      expect((await res.json()).code).toBe('MFA_REQUIRED');
+    });
+
+    it('MFA off: an aal2 super admin gets through', async () => {
+      const { jar } = await superAdmin();
+      await enroll(jar);
       await setMfa(false);
       expect(await gotThrough(await impersonateNobody(jar))).toBe(true);
     });
@@ -832,6 +841,7 @@ describe.skipIf(!dbTestsEnabled)('two-factor and session assurance (real databas
         await db.query(`update public."user" set role = 'super_admin' where email = $1`, [
           admin.email,
         ]);
+        await enroll(admin.jar);
         await setMfa(false);
         const res = await post(
           '/api/auth/admin/impersonate-user',

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { AuthUser } from '../../src/server/auth';
+import type { HonoVariables } from '../../src/server/types';
 
 /**
  * Lightweight factories that produce plausible domain objects for tests.
@@ -16,7 +17,14 @@ function rid(prefix: string): string {
 }
 
 /** A platform super admin, as the session middleware sets `c.get('user')`. */
-export const SUPER_ADMIN: Partial<AuthUser> = { id: 'admin-1', role: 'super_admin' };
+export const SUPER_ADMIN: Partial<AuthUser> = {
+  id: 'admin-1',
+  role: 'super_admin',
+  twoFactorEnabled: true,
+};
+
+/** A session that passed a second factor: every super admin route needs one. */
+export const AAL2_SESSION = { twoFactorVerified: true } as unknown as HonoVariables['session'];
 
 export interface TestUser {
   id: string;

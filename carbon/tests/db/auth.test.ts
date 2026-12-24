@@ -263,14 +263,23 @@ describe.skipIf(!dbTestsEnabled)('auth (real database)', () => {
   });
 
   describe('revocation takes effect on the next request, not after the cookie cache', () => {
-    /** A super admin signed in, with BOTH cookies (token + cached session). */
+    /**
+     * A super admin signed in, with BOTH cookies (token + cached session),
+     * two-factor on and the session marked aal2, as admin endpoints require.
+     */
     const signedInAdmin = async (ip: string) => {
       const email = newEmail();
       await bootstrapAdmin({ email, password: PASSWORD });
       const res = await signIn(email, PASSWORD, ip);
       const cookie = cookieHeader(res);
       expect(cookie).toContain(`${authCookiePrefix(ORIGIN)}.session_data=`);
-      const { rows } = await db.query('select id from public."user" where email = $1', [email]);
+      const { rows } = await db.query(
+        'update public."user" set two_factor_enabled = true where email = $1 returning id',
+        [email],
+      );
+      await db.query('update public.session set two_factor_verified = true where user_id = $1', [
+        rows[0].id,
+      ]);
       return { email, id: rows[0].id as string, cookie };
     };
 

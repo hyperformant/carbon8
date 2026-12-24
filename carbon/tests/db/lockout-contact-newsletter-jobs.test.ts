@@ -4,6 +4,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HonoVariables } from '@server/types';
 import { connectTestDb, dbTestsEnabled } from './_helpers';
+import { AAL2_SESSION } from '../_helpers/factories';
 
 /**
  * The lockout admin tools, contact, newsletter and jobs routes against a real
@@ -29,6 +30,7 @@ describe.skipIf(!dbTestsEnabled)('lockout, contact, newsletter, jobs on Postgres
     app.use('*', async (c, next) => {
       // biome-ignore lint/suspicious/noExplicitAny: minimal injected user
       if (role) c.set('user', { id: randomUUID(), role } as any);
+      c.set('session', AAL2_SESSION);
       await next();
     });
     return app;

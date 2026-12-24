@@ -22,7 +22,7 @@ const { forwardAuthCookieRoutes } = await import('@server/routes/v1/forwardauth-
 const superAdmin = { id: 'u1', email: 'admin@example.com', role: 'super_admin' };
 const regularUser = { id: 'u2', email: 'user@example.com', role: 'user' };
 
-const adminSession = { id: 's1', token: 'the-session-token', twoFactorVerified: false };
+const adminSession = { id: 's1', token: 'the-session-token', twoFactorVerified: true };
 
 function appWithUser(user: unknown, session: unknown = user ? adminSession : null) {
   const app = new Hono();
@@ -72,20 +72,15 @@ describe('POST /api/v1/admin/forwardauth-cookie', () => {
     expect(res.headers.get('Set-Cookie')).toBeNull();
   });
 
-  it('MFA on: an aal1 session gets 403 mfa_required and no cookie; aal2 gets the cookie', async () => {
-    mfaOn.mockResolvedValue(true);
-    const refused = await appWithUser(superAdmin).request('/api/v1/admin/forwardauth-cookie', {
-      method: 'POST',
-    });
+  it.each([true, false])('MFA on=%s: an aal1 session gets 403 mfa_required and no cookie', async (on) => {
+    mfaOn.mockResolvedValue(on);
+    const refused = await appWithUser(superAdmin, {
+      ...adminSession,
+      twoFactorVerified: false,
+    }).request('/api/v1/admin/forwardauth-cookie', { method: 'POST' });
     expect(refused.status).toBe(403);
     expect((await refused.json()).error).toBe('mfa_required');
     expect(refused.headers.get('Set-Cookie')).toBeNull();
-
-    const ok = await appWithUser(superAdmin, {
-      ...adminSession,
-      twoFactorVerified: true,
-    }).request('/api/v1/admin/forwardauth-cookie', { method: 'POST' });
-    expect(ok.status).toBe(204);
   });
 
   it('SECURITY: mints an HttpOnly, host-only, 1h __Host- cookie on https from the session, never from the request', async () => {
