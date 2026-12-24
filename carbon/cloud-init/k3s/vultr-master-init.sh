@@ -16,7 +16,7 @@ echo "Instance ID: $NODE_ID"
 # k3s names the node after the hostname, so it must be a valid node name.
 # The program sets each instance's hostname, unique in the cluster; apply it
 # here so a reboot keeps it.
-if ! echo "$NODE_NAME" | grep -qE '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'; then
+if ! grep -qE '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$' <<<"$NODE_NAME"; then
   echo "FATAL: Vultr hostname \"$NODE_NAME\" is not a valid Kubernetes node name (lowercase letters, digits and hyphens, at most 63 characters)" >&2
   exit 1
 fi

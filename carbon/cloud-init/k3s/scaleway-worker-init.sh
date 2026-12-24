@@ -19,7 +19,7 @@ echo "Server ID: $NODE_ID in $NODE_ZONE"
 # Scaleway's metadata gives the server's hostname, which its creator (the
 # program, or the autoscaler) sets unique in the cluster; apply it here so a
 # reboot keeps it.
-if ! echo "$NODE_NAME" | grep -qE '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'; then
+if ! grep -qE '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$' <<<"$NODE_NAME"; then
   echo "FATAL: Scaleway hostname \"$NODE_NAME\" is not a valid Kubernetes node name (lowercase letters, digits and hyphens, at most 63 characters)" >&2
   exit 1
 fi
