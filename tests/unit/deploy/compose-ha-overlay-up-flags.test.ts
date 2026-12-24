@@ -33,7 +33,7 @@ describe('the overlay-write db recreate runs the node own -f set', () => {
 
   it('scale.js recreates the restored stack through vc-compose too', () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the JS source text being matched
-    expect(SCALE_SRC).toContain('${VC_COMPOSE} up -d --force-recreate ${STANDBY_SCALE_FLAG}');
+    expect(SCALE_SRC).toContain('${VC_COMPOSE} up -d --force-recreate 2>&1');
     expect(SCALE_SRC).not.toMatch(/sed -n [^\n]*reconcile\.sh/);
   });
 

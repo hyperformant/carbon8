@@ -125,11 +125,11 @@ describe('parseFlags', () => {
     });
 
     it('collects variadic into an array', () => {
-      const r = parseFlags(['n8n', 'redis', 'metabase'], {
+      const r = parseFlags(['worker', 'redis', 'jobs'], {
         name: 'x',
         positional: [{ name: 'features', variadic: true, optional: true }],
       });
-      expect(r.positional.features).toEqual(['n8n', 'redis', 'metabase']);
+      expect(r.positional.features).toEqual(['worker', 'redis', 'jobs']);
     });
 
     it('errors on excess positionals when no variadic is declared', () => {

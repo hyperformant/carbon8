@@ -10,7 +10,7 @@ import { connectTestDb, dbTestsEnabled } from './_helpers';
 /**
  * A server-only table is one with RLS on and no policies (schema.ts): only
  * the server and SECURITY DEFINER functions reach it. RLS does not stop a
- * role that bypasses it (the add-on roles metabase and n8n), and the default
+ * role that bypasses it (such as an add-on role), and the default
  * privileges hand such a role every new public table, so
  * app.revoke_server_only_tables() (0002_baseline_post.sql) takes them back,
  * deriving the set from the catalog, after every migration run

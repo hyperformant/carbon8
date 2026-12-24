@@ -299,13 +299,13 @@ describe('podDisplayName', () => {
       podDisplayName(
         pod({
           metadata: {
-            name: 'metabase-5f6d7c8b9-xyz12',
+            name: 'worker-5f6d7c8b9-xyz12',
             namespace: 'carbon8',
-            ownerReferences: [{ kind: 'ReplicaSet', name: 'metabase-5f6d7c8b9' }],
+            ownerReferences: [{ kind: 'ReplicaSet', name: 'worker-5f6d7c8b9' }],
           },
         }),
       ),
-    ).toBe('metabase');
+    ).toBe('worker');
   });
 
   it('keeps the ordinal for StatefulSet pods', () => {
@@ -570,7 +570,7 @@ describe('checkRemoteContainers', () => {
   const ATTEMPT = 'a1b2c3d4e5f6';
   const withAddons = (extra: Record<string, unknown> = {}) => ({
     deployMode: 'compose',
-    services: { observability: true, n8n: true, redis: true },
+    services: { observability: true, redis: true },
     lastAttemptId: ATTEMPT,
     servers: [{ name: 'p', id: 1, ip: '1.1.1.1', role: 'primary' }],
     ...extra,
@@ -580,15 +580,18 @@ describe('checkRemoteContainers', () => {
 
   it('compose with background add-ons: reads the current add-on status file', async () => {
     const sshRun = addonRun(
-      `#attempt ${ATTEMPT}\nobservability\trunning\t\nn8n\tfailed\tsetup n8n-setup exited 1\n`,
+      `#attempt ${ATTEMPT}\nobservability\tfailed\tdid not become healthy: grafana exited 1\n`,
       'letsgo-app\trunning\tUp 1h (healthy)\n',
     );
     const out = await checkWithContract('prod', withAddons(), 'letsgo', { ...base(), sshRun });
     expect(sshRun.mock.calls.map((c) => c[2][0])).toEqual(['docker', 'sh']);
     expect(sshRun.mock.calls[1][2][2]).toContain('cat /opt/letsgo/.vc-addons/status');
     expect(out?.p.addons).toEqual([
-      { name: 'observability', state: 'running', reason: '' },
-      { name: 'n8n', state: 'failed', reason: 'setup n8n-setup exited 1' },
+      {
+        name: 'observability',
+        state: 'failed',
+        reason: 'did not become healthy: grafana exited 1',
+      },
     ]);
   });
 
@@ -603,15 +606,12 @@ describe('checkRemoteContainers', () => {
         'letsgo-alloy\trunning\tUp 2m\nletsgo-postgres-exporter\trunning\tUp 2m\n',
     );
     const out = await checkWithContract('prod', withAddons(), 'letsgo', { ...base(), sshRun });
-    expect(out?.p.addons).toEqual([
-      { name: 'observability', state: 'running', reason: '' },
-      { name: 'n8n', state: 'stopped', reason: 'no n8n container' },
-    ]);
+    expect(out?.p.addons).toEqual([{ name: 'observability', state: 'running', reason: '' }]);
   });
 
   it('a file from another attempt (the failover minted a new id) is stale: containers decide', async () => {
     const sshRun = addonRun(
-      `#attempt ${ATTEMPT}\nobservability\trunning\t\nn8n\trunning\t\n`,
+      `#attempt ${ATTEMPT}\nobservability\trunning\t\n`,
       'letsgo-app\trunning\tUp 1h (healthy)\n',
     );
     const out = await checkWithContract(
@@ -620,7 +620,7 @@ describe('checkRemoteContainers', () => {
       'letsgo',
       { ...base(), sshRun },
     );
-    expect(out?.p.addons?.map((a: { state: string }) => a.state)).toEqual(['stopped', 'stopped']);
+    expect(out?.p.addons?.map((a: { state: string }) => a.state)).toEqual(['stopped']);
   });
 
   it('reports "no ssh key" for every server without touching the network', async () => {

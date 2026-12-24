@@ -15,7 +15,7 @@ import {
  */
 const EXPECTED = [
   { name: 'observability', services: ['grafana', 'loki'] },
-  { name: 'n8n', services: ['n8n'] },
+  { name: 'worker', services: ['worker'] },
 ];
 const ATTEMPT = 'a1b2c3d4e5f6';
 const healthy = { health: 'healthy', label: 'healthy' };
@@ -24,14 +24,14 @@ describe('parseAddonStatusFile', () => {
   it('reads the start stamp, the states and the liveness marker', () => {
     expect(
       parseAddonStatusFile(
-        `#attempt ${ATTEMPT}\nobservability\trunning\t\nn8n\tstarting\t\n#live\n`,
+        `#attempt ${ATTEMPT}\nobservability\trunning\t\nworker\tstarting\t\n#live\n`,
       ),
     ).toEqual({
       attempt: ATTEMPT,
       live: true,
       addons: [
         { name: 'observability', state: 'running', reason: '' },
-        { name: 'n8n', state: 'starting', reason: '' },
+        { name: 'worker', state: 'starting', reason: '' },
       ],
     });
     expect(parseAddonStatusFile('')).toEqual({ attempt: null, live: false, addons: [] });
@@ -53,31 +53,31 @@ describe('resolveAddonStates', () => {
   it('a current file is trusted', () => {
     expect(
       resolveAddonStates({
-        text: fresh('observability\trunning\t\nn8n\tfailed\tsetup n8n-setup exited 1\n'),
+        text: fresh('observability\trunning\t\nworker\tfailed\tsetup worker-setup exited 1\n'),
         expected: EXPECTED,
         attemptId: ATTEMPT,
       }),
     ).toEqual([
       { name: 'observability', state: 'running', reason: '' },
-      { name: 'n8n', state: 'failed', reason: 'setup n8n-setup exited 1' },
+      { name: 'worker', state: 'failed', reason: 'setup worker-setup exited 1' },
     ]);
   });
 
   it('M-A5: starting with no live job reads stopped', () => {
     const states = resolveAddonStates({
-      text: fresh('observability\trunning\t\nn8n\tstarting\t\n'),
+      text: fresh('observability\trunning\t\nworker\tstarting\t\n'),
       expected: EXPECTED,
       attemptId: ATTEMPT,
     });
     expect(states[1]).toEqual({
-      name: 'n8n',
+      name: 'worker',
       state: 'stopped',
-      reason: 'the add-on job stopped before n8n came up',
+      reason: 'the add-on job stopped before worker came up',
     });
     // With the job alive it is still starting.
     expect(
       resolveAddonStates({
-        text: fresh('n8n\tstarting\t\n', true),
+        text: fresh('worker\tstarting\t\n', true),
         expected: [EXPECTED[1]],
         attemptId: ATTEMPT,
       })[0].state,
@@ -92,25 +92,25 @@ describe('resolveAddonStates', () => {
       containers: new Map([
         ['grafana', healthy],
         ['loki', { health: 'starting', label: 'starting' }],
-        ['n8n', { health: 'unhealthy', label: 'exited' }],
+        ['worker', { health: 'unhealthy', label: 'exited' }],
       ]),
     });
     expect(states).toEqual([
       { name: 'observability', state: 'starting', reason: 'no add-on status; from its containers' },
-      { name: 'n8n', state: 'failed', reason: 'n8n exited' },
+      { name: 'worker', state: 'failed', reason: 'worker exited' },
     ]);
   });
 
   it('a "running" file from another attempt (before the last deploy, scale or failover) is not trusted', () => {
     const states = resolveAddonStates({
-      text: `#attempt 0ldattempt000\nobservability\trunning\t\nn8n\trunning\t\n`,
+      text: `#attempt 0ldattempt000\nobservability\trunning\t\nworker\trunning\t\n`,
       expected: EXPECTED,
       attemptId: ATTEMPT,
       containers: new Map([['grafana', healthy]]),
     });
     expect(states).toEqual([
       { name: 'observability', state: 'stopped', reason: 'no loki container' },
-      { name: 'n8n', state: 'stopped', reason: 'no n8n container' },
+      { name: 'worker', state: 'stopped', reason: 'no worker container' },
     ]);
   });
 
@@ -139,8 +139,8 @@ describe('resolveAddonStates', () => {
         text: '',
         expected: [EXPECTED[1]],
         attemptId: ATTEMPT,
-        containers: new Map([['n8n', healthy]]),
+        containers: new Map([['worker', healthy]]),
       }),
-    ).toEqual([{ name: 'n8n', state: 'running', reason: '' }]);
+    ).toEqual([{ name: 'worker', state: 'running', reason: '' }]);
   });
 });

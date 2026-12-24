@@ -16,16 +16,6 @@ scrape_configs:
     static_configs:
       - targets: ['postgres-exporter:9187']
 
-  # n8n workflow automation (if enabled)
-  # n8n exposes metrics at /metrics when N8N_METRICS=true
-  - job_name: 'n8n'
-    static_configs:
-      - targets: ['n8n:5678']
-    metrics_path: '/metrics'
-    scrape_interval: 30s
-    # Fail silently if n8n is not running
-    honor_labels: true
-
   # Application metrics (optional)
   # Uncomment if your app exposes Prometheus metrics
   # - job_name: 'app'

@@ -1574,14 +1574,7 @@ async function captureK3sInstallDiag(host, sshKeyPath, khPath) {
  * fails its next start (and `scale`/`update` with it).
  * Generated, not user-configured, so not in the config-registry.
  */
-export const INFRA_SECRET_KEYS = [
-  'DB_PASSWORD',
-  'REPL_PASSWORD',
-  'METABASE_DB_PASSWORD',
-  'N8N_DB_PASSWORD',
-  'REDIS_PASSWORD',
-  'N8N_ENCRYPTION_KEY',
-];
+export const INFRA_SECRET_KEYS = ['DB_PASSWORD', 'REPL_PASSWORD', 'REDIS_PASSWORD'];
 
 /**
  * Every `.env` key that reaches either cluster Secret: the infra
@@ -4637,9 +4630,7 @@ export async function applyK3sManifests({
       env,
       description: 'applyK3sManifests: zero app deployment (pilot standby)',
     });
-    // Every declared add-on follows (primary-only ones write to the primary's
-    // database; with-app-tier ones follow the zeroed app tier), in the same
-    // window after the apply as the app. Failover scales the app-namespace
+    // Every declared add-on follows the zeroed app tier, in the same window after the apply as the app. Failover scales the app-namespace
     // ones back up from ha.scaleUpList.
     await zeroWorkloadsOnStandby({ env, workloads: standbyAddonWorkloads });
 

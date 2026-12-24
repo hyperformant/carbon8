@@ -101,13 +101,10 @@ describe('every add-on file upgrade can reach has a live policy', () => {
   // The add-on's infrastructure (compose, k8s, mounted volumes, init
   // scripts) must be safe or merge, or upgrade still strands it. Only its
   // integration doc is the operator's to keep.
-  const names = installedAddonNames(
-    { services: { observability: {}, n8n: {}, metabase: {}, redis: {} } },
-    SERVICES,
-  );
+  const names = installedAddonNames({ services: { observability: {}, redis: {} } }, SERVICES);
 
-  it('finds all four add-ons', () => {
-    expect(names).toEqual(['metabase', 'n8n', 'observability', 'redis']);
+  it('finds both add-ons', () => {
+    expect(names).toEqual(['observability', 'redis']);
   });
 
   it('nothing but the integration docs is classified never', () => {
@@ -118,19 +115,14 @@ describe('every add-on file upgrade can reach has a live policy', () => {
     })
       .filter((e) => getAddonFilePolicy(e.relPath, e.src) === 'never')
       .map((e) => e.relPath);
-    expect(never.sort()).toEqual([
-      'metabase-integration.md',
-      'n8n-integration.md',
-      'observability-integration.md',
-      'redis-integration.md',
-    ]);
+    expect(never.sort()).toEqual(['observability-integration.md', 'redis-integration.md']);
   });
 });
 
 describe('addonOwnedPaths', () => {
   it('every path any add-on maps, installed or not', () => {
     const owned = addonOwnedPaths(SERVICES);
-    expect(owned.has('docker-compose.n8n.prod.yml')).toBe(true);
+    expect(owned.has('docker-compose.redis.prod.yml')).toBe(true);
     expect(owned.has('k8s/base/observability/ingressroute.yaml')).toBe(true);
     expect(owned.has('docker-compose.prod.yml')).toBe(false);
   });
@@ -244,7 +236,7 @@ describe('getAddonFilePolicy', () => {
       'safe',
     );
     expect(getAddonFilePolicy('volumes/db/newaddon-init.sh', 'db/init.sh')).toBe('safe');
-    expect(getAddonFilePolicy('volumes/metabase/scripts/setup.sh', 'scripts/setup.sh')).toBe(
+    expect(getAddonFilePolicy('volumes/newaddon/scripts/setup.sh', 'scripts/setup.sh')).toBe(
       'safe',
     );
   });

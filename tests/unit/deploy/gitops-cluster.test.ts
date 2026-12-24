@@ -74,10 +74,7 @@ const objects = (text: string) =>
     .sort();
 
 describe('cliOwnedManifests splits k8s/base with Flux', () => {
-  it.each([
-    ['primary', false],
-    ['primary', true],
-  ])(
+  it.each([['primary', false]])(
     '%s (add-ons: %s): Flux’s build and the CLI’s part are the whole base, never overlapping',
     (cluster, addons) => {
       const patches = fluxBasePatches(cluster);

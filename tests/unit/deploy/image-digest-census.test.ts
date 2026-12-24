@@ -348,7 +348,7 @@ const offenders = (sites: Site[]) =>
 
 describe('every shipped image ref is pinned by digest', () => {
   it('found the files it sweeps (a moved directory must not empty the census)', () => {
-    expect(COMPOSE_FILES.length).toBeGreaterThanOrEqual(15);
+    expect(COMPOSE_FILES.length).toBeGreaterThanOrEqual(9);
     expect(K8S_FILES.length).toBeGreaterThanOrEqual(10);
     expect(CLOUD_INIT_FILES.length).toBeGreaterThan(0);
     expect(DOCKERFILES).toEqual(
@@ -516,7 +516,7 @@ describe('every shipped image ref is pinned by digest', () => {
     const compose = tagsOf(COMPOSE_FILES.flatMap(yamlImageSites));
     const k8s = tagsOf(K8S_FILES.flatMap(yamlImageSites));
     const shared = [...compose.keys()].filter((n) => k8s.has(n));
-    expect(shared.length).toBeGreaterThanOrEqual(5);
+    expect(shared.length).toBeGreaterThanOrEqual(4);
     const drift = shared.filter(
       (n) =>
         [...(compose.get(n) as Set<string>)].sort().join() !==
@@ -585,7 +585,7 @@ describe('Dependabot can bump every pinned location', () => {
         K8S_FILES.filter((f) => yamlImageSites(f).some(({ ref }) => PINNED.test(ref))).map(dirname),
       ),
     ];
-    expect(withPins.length).toBeGreaterThan(2);
+    expect(withPins.length).toBeGreaterThanOrEqual(2);
     expect(withPins.filter((d) => !covered(dirs, d))).toEqual([]);
   });
 
@@ -599,12 +599,12 @@ describe('Dependabot can bump every pinned location', () => {
     // dependabot-core docker/lib/dependabot/docker_compose/file_fetcher.rb
     // FILENAME_REGEX (Ruby atomic group; `[\w-]` cannot eat the `.`, so the
     // plain group below is equivalent). It allows ONE dotted segment, so
-    // `docker-compose.n8n.prod.yml` is invisible to Dependabot. Those
+    // `docker-compose.redis.prod.yml` is invisible to Dependabot. Those
     // overlays hold no images today; this fails the day one gains one.
     const DEPENDABOT_COMPOSE = /(docker-)?compose(-[\w]+)?(?:\.[\w-]+)?\.ya?ml/i;
     // Unanchored, like Ruby's `match?`, which is how the fetcher applies it.
-    expect(DEPENDABOT_COMPOSE.test('docker-compose.n8n.yml')).toBe(true);
-    expect(DEPENDABOT_COMPOSE.test('docker-compose.n8n.prod.yml')).toBe(false);
+    expect(DEPENDABOT_COMPOSE.test('docker-compose.redis.yml')).toBe(true);
+    expect(DEPENDABOT_COMPOSE.test('docker-compose.redis.prod.yml')).toBe(false);
     const unseen = COMPOSE_FILES.filter(
       (f) => yamlImageSites(f).length > 0 && !DEPENDABOT_COMPOSE.test(base(f)),
     );

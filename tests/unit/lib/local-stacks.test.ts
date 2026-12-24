@@ -142,13 +142,13 @@ describe('findOrphanStacks', () => {
     const s = {
       ...stack,
       workingDir: '/repo',
-      configFiles: ['/repo/docker-compose.yml', '/repo/docker-compose.n8n.yml'],
+      configFiles: ['/repo/docker-compose.yml', '/repo/docker-compose.redis.yml'],
       containers: [
         { name: 'a', state: 'exited' },
         { name: 'b', state: 'running' },
       ],
     };
-    const exists = (p: string) => p !== '/repo/docker-compose.n8n.yml';
+    const exists = (p: string) => p !== '/repo/docker-compose.redis.yml';
     expect(findOrphanStacks([s], { exists })).toEqual([]);
   });
 
@@ -156,13 +156,13 @@ describe('findOrphanStacks', () => {
     const s = {
       ...stack,
       workingDir: '/repo',
-      configFiles: ['/repo/docker-compose.yml', '/repo/docker-compose.n8n.yml'],
+      configFiles: ['/repo/docker-compose.yml', '/repo/docker-compose.redis.yml'],
       containers: [
         { name: 'a', state: 'exited' },
         { name: 'b', state: 'restarting' },
       ],
     };
-    const exists = (p: string) => p !== '/repo/docker-compose.n8n.yml';
+    const exists = (p: string) => p !== '/repo/docker-compose.redis.yml';
     expect(findOrphanStacks([s], { exists })).toEqual([{ ...s, reason: 'files-missing' }]);
   });
 

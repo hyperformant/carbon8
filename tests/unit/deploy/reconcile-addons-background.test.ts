@@ -14,7 +14,7 @@ import { writeVcCompose } from '../../_shared/vc-compose-stub.js';
 /**
  * reconcile.sh brings up the core stack only and hands the add-ons to the
  * background job (services/addon-start.js), so the deploy's `compose up` and
- * its health waits never wait for observability, n8n or metabase. Run here
+ * its health waits never wait for an add-on. Run here
  * against a stub `docker` that answers `config --services` and logs every
  * call; the job is a stub that leaves a marker.
  */
@@ -56,7 +56,7 @@ function reconcile({
     join(dir, 'docker'),
     `#!/bin/sh
 case "$*" in
-  *"config --services"*) printf '%s\\n' app app-migrate db traefik grafana loki n8n n8n-setup ;;
+  *"config --services"*) printf '%s\\n' app app-migrate db traefik grafana loki worker worker-setup ;;
   ps*|inspect*|"network ls"*) ;;
   *) echo "$*" >> "${dir}/calls" ;;
 esac
@@ -88,11 +88,13 @@ async function jobStarted(dir: string) {
 
 describe('reconcile.sh: core first, add-ons in the background', () => {
   it('ups only the core services, then starts the add-on job detached', async () => {
-    const { r, dir, calls } = reconcile({ deferred: ['grafana', 'loki', 'n8n', 'n8n-setup'] });
+    const { r, dir, calls } = reconcile({
+      deferred: ['grafana', 'loki', 'worker', 'worker-setup'],
+    });
     expect(r.status).toBe(0);
     const up = calls.split('\n').find((l) => l.includes(' up -d')) ?? '';
     expect(up).toMatch(/up -d --remove-orphans\s+app app-migrate db traefik\s*$/);
-    expect(up).not.toMatch(/grafana|loki|n8n/);
+    expect(up).not.toMatch(/grafana|loki|worker/);
     expect(r.stdout).toContain('Starting add-ons in the background');
     expect(await jobStarted(dir)).toBe(true);
   });
@@ -108,7 +110,7 @@ describe('reconcile.sh: core first, add-ons in the background', () => {
     const { calls, dir } = reconcile({ deferred: ['grafana'], isFast: false });
     await jobStarted(dir);
     const pull = calls.split('\n').find((l) => l.includes(' pull ')) ?? '';
-    expect(pull).toContain('app app-migrate db traefik loki n8n n8n-setup');
+    expect(pull).toContain('app app-migrate db traefik loki worker worker-setup');
     expect(pull).not.toContain('grafana');
   });
 
@@ -122,7 +124,7 @@ describe('reconcile.sh: core first, add-ons in the background', () => {
   });
 
   it('a compose-ha standby keeps its whole-stack up (primary-only add-ons held by standby-scale.sh)', async () => {
-    const { calls, dir } = reconcile({ deferred: ['grafana', 'n8n'], role: 'standby\n' });
+    const { calls, dir } = reconcile({ deferred: ['grafana', 'worker'], role: 'standby\n' });
     const up = calls.split('\n').find((l) => l.includes(' up -d')) ?? '';
     expect(up).toMatch(/up -d --remove-orphans\s*$/);
     await new Promise((res) => setTimeout(res, 50));

@@ -7,6 +7,11 @@ that email, verified when SMTP is set up. The auth endpoints follow the same
 rule: with SMTP set up, sign-up with a taken email gets a synthetic user with
 a uuid id, and the reset and verification emails are sent without awaiting.
 
+Owners and admins cancel a pending invitation with
+`DELETE /api/v1/organizations/:orgId/invitations/:invitationId`, which answers
+one 404 for a missing invitation, another org's, or a caller who is not an
+admin.
+
 **Why:** the old route answered "User not found" for an unknown email and
 returned the account's name and id for a known one, and added the membership
 with no consent. Any self-signup account could create an org and walk a list
