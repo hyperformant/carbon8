@@ -118,11 +118,7 @@ function roleFileReaders(root: string): { readers: string[]; withoutParser: stri
   return { readers, withoutParser };
 }
 
-const RENDERED_READERS = [
-  'src/lib/deploy/bundle.js',
-  'src/lib/services/addon-start.js',
-  'tests/e2e/checks/ha-integrity.ts',
-];
+const RENDERED_READERS = ['src/lib/services/addon-start.js', 'tests/e2e/checks/ha-integrity.ts'];
 
 /** The host and e2e readers that do not render the role read from walg-role.js. */
 function unrenderedReaders(root: string): string[] {
@@ -444,9 +440,9 @@ describe('census bites', () => {
 
   it('a host reader that cats the role file itself is caught', () => {
     const dir = fixture({
-      'src/lib/deploy/bundle.js': 'export const s = `cat .carbon8-role/walg-role`;\n',
+      'src/lib/services/addon-start.js': 'export const s = `cat .carbon8-role/walg-role`;\n',
     });
-    expect(unrenderedReaders(dir)).toEqual(['src/lib/deploy/bundle.js']);
+    expect(unrenderedReaders(dir)).toEqual(['src/lib/services/addon-start.js']);
   });
 
   it('a sixth hand-written WALG_ROLE_FILE= read-back is caught', () => {

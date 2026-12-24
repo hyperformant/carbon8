@@ -82,6 +82,8 @@ jobs:
       packages: write   # push the per-arch digest to ghcr
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - id: ref
         name: Resolve the arch
         run: echo "arch=${PLATFORM#linux/}" >> "$GITHUB_OUTPUT"
@@ -211,6 +213,8 @@ jobs:
       ref: ${{ steps.verify.outputs.ref }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       # One directory per artifact (<name>-digest-<arch>-<attempt>/<arch>),
       # every attempt's; the create step takes each arch's newest.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8

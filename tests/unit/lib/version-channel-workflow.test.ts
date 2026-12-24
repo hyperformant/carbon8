@@ -191,7 +191,11 @@ describe('version-channel workflow', () => {
     for (const name of ['plan', 'publish']) {
       const [main] = jobs[name].steps ?? [];
       expect(main.uses, name).toMatch(/^actions\/checkout@/);
-      expect(main.with, name).toEqual({ 'fetch-depth': 0, filter: 'blob:none' });
+      expect(main.with, name).toEqual({
+        'persist-credentials': false,
+        'fetch-depth': 0,
+        filter: 'blob:none',
+      });
     }
   });
 

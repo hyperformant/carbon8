@@ -438,6 +438,17 @@ describe('POST /organizations/:orgId/members', () => {
 
   beforeEach(seedOrg);
 
+  it('caps invites at 20 an hour per user across every org, not per org', async () => {
+    // A caller of its own, so no other test's invites count against it.
+    const caller = '00000000-0000-4000-8000-00000000c0de';
+    const invite = (org: string) =>
+      as(caller).request(`/api/v1/organizations/${org}/members`, send('POST', { email: 'x@example.test' }));
+    for (let i = 0; i < 20; i++) {
+      expect((await invite(ORG)).status).not.toBe(429);
+    }
+    expect((await invite('00000000-0000-4000-8000-0000000000b2')).status).toBe(429);
+  });
+
   it('answers 401 with no user', async () => {
     expect((await add(null, { email: 'new@example.test' })).status).toBe(401);
   });
@@ -685,6 +696,39 @@ describe('DELETE /organizations/:orgId/members/:userId', () => {
     expect(res.status).toBe(403);
     expect(await errorOf(res)).toBe('Cannot remove the organization owner');
     expect(db.writes).toEqual([]);
+  });
+});
+
+describe('DELETE /organizations/:orgId/invitations/:invitationId', () => {
+  const INVITE = '00000000-0000-4000-8000-0000000000aa';
+  const cancel = (caller: string | null, id = INVITE) =>
+    as(caller).request(`/api/v1/organizations/${ORG}/invitations/${id}`, send('DELETE'));
+
+  beforeEach(seedOrg);
+
+  it('answers 401 with no user', async () => {
+    expect((await cancel(null)).status).toBe(401);
+  });
+
+  it('an admin cancels: 204, one delete scoped to the invitation and the org', async () => {
+    db.returned = [{ id: INVITE }];
+    const res = await cancel(ADMIN);
+    expect(res.status).toBe(204);
+    expect(db.writes.map((w) => [w.op, w.table, w.params])).toEqual([
+      ['delete', 'organization_invitations', [INVITE, ORG]],
+    ]);
+  });
+
+  it.each([
+    ['a member, before touching the invitation', MEMBER, INVITE, false],
+    ['an id that is not a uuid', ADMIN, 'nope', false],
+    ['an invitation not in this org', ADMIN, INVITE, true],
+  ])('answers the same 404 for %s', async (_name, caller, id, deletes) => {
+    db.returned = [];
+    const res = await cancel(caller, id);
+    expect(res.status).toBe(404);
+    expect(await errorOf(res)).toBe('Invitation not found or expired');
+    expect(db.writes.length).toBe(deletes ? 1 : 0);
   });
 });
 

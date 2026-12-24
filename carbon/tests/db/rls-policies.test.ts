@@ -240,10 +240,10 @@ describe.skipIf(!dbTestsEnabled)('RLS policies (app_user + app.user_id())', () =
   it('only superusers and the app role hold any privilege on the auth tables', async () => {
     // Password hashes, session tokens and TOTP secrets are reachable through
     // the app's connection role, app_service, and nothing else: no other
-    // login role (the RLS-bypass add-on roles metabase and n8n included),
-    // and not app_user, may read or write them. Postgres' own pg_* predefined
-    // roles (pg_read_all_data and friends) are grants an operator makes on
-    // purpose, so they are not counted.
+    // login role (an RLS-bypass add-on role included), and not app_user, may
+    // read or write them. Postgres' own pg_* predefined roles
+    // (pg_read_all_data and friends) are grants an operator makes on purpose,
+    // so they are not counted.
     const { rows } = await db.query<{ role: string; tbl: string; priv: string }>(
       `select r.rolname as role, t.tbl, p.priv
          from pg_roles r

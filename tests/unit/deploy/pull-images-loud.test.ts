@@ -109,13 +109,13 @@ fi
   it('skips app and every other service on the app image (app-migrate)', () => {
     const r = runPull(COMPOSE_DEPENDS_ON_FIXTURE);
     expect(r.status, r.output).toBe(0);
-    expect(r.pulled).toEqual(['db', 'grafana', 'loki', 'n8n', 'n8n-setup', 'traefik']);
+    expect(r.pulled).toEqual(['db', 'grafana', 'loki', 'traefik', 'worker', 'worker-setup']);
   });
 
   // Add-ons are off the critical path: their images are the background
   // job's to pull (services/addon-start.js), not the deploy's.
   it('skips the add-on services the background job starts', () => {
-    const r = runPull(COMPOSE_DEPENDS_ON_FIXTURE, ['grafana', 'loki', 'n8n', 'n8n-setup']);
+    const r = runPull(COMPOSE_DEPENDS_ON_FIXTURE, ['grafana', 'loki', 'worker', 'worker-setup']);
     expect(r.status, r.output).toBe(0);
     expect(r.pulled).toEqual(['db', 'traefik']);
   });

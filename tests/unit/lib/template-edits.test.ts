@@ -169,12 +169,12 @@ describe('add-on entries in k8s/base/kustomization.yaml', () => {
   const base = readFileSync(join(CARBON, BASE_KUSTOMIZATION), 'utf-8');
 
   it('add lists the entry in resources, remove takes exactly that back out', () => {
-    const one = addKustomizationEntry(base, 'n8n/');
-    const two = addKustomizationEntry(one, 'metabase/');
-    expect(two).toMatch(/ {2}- redis\/\n {2}- n8n\/\n {2}- metabase\/\n\nlabels:/);
-    expect(addKustomizationEntry(two, 'n8n/')).toBe(two);
-    expect(removeKustomizationEntry(removeKustomizationEntry(two, 'metabase/'), 'n8n/')).toBe(base);
-    expect(removeKustomizationEntry(two, 'n8n/')).toBe(addKustomizationEntry(base, 'metabase/'));
+    const one = addKustomizationEntry(base, 'worker/');
+    const two = addKustomizationEntry(one, 'jobs/');
+    expect(two).toMatch(/ {2}- redis\/\n {2}- worker\/\n {2}- jobs\/\n\nlabels:/);
+    expect(addKustomizationEntry(two, 'worker/')).toBe(two);
+    expect(removeKustomizationEntry(removeKustomizationEntry(two, 'jobs/'), 'worker/')).toBe(base);
+    expect(removeKustomizationEntry(two, 'worker/')).toBe(addKustomizationEntry(base, 'jobs/'));
   });
 });
 
@@ -182,7 +182,7 @@ describe('templateEdits', () => {
   const edits = templateEdits({
     projectName: PROJECT,
     github: { owner: 'acme', repo: 'shop' },
-    addonEntries: ['n8n/'],
+    addonEntries: ['worker/'],
   });
 
   it('applies and restores the GitHub refs on the ref files only', () => {
@@ -202,11 +202,11 @@ describe('templateEdits', () => {
     expect(edits.restore(BASE_KUSTOMIZATION, created(BASE_KUSTOMIZATION))).toBeNull();
     // Add-on entries in the order they were added still restore: upgrade
     // knows which add-ons are installed, not in what order.
-    const two = templateEdits({ projectName: PROJECT, addonEntries: ['metabase/', 'n8n/'] });
+    const two = templateEdits({ projectName: PROJECT, addonEntries: ['jobs/', 'worker/'] });
     const base = created(BASE_KUSTOMIZATION);
-    const n8nFirst = addKustomizationEntry(addKustomizationEntry(base, 'n8n/'), 'metabase/');
-    expect(n8nFirst).not.toBe(two.apply(BASE_KUSTOMIZATION, base));
-    expect(two.restore(BASE_KUSTOMIZATION, n8nFirst)).toBe(base);
+    const workerFirst = addKustomizationEntry(addKustomizationEntry(base, 'worker/'), 'jobs/');
+    expect(workerFirst).not.toBe(two.apply(BASE_KUSTOMIZATION, base));
+    expect(two.restore(BASE_KUSTOMIZATION, workerFirst)).toBe(base);
     // Partly there is not there either.
     const mixed = `${edits.apply(rel, created(rel))}# ghcr.io/test-app/test-app\nimage: ghcr.io/test-app/test-app\n`;
     expect(edits.restore(rel, mixed)).toBeNull();
@@ -215,7 +215,7 @@ describe('templateEdits', () => {
   it('applies and restores the add-on entries on the base kustomization', () => {
     const base = created(BASE_KUSTOMIZATION);
     const applied = edits.apply(BASE_KUSTOMIZATION, base);
-    expect(applied).toContain('  - n8n/\n');
+    expect(applied).toContain('  - worker/\n');
     expect(edits.restore(BASE_KUSTOMIZATION, applied)).toBe(base);
   });
 

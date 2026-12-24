@@ -86,18 +86,18 @@ describe('gatePromotedApiReadiness', () => {
   });
 
   it('awaits only the app tier: an add-on entry is scaled up but never rollout-waited before the flip', async () => {
-    // Metabase's cold JVM start can take minutes; the gate sits before the DNS
+    // An add-on's cold start can take minutes; the gate sits before the DNS
     // flip, so waiting on it would lengthen the outage. A never-settling add-on
     // rollout must not hold the gate.
     const kubectl = vi.fn(async (_ip: string, _key: string, argv: string[]) => {
-      if (argv.includes('deployment/metabase')) return new Promise<string>(() => {});
+      if (argv.includes('deployment/worker')) return new Promise<string>(() => {});
       return '';
     });
     const runner = vi.fn(async () => '200');
     await gatePromotedApiReadiness('app.example.com', '9.9.9.9', '/key', noopSpinner(), {
       scaleUpList: [
         { name: 'app', namespace: 'carbon8', replicas: 2 },
-        { name: 'metabase', namespace: 'carbon8', replicas: 1, addon: true },
+        { name: 'worker', namespace: 'carbon8', replicas: 1, addon: true },
         { name: 'cluster-autoscaler', namespace: 'kube-system', replicas: 1 },
       ],
       kubectl,
@@ -209,7 +209,7 @@ describe('checkPromotedAddonRollouts (after the DNS flip, warn-only)', () => {
   const LIST = [
     { name: 'app', namespace: 'carbon8', replicas: 2 },
     { name: 'redis', namespace: 'carbon8', replicas: 1, addon: true },
-    { name: 'metabase', namespace: 'carbon8', replicas: 1, addon: true },
+    { name: 'worker', namespace: 'carbon8', replicas: 1, addon: true },
     { name: 'cluster-autoscaler', namespace: 'kube-system', replicas: 1 },
   ];
 
@@ -228,7 +228,7 @@ describe('checkPromotedAddonRollouts (after the DNS flip, warn-only)', () => {
     );
     const warn = vi.spyOn(p.log, 'warn').mockImplementation(() => {});
     const done = checkPromotedAddonRollouts('9.9.9.9', '/key', LIST, { kubectl });
-    expect(calls.map((c) => c.argv[2])).toEqual(['deployment/redis', 'deployment/metabase']);
+    expect(calls.map((c) => c.argv[2])).toEqual(['deployment/redis', 'deployment/worker']);
     release();
     await expect(done).resolves.toEqual({ notReady: [] });
     for (const c of calls) {
@@ -241,22 +241,22 @@ describe('checkPromotedAddonRollouts (after the DNS flip, warn-only)', () => {
 
   it('a failed add-on rollout warns with the exact command to run, and never throws', async () => {
     const kubectl = vi.fn(async (_ip: string, _key: string, argv: string[]) => {
-      if (argv.includes('deployment/metabase')) {
+      if (argv.includes('deployment/worker')) {
         throw new Error('error: timed out waiting for the condition\nmore');
       }
       return '';
     });
     const warn = vi.spyOn(p.log, 'warn').mockImplementation(() => {});
     await expect(checkPromotedAddonRollouts('9.9.9.9', '/key', LIST, { kubectl })).resolves.toEqual(
-      { notReady: ['metabase'] },
+      { notReady: ['worker'] },
     );
     expect(warn).toHaveBeenCalledTimes(1);
     const line = String(warn.mock.calls[0][0]);
-    expect(line).toContain('metabase');
+    expect(line).toContain('worker');
     expect(line).toContain('timed out waiting for the condition');
     expect(line).not.toContain('more');
     expect(line).toContain(
-      "ssh root@9.9.9.9 'kubectl rollout status deployment/metabase -n carbon8'",
+      "ssh root@9.9.9.9 'kubectl rollout status deployment/worker -n carbon8'",
     );
   });
 });
@@ -265,22 +265,22 @@ describe('scaleDeployments reports whether the cluster answered and what failed'
   afterEach(() => vi.restoreAllMocks());
   const LIST = [
     { name: 'app', namespace: 'carbon8', replicas: 2 },
-    { name: 'n8n', namespace: 'carbon8', replicas: 1, addon: true },
+    { name: 'jobs', namespace: 'carbon8', replicas: 1, addon: true },
     { name: 'gone', namespace: 'carbon8', replicas: 1 },
   ];
   const exitErr = (status: number | undefined, msg: string) =>
     Object.assign(new Error(msg), { status });
 
-  it('kubectl ran but n8n would not scale: reached, n8n failed, a missing one is skipped', async () => {
+  it('kubectl ran but jobs would not scale: reached, jobs failed, a missing one is skipped', async () => {
     vi.spyOn(p.log, 'warn').mockImplementation(() => {});
     const kubectl = vi.fn(async (_ip: string, _k: string, argv: string[]) => {
-      if (argv.includes('deployment/n8n')) throw exitErr(1, 'Error from server (Forbidden)');
+      if (argv.includes('deployment/jobs')) throw exitErr(1, 'Error from server (Forbidden)');
       if (argv.includes('deployment/gone')) throw exitErr(1, 'deployments.apps "gone" not found');
       return 'scaled';
     });
     await expect(scaleDeployments('1.1.1.1', '/k', LIST, 0, 'x', { kubectl })).resolves.toEqual({
       reached: true,
-      failed: ['n8n'],
+      failed: ['jobs'],
     });
   });
 
@@ -291,7 +291,7 @@ describe('scaleDeployments reports whether the cluster answered and what failed'
     });
     await expect(scaleDeployments('1.1.1.1', '/k', LIST, 0, 'x', { kubectl })).resolves.toEqual({
       reached: false,
-      failed: ['app', 'n8n', 'gone'],
+      failed: ['app', 'jobs', 'gone'],
     });
   });
 });

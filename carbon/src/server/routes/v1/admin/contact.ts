@@ -5,7 +5,7 @@ import { adminDb } from '../../../db/client';
 import { contactSubmissions } from '../../../db/schema';
 import { isoTimestamp, isUuid } from '../../../db/values';
 import { sanitizeError } from '../../../lib/errors';
-import { parseJsonBody } from '../../../lib/validation';
+import { parseJsonBody, queryInt } from '../../../lib/validation';
 import { requireSuperAdmin } from '../../../middleware/requireSuperAdmin';
 import type { HonoVariables } from '../../../types';
 
@@ -19,8 +19,8 @@ adminContactRoutes.use('*', requireSuperAdmin);
  * List contact submissions with pagination
  */
 adminContactRoutes.get('/', async (c) => {
-  const page = Math.max(1, Number(c.req.query('page') || '1'));
-  const limit = Math.min(50, Math.max(1, Number(c.req.query('limit') || '20')));
+  const page = queryInt(c.req.query('page'), 1, 1, 1_000_000);
+  const limit = queryInt(c.req.query('limit'), 20, 1, 50);
   const status = c.req.query('status');
   const offset = (page - 1) * limit;
 

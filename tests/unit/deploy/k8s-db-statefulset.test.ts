@@ -345,10 +345,6 @@ describe('k8s/base renders the db StatefulSet', () => {
       expect(text).toMatch(/podSelector:\s+matchLabels:\s+app: carbon8-db/);
       expect(text).not.toContain('app.kubernetes.io/instance');
     }
-    for (const addon of ['n8n', 'metabase']) {
-      const np = readRepoFile(`services/${addon}/k8s/network-policy.yaml`);
-      expect(np).toContain('app: carbon8-db');
-    }
   });
 });
 

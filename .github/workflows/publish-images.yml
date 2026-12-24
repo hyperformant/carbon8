@@ -39,6 +39,8 @@ jobs:
       attestations: write   # record provenance and SBOM attestations
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - id: ref
         name: Resolve ref from src/lib/images.js
         run: |
@@ -121,6 +123,8 @@ jobs:
       include: ${{ steps.gen.outputs.include }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - id: gen
         name: Build the mirror matrix from src/lib/images.js
         run: |
@@ -165,6 +169,8 @@ jobs:
       issues: write   # open, update or close the one drift issue
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: List newer upstream tags per mirrored repo
         run: |
           set -euo pipefail

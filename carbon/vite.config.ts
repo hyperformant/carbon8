@@ -34,7 +34,7 @@ export default defineConfig(({ mode }) => {
   // The admin panels live at /admin/<name> on the app's origin in every mode;
   // in dev, Traefik serves them, so Vite hands those paths to it.
   const adminPanels = Object.fromEntries(
-    ['/admin/traefik', '/admin/grafana', '/admin/n8n', '/admin/metabase'].map((p) => [
+    ['/admin/traefik', '/admin/grafana'].map((p) => [
       p,
       { target: `http://localhost:${traefikPort}`, ws: true },
     ])

@@ -1,7 +1,11 @@
 import { Hono } from 'hono';
 import pino from 'pino';
-import { describe, expect, it } from 'vitest';
-import { accessLog, redactPath } from '@server/middleware/access-log';
+import { describe, expect, it, vi } from 'vitest';
+
+// client-ip reads env, which validates real env vars at import time.
+vi.mock('@server/lib/env', () => ({ env: { NODE_ENV: 'production', TRUSTED_PROXY_HOPS: 1 } }));
+
+const { accessLog, redactPath } = await import('@server/middleware/access-log');
 
 function capture() {
   const lines: string[] = [];
@@ -33,6 +37,22 @@ describe('accessLog', () => {
     const rec = JSON.parse(lines[0]);
     expect(rec).toMatchObject({ method: 'GET', path: '/api/health', status: 200 });
     expect(typeof rec.ms).toBe('number');
+  });
+});
+
+describe('accessLog: who made the request', () => {
+  it('logs the trusted client IP and the signed-in user id', async () => {
+    const lines: string[] = [];
+    const log = pino({ level: 'info' }, { write: (s: string) => void lines.push(s) });
+    const app = new Hono<{ Variables: { user: { id: string } } }>();
+    app.use('*', accessLog(log));
+    app.use('*', async (c, next) => {
+      c.set('user', { id: 'user-42' });
+      await next();
+    });
+    app.all('*', (c) => c.text('ok'));
+    await app.request('/api/v1/x', { headers: { 'x-forwarded-for': '6.6.6.6, 198.51.100.30' } });
+    expect(JSON.parse(lines[0])).toMatchObject({ ip: '198.51.100.30', userId: 'user-42' });
   });
 });
 

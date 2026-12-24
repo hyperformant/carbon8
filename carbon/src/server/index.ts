@@ -122,8 +122,9 @@ app.use('*', migrationsGate());
 // mirrors, never the API. The middleware itself filters out API/asset paths.
 app.use('*', crawlerTracking);
 
-// Rate limiting for API routes (100 requests per minute per IP)
-app.use('/api/v1/*', createRateLimiter({ windowMs: 60 * 1000, max: 100 }));
+// Rate limiting for API routes: 100 requests per minute per IP across all of
+// /api/v1 (scoped, so walking many paths or ids buys no fresh budget).
+app.use('/api/v1/*', createRateLimiter({ windowMs: 60 * 1000, max: 100, scope: 'api-v1' }));
 // Both the exact liveness path AND the sub-paths: `/api/health` is an EXACT
 // Hono match, so a bare `/api/health` rule would leave `/api/health/ready`
 // (which does a DB round-trip) unlimited: an unauthenticated DB-amplification
@@ -170,6 +171,11 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
 
 // Session middleware: put the signed-in user (or null) on the context.
 app.use('/api/*', sessionMiddleware);
+
+// Per-account budget on /api/v1 (300 per minute per signed-in user), so one
+// account spread over many IPs is still bounded. After the session middleware,
+// which the limiter needs to key by user id.
+app.use('/api/v1/*', createRateLimiter({ windowMs: 60 * 1000, max: 300, scope: 'api-v1-user' }));
 
 // ============================================================================
 // ROUTES

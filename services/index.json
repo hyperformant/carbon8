@@ -6,24 +6,10 @@
     "url": "http://localhost:5173/admin/grafana"
   },
   {
-    "name": "n8n",
-    "description": "Workflow automation platform",
-    "version": "1.0.0",
-    "port": 5678,
-    "url": "http://localhost:5173/admin/n8n"
-  },
-  {
     "name": "redis",
     "description": "In-memory store for shared rate limiting, caching and queues",
     "version": "1.0.0",
     "port": 6379,
     "url": "redis://localhost:6379"
-  },
-  {
-    "name": "metabase",
-    "description": "Business intelligence and analytics dashboard",
-    "version": "1.0.0",
-    "port": 3001,
-    "url": "http://localhost:5173/admin/metabase"
   }
 ]

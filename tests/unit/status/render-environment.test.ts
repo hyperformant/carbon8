@@ -371,7 +371,7 @@ describe('formatServerLines: background add-ons', () => {
       [servers[0]],
       sc([
         { name: 'observability', state: 'running', reason: '' },
-        { name: 'n8n', state: 'running', reason: '' },
+        { name: 'job', state: 'running', reason: '' },
       ]),
     ).map(strip);
     expect(lines).toContain('    add-ons ● 2/2 running');
@@ -380,21 +380,21 @@ describe('formatServerLines: background add-ons', () => {
   it('starting and failed add-ons get their own line, a failure with its reason', () => {
     const checks = sc([
       { name: 'observability', state: 'starting', reason: '' },
-      { name: 'n8n', state: 'failed', reason: 'did not become healthy: n8n exited (1)' },
+      { name: 'job', state: 'failed', reason: 'did not become healthy: job exited (1)' },
     ]);
     const lines = formatServerLines([servers[0]], checks).map(strip);
     expect(lines).toContain('    add-ons ● 0/2 running');
     expect(lines).toContain('      observability               ● starting  ');
     expect(lines).toContain(
-      '      n8n                         ● failed  did not become healthy: n8n exited (1)',
+      '      job                         ● failed  did not become healthy: job exited (1)',
     );
     expect(isEnvironmentUnhealthy({ checks })).toBe(true);
   });
 
   it('a stopped add-on needs attention too, with its reason', () => {
-    const checks = sc([{ name: 'n8n', state: 'stopped', reason: 'no n8n container' }]);
+    const checks = sc([{ name: 'job', state: 'stopped', reason: 'no job container' }]);
     const lines = formatServerLines([servers[0]], checks).map(strip);
-    expect(lines).toContain('      n8n                         ● stopped  no n8n container');
+    expect(lines).toContain('      job                         ● stopped  no job container');
     expect(isEnvironmentUnhealthy({ checks })).toBe(true);
   });
 

@@ -8,7 +8,7 @@
 import { c } from '../colors.js';
 
 // Display names for the core compose services. Anything not listed here
-// (carbon8 add add-ons such as redis, grafana, n8n) renders under its
+// (carbon8 add add-ons such as redis, grafana) renders under its
 // compose service name so nothing in the project's stack is ever hidden.
 const SERVICE_DISPLAY_NAMES = {
   traefik: 'Traefik',

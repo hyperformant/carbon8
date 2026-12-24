@@ -220,10 +220,10 @@ describe('census: every write Flux could undo has decided how it does not', () =
   });
 
   it('the app tier counts go through replicas.js: no plain scale or replicas patch of them', () => {
-    const appTier = /\b(app|redis|metabase|n8n)\b/;
+    const appTier = /\b(app|redis)\b/;
     // The workload a scale names, as `deployment/app` or two words.
     const scalesAppTier =
-      /\b(?:deployments?|deploy)(?:\.apps)?(?:\/|['"`]\s*,\s*['"`]|\s+)(?:app|redis|metabase|n8n)\b/;
+      /\b(?:deployments?|deploy)(?:\.apps)?(?:\/|['"`]\s*,\s*['"`]|\s+)(?:app|redis)\b/;
     for (const [key, at] of hits) {
       if (!/ (scale|replicas patch)$/.test(key)) continue;
       expect(`${RECORDED[key]}`, `${key} (${at})`).not.toMatch(appTier);

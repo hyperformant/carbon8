@@ -58,6 +58,14 @@ async function removeMember(orgId: string, userId: string): Promise<void> {
   );
 }
 
+async function cancelInvitation(orgId: string, invitationId: string): Promise<void> {
+  await apiJson<void>(
+    `/api/v1/organizations/${orgId}/invitations/${invitationId}`,
+    { method: 'DELETE' },
+    'Failed to cancel the invitation'
+  );
+}
+
 export function useOrganizationMembers(orgId: string | undefined) {
   const queryClient = useQueryClient();
   const queryKey = ['organization-members', orgId];
@@ -101,6 +109,16 @@ export function useOrganizationMembers(orgId: string | undefined) {
     },
   });
 
+  const cancelInvitationMutation = useMutation({
+    mutationFn: (invitationId: string) => {
+      if (!orgId) throw new Error('Organization ID is required');
+      return cancelInvitation(orgId, invitationId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey });
+    },
+  });
+
   return {
     members: membersQuery.data?.members ?? [],
     invitations: membersQuery.data?.invitations ?? [],
@@ -110,5 +128,6 @@ export function useOrganizationMembers(orgId: string | undefined) {
     addMember: addMemberMutation,
     updateRole: updateRoleMutation,
     removeMember: removeMemberMutation,
+    cancelInvitation: cancelInvitationMutation,
   };
 }
