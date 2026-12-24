@@ -408,6 +408,23 @@ Details and what tightening it would take: `docker/postgres-walg/README.md`.
 - [ ] Review access logs for anomalies.
 - [ ] Update dependencies for security patches.
 
+### Verifying published images
+
+Every image this repo builds and publishes to `ghcr.io/hyperformant` (`postgres`, `postgres-dev`, `wal-g`, `node-runtime`, `carbon-autoscaler`) carries two attestations, signed keyless through Sigstore by the GitHub Actions run that built it and stored beside the image: build provenance (which workflow, commit and run made it) and an SPDX SBOM (what is inside). Multi-arch images are attested on their index digest, the digest every pinned ref in `src/lib/images.js` carries.
+
+Check an image before you trust it:
+
+```sh
+gh attestation verify oci://ghcr.io/hyperformant/<image>@<digest> --owner hyperformant
+# The SBOM attestation, printed as JSON:
+gh attestation verify oci://ghcr.io/hyperformant/<image>@<digest> --owner hyperformant \
+  --predicate-type https://spdx.dev/Document/v2.3 --format json
+```
+
+A pass means the digest was built by a workflow in a `hyperformant` repository. Add `--repo hyperformant/carbon8` to pin the exact repository.
+
+Mirrored third-party images (traefik, alpine, the Kubernetes sidecars and the rest) are digest-preserving copies of the upstream image, not builds, so they carry no attestation from us: their upstream publisher's signature, where one exists, still applies to the same digest.
+
 ---
 
 ## Part 3: Application security controls (generated app)
