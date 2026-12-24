@@ -263,12 +263,6 @@
           "expr": "pg_stat_database_numbackends{datname=\"postgres\"}",
           "legendFormat": "postgres",
           "refId": "A"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "pg_stat_database_numbackends{datname=\"n8n\"}",
-          "legendFormat": "n8n",
-          "refId": "B"
         }
       ],
       "title": "Connections by Database",

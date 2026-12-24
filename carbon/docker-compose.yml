@@ -45,13 +45,16 @@ services:
       # Delete drops a request header whose name aliases another, such as
       # X_User_Id for X-User-Id, which CGI and PHP style backends read as one.
       - "--global.aliasHeadersStrategy=delete"
-      # A path with an encoded / \ NUL or % gets a 400: no route we serve
-      # needs one. %3B, %3F and %23 stay allowed because Metabase sends the
-      # text typed into a filter search in the path. The query is not checked.
+      # A path with an encoded / \ NUL % ; ? or # gets a 400: no route we
+      # serve needs one. Traefik allows all seven unless told. The query is
+      # not checked.
       - "--entrypoints.web.http.encodedCharacters.allowEncodedSlash=false"
       - "--entrypoints.web.http.encodedCharacters.allowEncodedBackSlash=false"
       - "--entrypoints.web.http.encodedCharacters.allowEncodedNullCharacter=false"
       - "--entrypoints.web.http.encodedCharacters.allowEncodedPercent=false"
+      - "--entrypoints.web.http.encodedCharacters.allowEncodedSemicolon=false"
+      - "--entrypoints.web.http.encodedCharacters.allowEncodedQuestionMark=false"
+      - "--entrypoints.web.http.encodedCharacters.allowEncodedHash=false"
       - "--log.level=INFO"
     ports:
       - "${DEV_TRAEFIK_PORT:-80}:80"
@@ -115,9 +118,6 @@ services:
       # no database password but its own.
       - POSTGRES_PASSWORD=
       - REPL_PASSWORD=
-      - N8N_DB_PASSWORD=
-      - N8N_ENCRYPTION_KEY=
-      - METABASE_DB_PASSWORD=
       - OBSERVABILITY_DB_PASSWORD=
     depends_on:
       # Data and auth both live in Postgres. The app starts once the db is
@@ -286,7 +286,7 @@ services:
       - max_wal_senders=10
     environment:
       # The official image's superuser. Named explicitly so `docker compose
-      # exec db` scripts (metabase-init.sh, n8n-init.sh) get it as their user.
+      # exec db` scripts (observability-init.sh) get it as their user.
       POSTGRES_USER: postgres
       POSTGRES_HOST: /var/run/postgresql
       PGPORT: 5432

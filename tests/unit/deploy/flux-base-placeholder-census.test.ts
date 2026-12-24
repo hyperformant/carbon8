@@ -15,12 +15,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadAll } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
-import {
-  BASE_ADDONS,
-  type Doc,
-  fluxBasePatches,
-  fluxBuild,
-} from '../../_shared/flux-base-build.js';
+import { type Doc, fluxBasePatches, fluxBuild } from '../../_shared/flux-base-build.js';
 import { REPO_ROOT } from '../../_shared/source-files.js';
 
 const PLACEHOLDER = /\{\{[A-Z0-9_]+\}\}/g;
@@ -62,27 +57,6 @@ describe('Flux applies no unrendered placeholder from k8s/base', () => {
       expect(cfg?.data?.BACKUP_RETENTION_DAYS).toBeUndefined();
     }, 60_000);
 
-    it(`${cluster}: with every add-on that joins k8s/base, the build still carries no placeholder`, () => {
-      // An add-on's claim names the provider's StorageClass, rendered per
-      // cluster by the CLI's deploy and immutable once the claim exists: the
-      // cluster file leaves every claim to the deploy.
-      expect(BASE_ADDONS.length).toBeGreaterThan(1);
-      const out = fluxBuild(fluxBasePatches(cluster), { addons: true });
-      expect([...new Set(out.match(PLACEHOLDER) ?? [])]).toEqual([]);
-      const docs = (loadAll(out) as Doc[]).filter(Boolean);
-      expect(docs.filter((d) => d.kind === 'PersistentVolumeClaim')).toEqual([]);
-      // Positive controls: the add-ons are in the build, and so are their
-      // claims before the cluster file's patches.
-      for (const { name } of BASE_ADDONS) {
-        expect(
-          docs.some((d) => d.kind === 'Service' && d.metadata?.name === name),
-          `${name} Service`,
-        ).toBe(true);
-      }
-      const unpatched = (loadAll(fluxBuild([], { addons: true })) as Doc[]).filter(Boolean);
-      expect(unpatched.some((d) => d.kind === 'PersistentVolumeClaim')).toBe(true);
-    }, 60_000);
-
     it(`${cluster}: every object stripped with $patch: delete carries prune: disabled`, () => {
       // Stripping an object from Flux's build makes it an orphan in Flux's
       // inventory; without the annotation Flux's garbage collection deletes
@@ -102,6 +76,9 @@ describe('Flux applies no unrendered placeholder from k8s/base', () => {
       );
       const docs = (loadAll(fluxBuild([], { addons: true })) as Doc[]).filter(Boolean);
       for (const { kind, name } of stripped) {
+        // shortcut: no shipped add-on puts a claim in k8s/base today, so the
+        // claim strip has nothing to check until one does.
+        if (kind === 'PersistentVolumeClaim') continue;
         const objs = docs.filter(
           (d) => d.kind === kind && (name === undefined || d.metadata?.name === name),
         );

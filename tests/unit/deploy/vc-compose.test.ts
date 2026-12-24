@@ -188,7 +188,7 @@ function project(): string {
     if (/^docker-compose\..*ya?ml$/.test(f)) cpSync(join(REPO_ROOT, 'carbon', f), join(dir, f));
   }
   cpSync(join(REPO_ROOT, 'carbon', 'backup'), join(dir, 'backup'), { recursive: true });
-  for (const addon of ['observability', 'redis', 'n8n', 'metabase']) {
+  for (const addon of ['observability', 'redis']) {
     cpSync(
       join(REPO_ROOT, 'services', addon, 'compose', 'docker-compose.yml'),
       join(dir, `docker-compose.${addon}.yml`),
@@ -205,9 +205,8 @@ function project(): string {
 const FEATURES: Record<string, Record<string, unknown>> = {
   'no add-ons': {},
   observability: { observability: true },
-  'n8n + metabase': { n8n: true, metabase: true },
   redis: { redis: true },
-  'every add-on': { observability: true, n8n: true, metabase: true, redis: true },
+  'every add-on': { observability: true, redis: true },
 };
 
 describe('renderBundle stages vc-compose with the deploy -f set', () => {
@@ -250,7 +249,7 @@ describe('renderBundle stages vc-compose with the deploy -f set', () => {
   it('every other staged artifact reaches Compose only through vc-compose', () => {
     const bundle = stage(FEATURES['every add-on']);
     // The add-on overlays are staged, so the census below scans them too.
-    for (const addon of ['observability', 'redis', 'n8n', 'metabase']) {
+    for (const addon of ['observability', 'redis']) {
       expect(existsSync(join(bundle, `docker-compose.${addon}.yml`)), addon).toBe(true);
     }
     const offenders: string[] = [];

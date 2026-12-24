@@ -88,7 +88,7 @@ import {
  * @property {(s: object) => Promise<{ ok: boolean, degradedMessage: string|null }>} checkWalgRole
  * @property {(s: object) => Promise<void>} startPromotedApp - the app tier and the saved TLS certificate
  * @property {(s: object) => Promise<void>} awaitServing
- * @property {(s: object, o: { oldPrimaryStillWriting: boolean }) => Promise<void>} startAddons
+ * @property {(s: object) => Promise<void>} startAddons
  * @property {(s: object) => Promise<void>} retireOldPrimary
  * @property {(() => Promise<{ ok: boolean, reason?: string }>)|null} flipDns - null for manual DNS
  * @property {(s: object, o: { dnsFlip: { ok: boolean } }) => Promise<void>} armAcme
@@ -466,13 +466,10 @@ export async function runFailover({
   // Split-brain prevention, best-effort: the old primary being unreachable is
   // often the very reason for the failover, and aborting here would leave it
   // half-done with DNS not flipped. A planned run fenced it before the
-  // promote. One that answered but whose writers would not stop may still run
-  // its primary-only add-ons, so startAddons must not start ours.
-  let oldPrimaryStillWriting = false;
+  // promote.
   if (!fenced) {
     s.start("Stopping the old primary's writers (split-brain prevention)");
     const stop = await backend.stopOldPrimary();
-    oldPrimaryStillWriting = !stop.ok && stop.reached;
     if (!stop.ok) {
       p.log.warn(
         `Could not stop services on the old primary (${primary.ip}). SPLIT-BRAIN RISK: it may ` +
@@ -486,7 +483,7 @@ export async function runFailover({
         : 'Old primary NOT stopped, split-brain risk (see warning)',
     );
   }
-  await backend.startAddons(s, { oldPrimaryStillWriting });
+  await backend.startAddons(s);
   await backend.retireOldPrimary(s);
 
   // DNS flip: the domain's record at the promoted side. A flip counts only after

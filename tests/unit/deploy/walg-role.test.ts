@@ -68,22 +68,6 @@ describe('walgRoleDegradedMessage', () => {
     expect(msg).toContain('`carbon8 backup prod`');
   });
 
-  it('names the add-ons the next reconcile holds at zero only when it is given them', () => {
-    expect(msg).not.toContain('next reconcile');
-    const held = walgRoleDegradedMessage({
-      path: 'compose',
-      envName: 'prod',
-      promotedIp: '2.2.2.2',
-      detail: 'x',
-      heldAtZero: ['n8n', 'metabase'],
-    });
-    expect(held).toContain(
-      "Until the new primary's wal-g role file reads primary, its next reconcile scales n8n, metabase back to 0",
-    );
-    expect(held).not.toMatch(/\.env|WALG_ROLE=/);
-    expect(held).not.toMatch(/\u2014/);
-  });
-
   it('gives the k8s check on the k8s path', () => {
     const k8s = walgRoleDegradedMessage({
       path: 'k8s',

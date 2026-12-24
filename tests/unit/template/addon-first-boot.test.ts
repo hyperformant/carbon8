@@ -16,15 +16,11 @@ interface Probe {
  * DigitalOcean s-2vcpu-4gb passed a minute of them, so compose called it
  * unhealthy and the add-on failed on a healthy deploy. The allowance has to
  * cover a slow first boot in every mode, and a pass ends it early either way.
- * n8n and Metabase migrate before their health endpoints answer too, so they
- * get the same allowance.
  */
 const FIRST_BOOT_S = 300;
 
 const MIGRATE_ON_FIRST_BOOT = [
   { name: 'grafana', dir: 'observability', k8s: 'grafana-deployment.yaml' },
-  { name: 'n8n', dir: 'n8n', k8s: 'deployment.yaml' },
-  { name: 'metabase', dir: 'metabase', k8s: 'deployment.yaml' },
 ];
 
 describe.each(MIGRATE_ON_FIRST_BOOT)('$name first boot', ({ name, dir, k8s }) => {

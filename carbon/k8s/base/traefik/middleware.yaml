@@ -65,28 +65,6 @@ spec:
     scheme: https
     permanent: true
 ---
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: strip-admin-n8n-prefix
-  labels:
-    app: carbon8
-spec:
-  stripPrefix:
-    prefixes:
-      - /admin/n8n
----
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: strip-admin-metabase-prefix
-  labels:
-    app: carbon8
-spec:
-  stripPrefix:
-    prefixes:
-      - /admin/metabase
----
 # ForwardAuth middleware for admin routes
 # Verifies user is authenticated and has admin role via app's verify-role endpoint
 apiVersion: traefik.io/v1alpha1

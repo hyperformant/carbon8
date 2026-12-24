@@ -28,8 +28,6 @@ describe('getServiceUrl', () => {
     setLocation('https://example.com/admin');
     expect(getServiceUrl(service('monitoring'))).toBe('https://example.com/admin/grafana');
     expect(getServiceUrl(service('gateway'))).toBe('https://example.com/admin/traefik/dashboard/');
-    expect(getServiceUrl(service('automation'))).toBe('https://example.com/admin/n8n');
-    expect(getServiceUrl(service('analytics'))).toBe('https://example.com/admin/metabase');
   });
 
   it('dev: the same path on the dev origin, its port included', () => {

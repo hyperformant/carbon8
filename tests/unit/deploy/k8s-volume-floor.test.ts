@@ -133,7 +133,7 @@ describe('the volume floor raises a small request at render time', () => {
       [join(REPO_ROOT, 'carbon/k8s'), join(REPO_ROOT, 'services')].filter((r) => existsSync(r)),
       { exts: ['.yaml', '.yml'], skip: ['node_modules'] },
     ).filter((f) => names.test(readFileSync(f, 'utf-8')));
-    expect(files.length).toBeGreaterThanOrEqual(6);
+    expect(files.length).toBeGreaterThanOrEqual(4);
     for (const file of files) {
       const text = readFileSync(file, 'utf-8');
       const shown = file.replace(`${REPO_ROOT}/`, '');
@@ -180,14 +180,27 @@ describe('renderK8sBase raises the db and the add-on claims under k8s/base', () 
   const base = () => {
     const root = createTempDir('vc-volume-floor-base-');
     mkdirSync(join(root, 'db'), { recursive: true });
-    mkdirSync(join(root, 'metabase'), { recursive: true });
+    mkdirSync(join(root, 'addon'), { recursive: true });
     writeFileSync(
       join(root, 'db', 'statefulset.yaml'),
       readRepoFile('carbon/k8s/base/db/statefulset.yaml'),
     );
+    // An add-on claim as `add` copies it: the StorageClass token, a 1Gi request.
     writeFileSync(
-      join(root, 'metabase', 'pvc.yaml'),
-      readRepoFile('services/metabase/k8s/pvc.yaml'),
+      join(root, 'addon', 'pvc.yaml'),
+      [
+        'apiVersion: v1',
+        'kind: PersistentVolumeClaim',
+        'metadata:',
+        '  name: addon-data',
+        'spec:',
+        '  accessModes: [ReadWriteOnce]',
+        '  storageClassName: {{K8S_STORAGE_CLASS}}',
+        '  resources:',
+        '    requests:',
+        '      storage: 1Gi',
+        '',
+      ].join('\n'),
     );
     return root;
   };
@@ -205,7 +218,7 @@ describe('renderK8sBase raises the db and the add-on claims under k8s/base', () 
     const out = adoptTempDir(
       renderK8sBase(base(), values(), undefined, TLS, { minVolumeGi: minVolumeGi }),
     );
-    expect(requests(readFileSync(join(out, 'metabase', 'pvc.yaml'), 'utf-8'))).toEqual(addon);
+    expect(requests(readFileSync(join(out, 'addon', 'pvc.yaml'), 'utf-8'))).toEqual(addon);
     expect(requests(readFileSync(join(out, 'db', 'statefulset.yaml'), 'utf-8'))).toEqual(['10Gi']);
   });
 });

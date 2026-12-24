@@ -260,9 +260,8 @@ export function ensureAppDbPassword(cwd, { dryRun = false } = {}) {
  * Give every installed add-on the generated secrets its manifest declares
  * (`envVars` with `generate: 'password'`, services/<name>/manifest.json),
  * when the project lacks them. `carbon8 add` generates them once; a
- * project that added the add-on before the secret existed (Metabase's and
- * n8n's own database passwords, METABASE_DB_PASSWORD / N8N_DB_PASSWORD)
- * would otherwise fail compose's `:?` check and could not start it. Checks
+ * project that added the add-on before the secret existed (such as
+ * OBSERVABILITY_DB_PASSWORD) would otherwise fail compose's `:?` check and could not start it. Checks
  * BOTH .env.local and .env, like ensureBetterAuthSecret: a value in either is
  * copied to the other, never rotated; otherwise a new one is generated.
  * Values are never printed. Only add-ons listed in .carbon8.json count,
@@ -270,9 +269,8 @@ export function ensureAppDbPassword(cwd, { dryRun = false } = {}) {
  *
  * @param {string} cwd
  * @param {{dryRun?: boolean, servicesDir?: string}} [opts]
- * @returns {{key: string, status: 'generated' | 'copied', upgradeNote?: string}[]}
- *   what was (or, under -dry, would be) written; a generated key carries its
- *   manifest `upgradeNote` when it declares one
+ * @returns {{key: string, status: 'generated' | 'copied'}[]}
+ *   what was (or, under -dry, would be) written
  */
 export function ensureAddonSecrets(cwd, { dryRun = false, servicesDir = SERVICES_DIR } = {}) {
   const services = Object.keys(loadManifest(cwd).services ?? {});
@@ -293,11 +291,7 @@ export function ensureAddonSecrets(cwd, { dryRun = false, servicesDir = SERVICES
       const existing = inLocal || inBase;
       if (!dryRun) setEnvVar(key, existing || generatePassword(config.length || 24), cwd);
       const status = existing ? 'copied' : 'generated';
-      written.push(
-        status === 'generated' && config.upgradeNote
-          ? { key, status, upgradeNote: config.upgradeNote }
-          : { key, status },
-      );
+      written.push({ key, status });
     }
   }
   return written;
@@ -306,28 +300,16 @@ export function ensureAddonSecrets(cwd, { dryRun = false, servicesDir = SERVICES
 /**
  * What `carbon8 upgrade` says about one add-on secret it wrote. A
  * generated role password needs the role to get it (a restart locally,
- * `\password` on a server). A key whose manifest declares an `upgradeNote`
- * (n8n's encryption key, which n8n already wrote into its own config) gets
- * that note as a warning instead, with {{PROJECT_NAME}} filled in. Never
- * includes a value.
+ * `\password` on a server). Never includes a value.
  *
- * @param {{key: string, status: 'generated' | 'copied', upgradeNote?: string}} written
- * @param {{dryRun?: boolean, projectName?: string}} [opts]
- * @returns {{info: string, warn?: string}}
+ * @param {{key: string, status: 'generated' | 'copied'}} written
+ * @param {{dryRun?: boolean}} [opts]
+ * @returns {{info: string}}
  */
-export function addonSecretUpgradeNotes(
-  { key, status, upgradeNote },
-  { dryRun = false, projectName } = {},
-) {
+export function addonSecretUpgradeNotes({ key, status }, { dryRun = false } = {}) {
   const verb = dryRun ? 'Would set' : status === 'generated' ? 'Generated' : 'Copied';
   const head = `${verb} ${key} in .env and .env.local`;
-  if (status !== 'generated') return { info: head };
-  if (upgradeNote) {
-    return {
-      info: head,
-      warn: upgradeNote.replaceAll('{{PROJECT_NAME}}', projectName || '<project>'),
-    };
-  }
+  if (dryRun || status !== 'generated') return { info: head };
   return {
     info: `${head}: restart the stack so the add-on role gets it (\`carbon8 up\`; on a server, set it with \\password, see docs/security.md)`,
   };
@@ -417,11 +399,8 @@ function reconstructVariables(cwd, { dryRun = false } = {}) {
           : ''),
     );
   }
-  const projectName = loadEnvVariables(cwd).PROJECT_NAME;
   for (const written of ensureAddonSecrets(cwd, { dryRun })) {
-    const notes = addonSecretUpgradeNotes(written, { dryRun, projectName });
-    p.log.info(notes.info);
-    if (notes.warn) p.log.warn(notes.warn);
+    p.log.info(addonSecretUpgradeNotes(written, { dryRun }).info);
   }
   if (ensureDbImageEnv(cwd, { dryRun })) {
     const { ref } = resolveDbImage();
