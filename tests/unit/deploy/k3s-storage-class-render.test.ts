@@ -1,8 +1,7 @@
 /**
  * M3 Task 4: `renderK8sStorageClassPlaceholder` (src/lib/deploy/k8s/k3s.js)
  * is the seam that resolves the `{{K8S_STORAGE_CLASS}}` placeholder
- * observability's loki/grafana/prometheus PVCs (and n8n's PVC, once
- * unparked) ship instead of hardcoding Hetzner's `hcloud-volumes`.
+ * observability's loki/grafana/prometheus PVCs ship instead of hardcoding Hetzner's `hcloud-volumes`.
  *
  * Why this is a dedicated, DIRECT unit test of the render function rather
  * than another assertion bolted onto k3s-apply-manifests-ordering.test.ts:

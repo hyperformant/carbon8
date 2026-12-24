@@ -62,8 +62,6 @@ const PRIMARY = 'k8s/flux/clusters/primary/carbon8.yaml';
 const TRAEFIK = 'k8s/base/traefik/deployment.yaml';
 const TRAEFIK_STRIP =
   / {4}# Traefik's image comes from[\s\S]*?\n {6}target:\n {8}kind: Deployment\n {8}name: traefik\n/;
-const CLAIM_STRIP =
-  / {4}# Volumes are the CLI's too[\s\S]*?\n {6}target:\n {8}kind: PersistentVolumeClaim\n/;
 
 /** Every add-on `carbon8 add` wires into k8s/base (it declares an entry). */
 const BASE_ADDONS = readdirSync(SERVICES).flatMap((name) => {
@@ -129,7 +127,6 @@ describe('fluxPlaceholders', () => {
   });
 
   it("a project with the add-ons that join k8s/base: Flux builds no token (their claims are the deploy's)", () => {
-    expect(BASE_ADDONS.length).toBeGreaterThan(1);
     const dir = withBaseAddons(createdProject());
     expect(fluxPlaceholders(dir)).toEqual([]);
     // Nor does it declare a pod count anywhere Flux applies: those are the
@@ -145,23 +142,6 @@ describe('fluxPlaceholders', () => {
     expect(fluxDeclaredReplicas(bare)).toEqual([
       { file: 'k8s/base/traefik/deployment.yaml', name: 'traefik' },
     ]);
-    // Each add-on claim keeps {{K8S_STORAGE_CLASS}} for the deploy to render,
-    // and only the cluster file's strip keeps it off the cluster.
-    const claims = sourceFiles(join(dir, 'k8s/base'))
-      .filter((f) => /^kind: PersistentVolumeClaim$/m.test(readFileSync(f, 'utf-8')))
-      .map((f) => relative(dir, f))
-      .sort();
-    expect(claims.length).toBeGreaterThan(1);
-    edit(dir, PRIMARY, (t) => t.replace(CLAIM_STRIP, ''));
-    const byFile = (a: { file: string }, b: { file: string }) => a.file.localeCompare(b.file);
-    expect(fluxPlaceholders(dir).sort(byFile)).toEqual(
-      claims.map((file) => ({
-        file,
-        placeholders: ['{{K8S_STORAGE_CLASS}}'],
-        via: PRIMARY,
-        upgradeStrips: true,
-      })),
-    );
   });
 
   it('reads only the cluster file the CLI applies, and names each finding once', () => {

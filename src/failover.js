@@ -129,7 +129,6 @@ import { perfTimer } from './lib/perf.js';
 import { confirmProdOrExit } from './lib/prod-confirm.js';
 import { assertInProjectDir } from './lib/project-guard.js';
 import { providerFor, providerIdFor, resolveProviderToken } from './lib/providers/index.js';
-import { declaredAddonNames, k8sPrimaryOnlyWorkloads } from './lib/services/standby-policy.js';
 import { shEscape } from './lib/shell.js';
 import { getPostgresPod, sshKeyPathFor, sshKubectl, sshRun } from './lib/ssh.js';
 import { createTracker } from './lib/tracker.js';
@@ -1008,10 +1007,9 @@ export async function gatePromotedApiReadiness(domain, promotedIp, sshKeyPath, s
   const { scaleUpList = [], kubectl = sshKubectl, runner = sshRun } = opts;
 
   // Add-on entries (deriveScaleUpList marks them `addon: true`) are not
-  // awaited: this gate sits before the DNS flip, and a slow add-on (Metabase's
-  // cold JVM start) must not lengthen the outage. After the flip the failover
-  // checks their rollout (checkPromotedAddonRollouts) and warns on one that is
-  // not ready.
+  // awaited: this gate sits before the DNS flip, and a slow add-on must not
+  // lengthen the outage. After the flip the failover checks their rollout
+  // (checkPromotedAddonRollouts) and warns on one that is not ready.
   const appTier = scaleUpList.filter((dep) => dep.addon !== true);
   const addons = scaleUpList.filter((dep) => dep.addon === true).map((dep) => dep.name);
   if (addons.length > 0) {
@@ -2513,7 +2511,7 @@ export async function failoverHA(
  * (proven gone, not only scaled), the in-place reseed, the wal-g role intent
  * and live file over kubectl (the old primary's demote rides on the check),
  * the scale up with the saved TLS certificate, the rollout gate, the
- * primary-only add-ons, the ACME issuer promote, the add-on rollouts after the
+ * ACME issuer promote, the add-on rollouts after the
  * swap and the size report.
  *
  * @param {object} args
@@ -2590,14 +2588,6 @@ export function k8sFailoverBackend({
   let pre;
   /** @type {{ sizes?: { master?: string, db?: string, worker?: string }, askedWorker?: string } | undefined} */
   let provisioned;
-  // The primary-only add-ons (n8n, metabase) run cron and webhooks against the
-  // database, so they start only once the old primary's copies are down.
-  // Add-ons that follow the app tier (redis) come up with it.
-  const primaryOnlyKeys = new Set(
-    k8sPrimaryOnlyWorkloads(declaredAddonNames()).map((w) => `${w.namespace}/${w.name}`),
-  );
-  const isPrimaryOnly = (dep) =>
-    dep.addon === true && primaryOnlyKeys.has(`${dep.namespace || 'carbon8'}/${dep.name}`);
   const replicasCommands = (list, replicas) =>
     list
       .map((d) =>
@@ -2893,19 +2883,18 @@ export function k8sFailoverBackend({
 
     /**
      * Scale up the promoted app tier from the persisted list ('up' = each
-     * entry's own deploy-rendered replica count), the primary-only add-ons held
-     * back. Then the saved certificate into the promoted cluster's
-     * carbon8-tls Secret, its Certificate re-created on the ACME issuer, so
-     * the site serves a trusted certificate the moment DNS moves (best-effort;
-     * with no snapshot the Certificate stays on the self-signed issuer until
-     * armAcme).
+     * entry's own deploy-rendered replica count), add-ons included. Then the
+     * saved certificate into the promoted cluster's carbon8-tls Secret, its
+     * Certificate re-created on the ACME issuer, so the site serves a trusted
+     * certificate the moment DNS moves (best-effort; with no snapshot the
+     * Certificate stays on the self-signed issuer until armAcme).
      */
     async startPromotedApp(s) {
       s.start('Scaling up the promoted app tier');
       await scale(
         servers.standby.ip,
         sshKeyPath,
-        pre.scaleUpList.filter((dep) => !isPrimaryOnly(dep)),
+        pre.scaleUpList,
         'up',
         'scale up promoted app tier',
       );
@@ -2932,31 +2921,9 @@ export function k8sFailoverBackend({
     awaitServing: (s) =>
       gate(domain, servers.standby.ip, sshKeyPath, s, { scaleUpList: pre.scaleUpList }),
 
-    /**
-     * Not awaited: checkPromotedAddonRollouts names a slow one after the swap.
-     */
-    async startAddons(s, { oldPrimaryStillWriting }) {
-      const primaryOnlyAddons = pre.scaleUpList.filter(isPrimaryOnly);
-      if (primaryOnlyAddons.length === 0) return;
-      if (oldPrimaryStillWriting) {
-        p.log.warn(
-          `Not starting the primary-only add-ons (${primaryOnlyAddons.map((d) => d.name).join(', ')}) ` +
-            `on the promoted cluster: the old primary (${servers.primary.ip}) answered but did not ` +
-            'scale everything down, so both would run them. Once its app tier and add-ons are at ' +
-            `zero, start them: ssh root@${servers.standby.ip} ${shEscape(replicasCommands(primaryOnlyAddons))}`,
-        );
-        return;
-      }
-      s.start('Starting the primary-only add-ons on the promoted cluster');
-      await scale(
-        servers.standby.ip,
-        sshKeyPath,
-        primaryOnlyAddons,
-        'up',
-        'start primary-only add-ons on the promoted cluster',
-      );
-      s.stop(`Primary-only add-ons scaled up: ${primaryOnlyAddons.map((d) => d.name).join(', ')}`);
-    },
+    // The add-ons came up with the app tier (startPromotedApp); not awaited:
+    // checkPromotedAddonRollouts names a slow one after the swap.
+    async startAddons() {},
 
     // The old primary's wal-g demote rides on checkWalgRole; its app tier is
     // at zero, and the retired-side fence after the swap does the rest.

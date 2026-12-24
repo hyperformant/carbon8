@@ -51,7 +51,7 @@ export function oldHandoverCluster(): FakeHandoverCluster {
   return {
     deployments: [
       { name: 'app', replicas: 2, owner: 'kubectl-client-side-apply' },
-      { name: 'n8n', replicas: 0, owner: 'kubectl' },
+      { name: 'redis', replicas: 0, owner: 'kubectl' },
     ],
     siteUrl: 'http://localhost:5173',
   };
@@ -62,7 +62,6 @@ export function oldFluxHandoverCluster(): FakeHandoverCluster {
     deployments: [
       { name: 'app', replicas: 2, owner: 'kustomize-controller' },
       { name: 'redis', replicas: 1, owner: 'kustomize-controller' },
-      { name: 'n8n', replicas: 1, owner: 'kustomize-controller' },
       { name: 'traefik', replicas: 2, owner: 'kubectl-client-side-apply', inFluxBuild: false },
     ],
     siteUrl: 'http://localhost:5173',

@@ -93,7 +93,7 @@ describe('k8s: the app pod reads auth config from carbon8-app-secrets', () => {
 
   // A key reference the ConfigMap lacks keeps the pod from starting
   // (CreateContainerConfigError): when SITE_URL left carbon8-config, the
-  // n8n and Metabase add-ons still read it there.
+  // add-ons still read it there.
   it('every carbon8-config key a Deployment reads is in the ConfigMap', () => {
     const cm = loadYaml(readRepoFile('carbon/k8s/base/config/configmap.yaml')) as {
       data: Record<string, string>;
@@ -110,17 +110,8 @@ describe('k8s: the app pod reads auth config from carbon8-app-secrets', () => {
         (m) => `${rel}: ${m[1]}`,
       ),
     );
-    expect(files.length).toBeGreaterThan(3);
+    expect(files.length).toBeGreaterThan(1);
     expect(refs.filter((ref) => !(ref.split(': ')[1] in cm.data))).toEqual([]);
-    // SITE_URL is the add-ons' too, from the app Secret by that key alone.
-    for (const rel of [
-      'services/n8n/k8s/deployment.yaml',
-      'services/metabase/k8s/deployment.yaml',
-    ]) {
-      expect(readRepoFile(rel), rel).toMatch(
-        /secretKeyRef:\s+name: carbon8-app-secrets\s+key: SITE_URL/,
-      );
-    }
   });
 
   // carbon8-app-secrets is built from APP_RUNTIME_KEYS by every deploy, a

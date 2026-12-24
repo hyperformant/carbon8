@@ -1533,8 +1533,6 @@ function renderEnvironment(envName, envConfig, checks) {
   // Services
   const enabledServices = [];
   if (envConfig.observability) enabledServices.push('observability');
-  if (envConfig.n8n) enabledServices.push('n8n');
-  if (envConfig.metabase) enabledServices.push('metabase');
   if (haConfigured) enabledServices.push('ha');
   if (envConfig.cicd) enabledServices.push('cicd');
   if (envConfig.services) {

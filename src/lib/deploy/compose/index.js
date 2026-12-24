@@ -756,7 +756,7 @@ export async function startComposeStack(ip, sshKeyPath, projectName, _options = 
  *
  * `docker compose up -d` returns as soon as containers are *created*, not
  * when their healthchecks pass. A service probed while it is still starting
- * (an add-on such as n8n or metabase, or traefik) can 502 the first
+ * (an add-on such as grafana, or traefik) can 502 the first
  * post-deploy checks. Polls every 5s up to 3min; returns early once every
  * service with a declared healthcheck reports "healthy".
  *

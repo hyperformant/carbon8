@@ -350,7 +350,6 @@ describe('renderBundle: one certificate per environment', () => {
       domain: 'e1.carbonstack.dev',
       dnsProvider: 'cloudflare',
       observability: true,
-      n8n: true,
     });
 
     try {

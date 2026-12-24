@@ -77,3 +77,5 @@ the test's checksum, so a copy with no record is the user's and keeps its
 place with the new version beside it as `.upgrade-new`.
 `shipped-workflows.test.ts` holds the 37bce2b8 copy to not listed, and the
 upgrade suite keeps the edited run.
+
+Superseded in part 2026-12-22: the Metabase and n8n add-ons are removed; Grafana is the one add-on declared public behind `admin-auth`.

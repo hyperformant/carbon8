@@ -3,7 +3,6 @@ import {
   IconAlertCircle as AlertCircle,
   IconCircleCheck as CheckCircle2,
   IconCloud as Cloud,
-  IconContainer as Container,
   IconDatabase as Database,
   IconWorld as Globe,
   IconDeviceSdCard as HardDrive,
@@ -54,13 +53,6 @@ function topologyLayers(t: TFunction) {
       icon: Activity,
       services: ['prometheus', 'grafana', 'loki'],
       description: t('admin.infrastructure.layers.monitoring.description'),
-    },
-    {
-      key: 'tooling',
-      name: t('admin.infrastructure.layers.tooling.name'),
-      icon: Container,
-      services: ['n8n', 'metabase'],
-      description: t('admin.infrastructure.layers.tooling.description'),
     },
   ] as const;
 }

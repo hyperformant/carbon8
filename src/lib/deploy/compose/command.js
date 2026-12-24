@@ -17,7 +17,7 @@ export const VC_COMPOSE_SCRIPT = 'vc-compose';
 /**
  * How a server-side command spells Compose, from the project dir. Through
  * `sh`, so the file's mode never matters (the same rule as
- * `bash backup/compose-backup.sh` and `sh standby-scale.sh`).
+ * `bash backup/compose-backup.sh`).
  */
 export const VC_COMPOSE = `sh ${VC_COMPOSE_SCRIPT}`;
 

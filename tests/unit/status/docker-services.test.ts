@@ -47,7 +47,7 @@ describe('classifyContainer', () => {
   });
 
   it('treats a *-setup one-shot container that exited 0 as done', () => {
-    expect(classifyContainer('metabase-setup', 'exited', 'Exited (0) 2 hours ago')).toEqual({
+    expect(classifyContainer('reporter-setup', 'exited', 'Exited (0) 2 hours ago')).toEqual({
       health: 'done',
       label: 'done',
       detail: '',
@@ -55,7 +55,7 @@ describe('classifyContainer', () => {
   });
 
   it('treats a *-setup one-shot container that exited non-zero as unhealthy', () => {
-    expect(classifyContainer('n8n-setup', 'exited', 'Exited (1) 2 hours ago')).toEqual({
+    expect(classifyContainer('job-setup', 'exited', 'Exited (1) 2 hours ago')).toEqual({
       health: 'unhealthy',
       label: 'exited',
       detail: 'Exited (1) 2 hours ago',
@@ -154,7 +154,7 @@ describe('checkDockerContainers', () => {
       'letsgo-db\trunning\tUp 1 hour (healthy)',
       'letsgo-redis\trunning\tUp 1 hour (healthy)',
       'letsgo-grafana\trunning\tUp 1 hour (health: starting)',
-      'letsgo-metabase-setup\texited\tExited (0) 1 hour ago',
+      'letsgo-reporter-setup\texited\tExited (0) 1 hour ago',
       'letsgo-alloy\trunning\tUp 1 hour',
     ].join('\n');
     const rows = await checkDockerContainers('letsgo', {
@@ -164,8 +164,8 @@ describe('checkDockerContainers', () => {
       ['db', 'PostgreSQL', 'healthy', 'healthy'],
       ['alloy', 'alloy', 'healthy', 'running'],
       ['grafana', 'grafana', 'starting', 'starting'],
-      ['metabase-setup', 'metabase-setup', 'done', 'done'],
       ['redis', 'redis', 'healthy', 'healthy'],
+      ['reporter-setup', 'reporter-setup', 'done', 'done'],
     ]);
   });
 
@@ -271,8 +271,8 @@ describe('formatDockerServiceLines', () => {
         latencyMs: 0,
       },
       {
-        name: 'metabase-setup',
-        container: 'metabase-setup',
+        name: 'reporter-setup',
+        container: 'reporter-setup',
         health: 'done',
         label: 'done',
         detail: '',
@@ -285,7 +285,7 @@ describe('formatDockerServiceLines', () => {
     expect(lines[2]).toBe('  App                         ● exited  Exited (128) 24 minutes ago');
     expect(lines[3]).toBe('  grafana                     ○ unknown  no status');
     expect(lines[4]).toBe('  Traefik                     ● running  ');
-    expect(lines[5]).toBe('  metabase-setup              ○ done  ');
+    expect(lines[5]).toBe('  reporter-setup              ○ done  ');
   });
 
   it('shows latency for probed rows', () => {

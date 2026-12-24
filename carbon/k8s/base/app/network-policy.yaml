@@ -96,22 +96,8 @@ spec:
       ports:
         - protocol: TCP
           port: 6379
-    # Allow health checks to optional services (n8n, metabase, observability)
+    # Allow health checks to optional services (observability)
     # These are only used for the admin services-status API; unused rules are harmless.
-    - to:
-        - podSelector:
-            matchLabels:
-              app: carbon8-n8n
-      ports:
-        - protocol: TCP
-          port: 5678
-    - to:
-        - podSelector:
-            matchLabels:
-              app: metabase
-      ports:
-        - protocol: TCP
-          port: 3000
     - to:
         - podSelector:
             matchLabels:

@@ -208,7 +208,7 @@ Every entry after the first public commit is a file in
 | Traefik CPU limit | 2026-11-06 (#364) | One client stalled all HTTPS |
 | Docker version pin | 2026-11-05 (#343) | Security fixes must arrive without a release |
 | A roadmap file in the repository | 2026-09-16 (#107) | Kept elsewhere |
-| n8n and Metabase add-ons | Parked 2026-11-15 (#482) | Hidden; code remains |
+| n8n and Metabase add-ons | Parked 2026-11-15 (#482), removed 2026-12-22 | No longer part of the product; the code is gone |
 | Observability add-on (Prometheus, Grafana, Loki) | Parked 2026-12-10 | Hidden for launch; code remains |
 | Retirement guards for the hcloud autoscaler wiring, the credentials profiles and an e2e Grafana probe line | 2026-11-16 (#505) | The code they named is gone, so they could fail only on a name |
 | The e2e scratch GitHub repository (`setup-repo`, `teardown-repo`, the stale-repo sweep) | 2026-11-16 (#505) | No scenario deploys in push mode, so nothing read it. Bring it back with a scenario that does |
