@@ -3,15 +3,17 @@
 Static wal-g `pg` binary, built from the pinned upstream source tag with
 `CGO_ENABLED=0` (lz4-only: no brotli/libsodium/lzo, which is all carbon8's
 backup config uses), so it runs on any libc. Published to
-`ghcr.io/hyperformant/wal-g`, tagged with the wal-g version (e.g. `3.0.9`),
+`ghcr.io/hyperformant/wal-g`, tagged with the wal-g version (e.g. `3.0.10`),
 multi-arch (amd64 + arm64, because the db image that copies it is multi-arch).
 
 Consumed via `COPY --from` by `docker/postgres-walg/Dockerfile`, the one db
 image every mode pulls.
 
-Version changes happen in lockstep with `src/lib/images.js` (`DB_IMAGE_TAG`
-suffix) and that consumer — guarded by
-`tests/unit/deploy/walg-dockerfile-arch.test.ts`.
+A version change is two merges, because the db image pins this one by the digest
+its publish makes: first `ARG WALG_VERSION` here, then the db image's `FROM` and
+`DB_IMAGE_TAG` in `src/lib/images.js`
+(`tests/unit/deploy/walg-dockerfile-arch.test.ts`). Before the first, run the
+WAL-G Bucket Check workflow against the new version.
 
 Published by `.github/workflows/publish-db-image.yml` (the wal-g job runs
 before the db-image job, which `COPY --from`s this image). Both arches build
