@@ -100,11 +100,7 @@ describe('useEnabledServices', () => {
 
   it('shows an add-on whose container runs though no flag names it', async () => {
     expect(await shown(status([], { grafana: 'healthy' }))).toEqual(['gateway', 'monitoring']);
-    expect(await shown(status([], { n8n: 'unknown' }))).toEqual(['gateway', 'automation']);
-  });
-
-  it('shows each parked add-on only when the server names it', async () => {
-    expect(await shown(status(['n8n', 'metabase']))).toEqual(['gateway', 'automation', 'analytics']);
+    expect(await shown(status([], { grafana: 'unknown' }))).toEqual(['gateway', 'monitoring']);
   });
 
   it('shows only the always-on services when the status request is refused', async () => {
@@ -114,10 +110,9 @@ describe('useEnabledServices', () => {
 
 describe('useEnabledServices: where each link goes', () => {
   it('links each panel to its path on the app origin', async () => {
-    expect(await links(status(['observability', 'n8n']))).toEqual([
+    expect(await links(status(['observability']))).toEqual([
       ['gateway', 'https://example.com/admin/traefik/dashboard/'],
       ['monitoring', 'https://example.com/admin/grafana'],
-      ['automation', 'https://example.com/admin/n8n'],
     ]);
   });
 

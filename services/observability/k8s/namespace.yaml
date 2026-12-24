@@ -5,7 +5,7 @@
 # permissive `allow-intra-namespace` baseline policy in the `carbon8`
 # namespace (podSelector:{}, all ports) no longer selects Grafana. Combined with
 # the default-deny ingress in this namespace (network-policy.yaml), only Traefik
-# and the app (for /api/health) can reach grafana:3000 — n8n/metabase/storage/etc.
+# and the app (for /api/health) can reach grafana:3000 — storage/etc.
 # can't, so a compromised one of THOSE can no longer forge X-Authenticated-User
 # to reach Grafana's auth-proxy.
 apiVersion: v1

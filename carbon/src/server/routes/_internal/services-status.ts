@@ -216,27 +216,6 @@ const OPTIONAL_SERVICES: Record<string, ServiceConfig[]> = {
       timeout: 2000,
     },
   ],
-  n8n: [
-    {
-      name: 'n8n',
-      container: 'n8n',
-      // In k8s, use the k8s Service DNS name (same as Docker network name)
-      healthUrl:
-        isKubernetes || isDocker ? 'http://n8n:5678/healthz' : 'http://localhost:5678/healthz',
-      timeout: 3000,
-    },
-  ],
-  metabase: [
-    {
-      name: 'Metabase',
-      container: 'metabase',
-      healthUrl:
-        isKubernetes || isDocker
-          ? 'http://metabase:3000/api/health'
-          : 'http://localhost:3001/api/health',
-      timeout: 5000,
-    },
-  ],
   observability: [
     // H-9: on k8s the observability stack lives in its OWN namespace
     // (carbon8-observability), so in-cluster health URLs are namespace-qualified
@@ -354,22 +333,13 @@ function enabledAddons(): string[] {
   const flags: Record<string, string | undefined> = {
     // Every k8s deploy runs Redis; on compose it is the add-on.
     redis: isKubernetes ? 'true' : process.env.REDIS_ENABLED,
-    n8n: process.env.N8N_ENABLED,
-    metabase: process.env.METABASE_ENABLED,
     observability: process.env.OBSERVABILITY_ENABLED,
   };
   return Object.keys(flags).filter((addon) => flags[addon] === 'true');
 }
 
 // List of optional service containers that should use Docker health check when not in Docker
-const DOCKER_HEALTH_CHECK_CONTAINERS = [
-  'redis',
-  'n8n',
-  'metabase',
-  'prometheus',
-  'grafana',
-  'loki',
-];
+const DOCKER_HEALTH_CHECK_CONTAINERS = ['redis', 'prometheus', 'grafana', 'loki'];
 
 async function checkServiceHealth(
   service: ServiceConfig,
@@ -689,8 +659,6 @@ const K8S_LABEL_NAMES: Record<string, string> = {
   // `app: carbon8-db` (PR B); until then the chart's pod has no `app` label.
   'carbon8-db': 'PostgreSQL',
   'carbon8-traefik': 'Traefik',
-  n8n: 'n8n',
-  metabase: 'Metabase',
   prometheus: 'Prometheus',
   grafana: 'Grafana',
   loki: 'Loki',

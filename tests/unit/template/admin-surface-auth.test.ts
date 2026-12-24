@@ -21,12 +21,12 @@ const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf-8');
 const routes = JSON.parse(
   renderTraefikRoutes({
     domain: 'example.com',
-    features: { observability: true, n8n: true, metabase: true },
+    features: { observability: true },
   }).replace(/^#.*$/gm, ''),
 ).http.routers as Record<string, { rule: string; middlewares?: string[]; service: string }>;
 
 describe('compose prod: admin surfaces are super_admin-gated', () => {
-  it.each(['dashboard', 'grafana', 'n8n', 'metabase'])('%s uses super-admin-auth', (name) => {
+  it.each(['dashboard', 'grafana'])('%s uses super-admin-auth', (name) => {
     expect(routes[name].middlewares).toContain('super-admin-auth');
   });
 
@@ -40,8 +40,6 @@ describe('compose and k8s serve each admin panel the same way', () => {
   const k8sFiles = [
     'carbon/k8s/base/traefik/ingressroute.yaml',
     'services/observability/k8s/ingressroute.yaml',
-    'services/n8n/k8s/ingressroute.yaml',
-    'services/metabase/k8s/ingressroute.yaml',
   ];
   type Route = { match: string; middlewares?: { name: string }[] };
   const k8s = new Map<string, string[]>();
@@ -71,13 +69,11 @@ describe('compose and k8s serve each admin panel the same way', () => {
   }
 
   it('serves the same paths in both modes', () => {
-    expect([...compose.keys()].sort()).toEqual(
-      ['/admin/grafana', '/admin/metabase', '/admin/n8n', '/admin/traefik'].sort(),
-    );
+    expect([...compose.keys()].sort()).toEqual(['/admin/grafana', '/admin/traefik'].sort());
     expect([...k8s.keys()].sort()).toEqual([...compose.keys()].sort());
   });
 
-  it.each(['/admin/traefik', '/admin/grafana', '/admin/n8n', '/admin/metabase'])(
+  it.each(['/admin/traefik', '/admin/grafana'])(
     '%s: the same middlewares in the same order, ForwardAuth first after the header strip',
     (path) => {
       expect(k8s.get(path)).toEqual(compose.get(path));
@@ -89,25 +85,20 @@ describe('compose and k8s serve each admin panel the same way', () => {
     },
   );
 
-  it('the compose strip middlewares strip exactly the k8s prefixes', () => {
+  it('neither mode strips an admin prefix', () => {
     const rendered = JSON.parse(
       renderTraefikRoutes({
         domain: 'example.com',
-        features: { observability: true, n8n: true, metabase: true },
+        features: { observability: true },
       }).replace(/^#.*$/gm, ''),
     ).http.middlewares;
     const k8sMw = loadAll(read('carbon/k8s/base/traefik/middleware.yaml')) as {
       metadata?: { name: string };
-      spec?: { stripPrefix?: { prefixes: string[] } };
     }[];
-    for (const name of ['strip-admin-n8n-prefix', 'strip-admin-metabase-prefix']) {
-      const k = k8sMw.find((d) => d?.metadata?.name === name)?.spec?.stripPrefix;
-      expect(rendered[name].stripPrefix).toEqual(k);
-    }
     // Grafana serves its sub-path itself, and Traefik its dashboard under
-    // --api.basePath: neither is stripped in either mode.
-    expect(Object.keys(rendered)).not.toContain('strip-admin-grafana-prefix');
-    expect(Object.keys(rendered)).not.toContain('strip-admin-traefik-prefix');
+    // --api.basePath: no panel needs its prefix stripped in either mode.
+    expect(Object.keys(rendered).filter((n) => n.startsWith('strip-admin-'))).toEqual([]);
+    expect(k8sMw.filter((d) => d?.metadata?.name?.startsWith('strip-admin-'))).toEqual([]);
   });
 
   it('both Traefiks serve their dashboard and API under /admin/traefik', () => {

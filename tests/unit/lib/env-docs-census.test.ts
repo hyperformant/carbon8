@@ -10,7 +10,7 @@
  * `carbon/src/**`, or in TEMPLATE_APP_ONLY_KEYS, whose entries are checked
  * against compose/script sources: a line must INTERPOLATE `${KEY}`, not just
  * assign a same-named container var from another source
- * (`N8N_DB_PASSWORD=${POSTGRES_PASSWORD}` once shipped mislabeled).
+ * (`ADDON_DB_PASSWORD=${POSTGRES_PASSWORD}` once shipped mislabeled).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -104,11 +104,6 @@ describe('env docs census — forward: every registry entry is documented with i
 // a fully hardcoded DEV object into a generated dev .env (never reads
 // process.env), so it is not a read of anything.
 const TEMPLATE_APP_ONLY_KEYS: Record<string, string> = {
-  // The n8n and Metabase keys (N8N_ENCRYPTION_KEY, N8N_HOST, N8N_PROTOCOL, N8N_WEBHOOK_URL,
-  // N8N_EDITOR_BASE_URL, N8N_DB_PASSWORD, METABASE_DB_PASSWORD, METABASE_SITE_URL) left
-  // carbon/.env.example while those add-ons are parked (src/add.js): a parked add-on is named in
-  // no user doc (tests/unit/docs/parked-addon-surface-census.test.ts). Un-parking one brings its
-  // .env.example lines back, and its entries here with them (git history has their reasons).
   DB_IMAGE:
     'carbon/docker-compose.yml — the db service image is DB_IMAGE:DB_IMAGE_TAG, ' +
     'written by create/upgrade/deploy from src/lib/images.js.',
@@ -116,12 +111,6 @@ const TEMPLATE_APP_ONLY_KEYS: Record<string, string> = {
   // S3_ENDPOINT/S3_BUCKET/S3_REGION/S3_ACCESS_KEY/S3_SECRET_KEY were REMOVED (2026-10-13): the
   // app storage module (carbon/src/server/lib/storage.ts + env.ts) now reads them directly, so
   // the census counts them as real carbon/src reads and they no longer need an exemption.
-  // N8N_DB_PASSWORD was REMOVED (2026-09-19 code review): the n8n compose file set
-  // the container's N8N_DB_PASSWORD FROM POSTGRES_PASSWORD — it assigns a container var NAMED
-  // N8N_DB_PASSWORD from a DIFFERENT source and never reads the operator's N8N_DB_PASSWORD at
-  // all. The n8n role password really is POSTGRES_PASSWORD (the n8n init script), same
-  // as METABASE_DB_PASSWORD before it. The .env.example line was dropped, not exempted — see the
-  // mechanical check below.
 };
 
 function readCarbonSrcSources(): string[] {
@@ -210,7 +199,7 @@ function scriptSources(): string[] {
  * interpolation ANYWHERE, on either side of an assignment. Deliberately does
  * NOT match on the assignment's left-hand side: `key=${OTHER}` sets a
  * container variable NAMED `key` from a DIFFERENT source and must NOT count
- * as a read of `key` — that is exactly the N8N_DB_PASSWORD shape this
+ * as a read of `key` — that is exactly the ADDON_DB_PASSWORD shape this
  * function exists to reject (see the file header).
  */
 function composeReadsKey(key: string, sources: string[]): boolean {
@@ -235,23 +224,25 @@ function scriptReadsKey(key: string, sources: string[]): boolean {
   return sources.some((src) => re.test(src));
 }
 
-describe('composeReadsKey — a same-named assignment is not a read (the N8N_DB_PASSWORD shape)', () => {
+describe('composeReadsKey — a same-named assignment is not a read (the ADDON_DB_PASSWORD shape)', () => {
   it('assigning KEY from a different variable does not count as reading KEY, but reading that other variable, or KEY appearing on a different line, does', () => {
     // These fixture lines are deliberately shaped like real compose YAML
     // interpolation syntax (${VAR}), not forgotten template literals.
     // biome-ignore lint/suspicious/noTemplateCurlyInString: intentional literal ${VAR} fixture
-    const assignsFromDifferentSource = '      - N8N_DB_PASSWORD=${POSTGRES_PASSWORD}';
+    const assignsFromDifferentSource = '      - ADDON_DB_PASSWORD=${POSTGRES_PASSWORD}';
     // biome-ignore lint/suspicious/noTemplateCurlyInString: intentional literal ${VAR} fixture
-    const selfReferencingDefault = '      - N8N_HOST=${N8N_HOST:-n8n.localhost}';
+    const selfReferencingDefault = '      - ADDON_HOST=${ADDON_HOST:-addon.localhost}';
     const fixture = [assignsFromDifferentSource, selfReferencingDefault].join('\n');
 
-    expect(composeReadsKey('N8N_DB_PASSWORD', [fixture]), 'assignment target is not a read').toBe(
+    expect(composeReadsKey('ADDON_DB_PASSWORD', [fixture]), 'assignment target is not a read').toBe(
       false,
     );
     expect(composeReadsKey('POSTGRES_PASSWORD', [fixture]), 'the RHS interpolation IS a read').toBe(
       true,
     );
-    expect(composeReadsKey('N8N_HOST', [fixture]), 'self-referencing default IS a read').toBe(true);
+    expect(composeReadsKey('ADDON_HOST', [fixture]), 'self-referencing default IS a read').toBe(
+      true,
+    );
   });
 
   it('recognizes the :-, :?, and := interpolation forms, not just a bare interpolation', () => {
@@ -323,7 +314,7 @@ describe('env docs census — reverse: every documented key is a registry entry 
     // Mechanical re-verification of the whole list, not just its prose: a
     // reason string can claim a file reads a key when the file actually just
     // assigns a same-named container var from something else entirely (the
-    // N8N_DB_PASSWORD bug this test exists to catch). composeReadsKey/
+    // ADDON_DB_PASSWORD bug this test exists to catch). composeReadsKey/
     // scriptReadsKey are the same functions the fixture tests above pin.
     const compose = composeSources();
     const scripts = scriptSources();

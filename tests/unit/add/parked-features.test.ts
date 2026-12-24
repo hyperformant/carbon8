@@ -41,9 +41,8 @@ describe('add: parked features', () => {
 
   it('the panel add-ons stay parked until their gate is met', () => {
     // docs/decisions/2026-12-10-every-mode-serves-the-admin-panels-at-the-same-paths.md:
-    // meet the three conditions there before removing a name from this list.
-    for (const name of ['observability', 'n8n', 'metabase'])
-      expect(PARKED_FEATURES).toContain(name);
+    // meet the conditions there before removing a name from this list.
+    expect(PARKED_FEATURES).toContain('observability');
   });
 
   it('the help body lists only offered features', () => {

@@ -40,7 +40,7 @@ importers:
         version: 6.10.0(typescript@7.1.2)
       '@pulumi/pulumi':
         specifier: ^3.279.0
-        version: 3.281.0(typescript@7.1.2)
+        version: 3.282.0(typescript@7.1.2)
       '@pulumiverse/scaleway':
         specifier: ^1.64.0
         version: 1.65.0(typescript@7.1.2)
@@ -80,7 +80,7 @@ importers:
         version: 13.2.0
       conventional-changelog-conventionalcommits:
         specifier: ^10.2.0
-        version: 10.4.2
+        version: 10.4.3
       dotenv:
         specifier: ^18.0.1
         version: 18.0.10
@@ -997,8 +997,8 @@ packages:
   '@pulumi/linode@6.10.0':
     resolution: {integrity: sha512-KkVodMolPh1YbnbXb297J8O38l/rE6lTkJRVLboD3SoIYtmizLkFeugsgfnRTPAO4qdr3FI87TDbDbkqyhhEqA==}
 
-  '@pulumi/pulumi@3.281.0':
-    resolution: {integrity: sha512-dW0N0Iuv/4ucaxckt+9px1rYO1O+Xf43uNTqBk4Rc3ssKd6wfwoSMYOpg6JZ+Dp9tYFwStv18yf9c9hei8zPhA==}
+  '@pulumi/pulumi@3.282.0':
+    resolution: {integrity: sha512-RE9CYuOLB7dcOL5qxHf2Ji8+xPp5DMfF7hGCSiZG29IVysYRij0fGzbmjqGf2Ckf4ZkTaknEgRzB81ErOAWI2Q==}
     engines: {node: '>=22'}
     peerDependencies:
       ts-node: '>= 7.0.1 < 12'
@@ -1554,8 +1554,8 @@ packages:
     resolution: {integrity: sha512-6gfI3otXK5Ph5DfCOI1dblr+kN3FAm5a97hYoQkqNZxOaYa5WKfXH+AnpsmS+iUH2mgVC2Cg2Qw9m5OKcmNrIg==}
     engines: {node: '>=18'}
 
-  conventional-changelog-conventionalcommits@10.4.2:
-    resolution: {integrity: sha512-kc3D84Ljlocr3NR2vvz0CNoaZAjHZq2T6dN61gsXB81jowO9nc1ucQr3xmVPnwfyfABWi3gf3eUbN0ZoF8/iHw==}
+  conventional-changelog-conventionalcommits@10.4.3:
+    resolution: {integrity: sha512-QdZaVUsgAa2TGNmpiUi+oIcqW/jL4q2N4hoG9z6qoTk7LRY7/+PLBeDEqkdVtXTan1LRF7utdp3tOONOkmb+6w==}
     engines: {node: '>=22'}
 
   conventional-changelog-writer@8.4.0:
@@ -3411,7 +3411,7 @@ snapshots:
 
   '@ediri/vultr@2.27.1(typescript@7.1.2)':
     dependencies:
-      '@pulumi/pulumi': 3.281.0(typescript@7.1.2)
+      '@pulumi/pulumi': 3.282.0(typescript@7.1.2)
     transitivePeerDependencies:
       - supports-color
       - ts-node
@@ -3922,7 +3922,7 @@ snapshots:
 
   '@pulumi/digitalocean@4.88.0(typescript@7.1.2)':
     dependencies:
-      '@pulumi/pulumi': 3.281.0(typescript@7.1.2)
+      '@pulumi/pulumi': 3.282.0(typescript@7.1.2)
     transitivePeerDependencies:
       - supports-color
       - ts-node
@@ -3930,7 +3930,7 @@ snapshots:
 
   '@pulumi/hcloud@1.45.0(typescript@7.1.2)':
     dependencies:
-      '@pulumi/pulumi': 3.281.0(typescript@7.1.2)
+      '@pulumi/pulumi': 3.282.0(typescript@7.1.2)
     transitivePeerDependencies:
       - supports-color
       - ts-node
@@ -3938,13 +3938,13 @@ snapshots:
 
   '@pulumi/linode@6.10.0(typescript@7.1.2)':
     dependencies:
-      '@pulumi/pulumi': 3.281.0(typescript@7.1.2)
+      '@pulumi/pulumi': 3.282.0(typescript@7.1.2)
     transitivePeerDependencies:
       - supports-color
       - ts-node
       - typescript
 
-  '@pulumi/pulumi@3.281.0(typescript@7.1.2)':
+  '@pulumi/pulumi@3.282.0(typescript@7.1.2)':
     dependencies:
       '@grpc/grpc-js': 1.14.7
       '@logdna/tail-file': 2.2.0
@@ -3977,7 +3977,7 @@ snapshots:
 
   '@pulumiverse/scaleway@1.65.0(typescript@7.1.2)':
     dependencies:
-      '@pulumi/pulumi': 3.281.0(typescript@7.1.2)
+      '@pulumi/pulumi': 3.282.0(typescript@7.1.2)
     transitivePeerDependencies:
       - supports-color
       - ts-node
@@ -4469,7 +4469,7 @@ snapshots:
     dependencies:
       compare-func: 2.0.0
 
-  conventional-changelog-conventionalcommits@10.4.2:
+  conventional-changelog-conventionalcommits@10.4.3:
     dependencies:
       '@conventional-changelog/template': 1.4.2
 

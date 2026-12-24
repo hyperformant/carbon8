@@ -374,7 +374,6 @@ describe('fenceComposePrimary', () => {
       ip: '1.1.1.1',
       sshKeyPath: '/key',
       projectName: 'myapp',
-      services: [],
       deps: {
         writeMarker: () => {
           calls.push('marker');
@@ -419,7 +418,6 @@ describe('fenceComposePrimary', () => {
         ip: '1.1.1.1',
         sshKeyPath: '/key',
         projectName: 'myapp',
-        services: [],
         deps: {
           writeMarker: () => {},
           clearMarker: () => {
@@ -697,7 +695,7 @@ describe('rollbackComposeCutover', () => {
       ip: '1.1.1.1',
       sshKeyPath: '/key',
       projectName: 'myapp',
-      stopped: ['myapp-app', 'myapp-n8n'],
+      stopped: ['myapp-app'],
       cronRemoved: true,
       backupConfig: { schedule: '0 2 * * *' },
       domain: 'app.example.com',
@@ -721,7 +719,7 @@ describe('rollbackComposeCutover', () => {
         },
       },
     });
-    expect(calls).toEqual(['unfence', 'clear', 'start:myapp-app,myapp-n8n', 'cron']);
+    expect(calls).toEqual(['unfence', 'clear', 'start:myapp-app', 'cron']);
     expect(out).toEqual({ ok: true, problems: [] });
   });
 

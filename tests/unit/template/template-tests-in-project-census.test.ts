@@ -237,14 +237,6 @@ describe('template tests stay inside their project', () => {
         "keep it inside that root, or, when it checks this repo's own files, move it to tests/unit",
     ).toEqual([]);
   });
-
-  it('sees the template-only test that does read this repo, which is why it never ships', () => {
-    const file = 'tests/db/addon-init-grants.test.ts';
-    expect(TEMPLATE_ONLY_TESTS).toContain(basename(file));
-    expect(reachesAbove(file, readFileSync(join(CARBON, file), 'utf-8'))).toEqual([
-      expect.stringContaining("builds ../services from process.cwd(), '..', 'services'"),
-    ]);
-  });
 });
 
 describe('what the census reads as reaching above', () => {
@@ -300,9 +292,9 @@ describe('what the census reads as reaching above', () => {
   // The forms the PR #632 review found the first census missed, each the
   // same climb spelled another way.
   it('a path read from the working directory with a literal first argument', () => {
-    expect(at('tests/db/x.test.ts', "readFileSync(resolve('../services/n8n/db/init.sh'))")).toEqual(
-      ["builds ../services/n8n/db/init.sh from '../services/n8n/db/init.sh'"],
-    );
+    expect(
+      at('tests/db/x.test.ts', "readFileSync(resolve('../services/newaddon/db/init.sh'))"),
+    ).toEqual(["builds ../services/newaddon/db/init.sh from '../services/newaddon/db/init.sh'"]);
     expect(at('tests/db/x.test.ts', "const p = path.resolve('..', 'src');")).toEqual([
       "builds ../src from '..', 'src'",
     ]);

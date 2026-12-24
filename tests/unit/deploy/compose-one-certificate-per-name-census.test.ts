@@ -70,7 +70,7 @@ const all = routers();
 const rendered = JSON.parse(
   renderTraefikRoutes({
     domain: 'example.com',
-    features: { observability: true, n8n: true, metabase: true },
+    features: { observability: true },
   }).replace(/^#.*$/gm, ''),
 ).http.routers as Record<
   string,

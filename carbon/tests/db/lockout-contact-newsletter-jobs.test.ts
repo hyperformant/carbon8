@@ -17,6 +17,7 @@ vi.mock('@server/lib/rate-limiter', () => ({
   createRateLimiter: () => async (_c: unknown, next: () => Promise<void>) => {
     await next();
   },
+  consumeRateLimit: async () => true,
 }));
 vi.mock('@server/lib/email', () => ({ sendEmail: vi.fn().mockResolvedValue(undefined) }));
 

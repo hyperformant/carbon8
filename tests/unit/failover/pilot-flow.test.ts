@@ -1146,9 +1146,6 @@ async function runFailoverHA(opts: RunOpts) {
       else if (/scale up promoted/.test(label)) {
         order.push('scaleUp');
         captured.scaleUp = { list, replicas };
-      } else if (/start primary-only add-ons/.test(label)) {
-        order.push('startPrimaryOnly');
-        captured.startPrimaryOnly = { list, replicas };
       } else if (/scale-down old primary/.test(label)) {
         order.push('scaleDownOldPrimary');
         captured.scaleDown = { list, replicas };
@@ -1230,7 +1227,7 @@ async function runFailoverHA(opts: RunOpts) {
       order.push('addonRollouts');
       captured.addonRollouts = list;
       if (addonRolloutsThrows) throw new Error('unexpected');
-      return { notReady: ['metabase'] };
+      return { notReady: ['redis'] };
     },
   };
 
@@ -1382,77 +1379,20 @@ describe('failoverHA step order', () => {
   const WITH_ADDONS = [
     { name: 'app', namespace: 'carbon8', replicas: 2 },
     { name: 'redis', namespace: 'carbon8', replicas: 1, addon: true as const },
-    { name: 'n8n', namespace: 'carbon8', replicas: 1, addon: true as const },
-    { name: 'metabase', namespace: 'carbon8', replicas: 1, addon: true as const },
     { name: 'cluster-autoscaler', namespace: 'kube-system', replicas: 1 },
   ];
   const names = (v: unknown) => (v as Array<{ name: string }>).map((d) => d.name);
 
-  it('unplanned: primary-only add-ons start only after the old primary is scaled down; redis stays with the app', async () => {
-    // Two n8n instances against reachable primaries would both fire cron and
-    // webhooks, so n8n and metabase wait until the old primary's writers are
-    // scaled to zero. The app tier (and redis, which follows it) does not move.
+  it('the add-ons scale up with the app tier; the old primary scale-down covers the whole list', async () => {
     const { order, captured } = await runFailoverHA({
       primaryReachable: false,
       scaleUpList: WITH_ADDONS,
     });
-    expect(names((captured.scaleUp as { list: unknown }).list)).toEqual([
-      'app',
-      'redis',
-      'cluster-autoscaler',
-    ]);
-    expect(captured.startPrimaryOnly).toEqual({
-      list: [WITH_ADDONS[2], WITH_ADDONS[3]],
-      replicas: 'up',
-    });
-    // The old primary's scale-down still covers the whole list.
+    expect(names((captured.scaleUp as { list: unknown }).list)).toEqual(names(WITH_ADDONS));
     expect(names((captured.scaleDown as { list: unknown }).list)).toEqual(names(WITH_ADDONS));
     expect(order.indexOf('scaleUp')).toBeLessThan(order.indexOf('rollout'));
-    expect(order.indexOf('scaleDownOldPrimary')).toBeLessThan(order.indexOf('startPrimaryOnly'));
-    expect(order.indexOf('startPrimaryOnly')).toBeLessThan(order.indexOf('dns'));
     // The app-tier gate still receives the full list (it skips add-ons itself).
     expect(captured.gateScaleUpList).toBe(WITH_ADDONS);
-  });
-
-  it('unplanned, old cluster answers but its scale-down failed: primary-only add-ons are NOT started, the command is printed', async () => {
-    const warn = vi.spyOn(p.log, 'warn').mockImplementation(() => {});
-    const { order, thrown } = await runFailoverHA({
-      primaryReachable: false,
-      scaleUpList: WITH_ADDONS,
-      oldPrimaryScaleDown: { reached: true, failed: ['n8n'] },
-    });
-    expect(thrown).toBeUndefined();
-    expect(order).not.toContain('startPrimaryOnly');
-    expect(order).toContain('dns');
-    const hint = warn.mock.calls.map((c) => String(c[0])).find((w) => /Not starting/.test(w));
-    expect(hint).toContain('n8n');
-    // The by-hand start writes each count as failover does (replicasCommand),
-    // one shell word for ssh.
-    expect(hint).toContain(
-      `ssh root@10.0.0.9 'kubectl -n carbon8 patch deployment/n8n --type=merge -p '\\''{"spec":{"replicas":1}}'\\'' --field-manager=flux-client-side-apply && kubectl -n carbon8 patch deployment/metabase --type=merge -p '\\''{"spec":{"replicas":1}}'\\'' --field-manager=flux-client-side-apply'`,
-    );
-    warn.mockRestore();
-  });
-
-  it('unplanned, old cluster unreachable or scaled down: primary-only add-ons start as before', async () => {
-    for (const oldPrimaryScaleDown of [
-      { reached: false, failed: ['app', 'n8n'] },
-      { reached: true, failed: [] },
-    ]) {
-      const { order } = await runFailoverHA({
-        primaryReachable: false,
-        scaleUpList: WITH_ADDONS,
-        oldPrimaryScaleDown,
-      });
-      expect(order).toContain('startPrimaryOnly');
-    }
-  });
-
-  it('planned: primary-only add-ons start after the quiesce and the gate, before dns', async () => {
-    const { order } = await runFailoverHA({ primaryReachable: true, scaleUpList: WITH_ADDONS });
-    expect(order.indexOf('quiesce')).toBeLessThan(order.indexOf('startPrimaryOnly'));
-    expect(order.indexOf('apiProbe')).toBeLessThan(order.indexOf('startPrimaryOnly'));
-    expect(order.indexOf('startPrimaryOnly')).toBeLessThan(order.indexOf('dns'));
   });
 
   it('checks every add-on rollout after the DNS flip and the role swap, warn-only', async () => {
@@ -1460,7 +1400,7 @@ describe('failoverHA step order', () => {
       primaryReachable: true,
       scaleUpList: WITH_ADDONS,
     });
-    // The fake reports metabase not ready: the failover still completes.
+    // The fake reports redis not ready: the failover still completes.
     expect(thrown).toBeUndefined();
     expect(order.indexOf('dns')).toBeLessThan(order.indexOf('addonRollouts'));
     expect(order.indexOf('saveConfig')).toBeLessThan(order.indexOf('addonRollouts'));
@@ -1480,9 +1420,8 @@ describe('failoverHA step order', () => {
     warn.mockRestore();
   });
 
-  it('no add-ons: no primary-only start and no add-on rollout check', async () => {
+  it('no add-ons: no add-on rollout check', async () => {
     const { order } = await runFailoverHA({ primaryReachable: false });
-    expect(order).not.toContain('startPrimaryOnly');
     expect(order).not.toContain('addonRollouts');
   });
 
@@ -1535,8 +1474,7 @@ describe('failoverHA step order', () => {
   it('scale-up uses the persisted list (with namespaces, CA in kube-system), not a hardcoded list', async () => {
     const { captured } = await runFailoverHA({ primaryReachable: true });
     const scaleUp = captured.scaleUp as { list: typeof SCALE_UP_LIST; replicas: unknown };
-    // A copy without the primary-only add-ons (none here), so equal, not the same array.
-    expect(scaleUp.list).toEqual(SCALE_UP_LIST);
+    expect(scaleUp.list).toBe(SCALE_UP_LIST);
     expect(scaleUp.replicas).toBe('up');
     expect(scaleUp.list.find((d) => d.name === 'cluster-autoscaler')?.namespace).toBe(
       'kube-system',

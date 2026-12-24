@@ -27,10 +27,10 @@ describe('pilot-light kept deployments', () => {
     expect(
       findNonZeroReplicaDeployments([
         dep('app', 1),
-        dep('n8n', 1),
+        dep('jobs', 1),
         dep('registry-relay', 1),
         dep('repl-gateway', 1),
       ]),
-    ).toEqual(['app', 'n8n', 'registry-relay']);
+    ).toEqual(['app', 'jobs', 'registry-relay']);
   });
 });

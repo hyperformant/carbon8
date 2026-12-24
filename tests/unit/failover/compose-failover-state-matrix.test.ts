@@ -34,7 +34,6 @@ vi.mock('../../../src/lib/walg/post-promote-backup.js', async (orig) => ({
 
 const sshCalls: Array<{ ip: string; command: string }> = [];
 let sshOverride: ((c: string) => string | Error | undefined) | undefined;
-let addonStartResult: string | false = '';
 
 const WALG_AUDIT_PASS = [
   'WALG_AUDIT=probed',
@@ -91,7 +90,6 @@ vi.mock('../../../src/lib/deploy/compose/index.js', async (orig) => {
     if (c.includes('WALG_AUDIT')) return WALG_AUDIT_PASS;
     if (c.includes('%{http_code}')) return '200';
     if (c.includes('FENCE_DONE')) return 'STOPPED fake\nFENCE_DONE';
-    if (c.includes('&& sh vc-compose up -d --no-deps n8n')) return addonStartResult;
     return '';
   };
   const recChecked = async (ip: string, k: string, command: unknown) => rec(ip, k, command);
@@ -410,9 +408,6 @@ async function run(opts: RunOpts = {}) {
     fenceOldPrimary: async (ip: string, key: string, project: string, services: string[]) => {
       order.push('fence');
       captured.fencedIp = ip;
-      captured.addonStartedBeforeFence = sshCalls.some((c) =>
-        c.command.includes('&& sh vc-compose up -d --no-deps'),
-      );
       return realFence
         ? stopOldPrimaryApp(ip, key, project, services)
         : { ok: true, reached: true };
@@ -494,7 +489,6 @@ function expectNoMutation(order: string[]) {
 beforeEach(() => {
   sshCalls.length = 0;
   sshOverride = undefined;
-  addonStartResult = '';
   roleFiles.clear();
 });
 afterEach(() => {
@@ -543,81 +537,27 @@ describe('failoverComposeHA state matrix', () => {
     expect(order.indexOf('tlsRestore')).toBeLessThan(order.indexOf('dns'));
   });
 
-  it('starts the enabled primary-only add-ons on the promoted node, no-deps, never the setup jobs', async () => {
-    const { thrown } = await run({ envConfig: baseEnvConfig({ n8n: true }) });
-    expect(thrown).toBeUndefined();
-    const starts = sshCalls.filter((c) => c.command.includes('&& sh vc-compose up -d --no-deps'));
-    expect(starts).toHaveLength(1);
-    expect(starts[0].ip).toBe(STANDBY_IP);
-    expect(starts[0].command).toContain('up -d --no-deps n8n');
-    expect(starts[0].command).not.toContain('setup');
-    expect(starts[0].command).not.toContain('app-migrate');
-  });
-
   // I-A1: the promoted node never ran the add-on job, so it had no status
   // file: `carbon8 status` and the e2e check would wait on nothing. The
   // failover runs the same job there (promoted mode: no setups), detached.
   const isJobStart = (c: { command: string }) =>
     c.command.includes('addons-start.sh promoted') && c.command.includes('setsid nohup');
-  it('runs the add-on job (promoted, detached) on the promoted node, after the add-on start', async () => {
-    const { thrown } = await run({ envConfig: baseEnvConfig({ n8n: true }) });
-    expect(thrown).toBeUndefined();
-    const job = sshCalls.findIndex(isJobStart);
-    expect(job).toBeGreaterThan(-1);
-    expect(sshCalls[job].ip).toBe(STANDBY_IP);
-    expect(job).toBeGreaterThan(
-      sshCalls.findIndex((c) => c.command.includes('&& sh vc-compose up -d --no-deps n8n')),
-    );
-  });
-
-  it('runs the add-on job with no primary-only add-on enabled too (it records the rest)', async () => {
+  it('runs the add-on job (promoted, detached) on the promoted node', async () => {
     const { thrown } = await run({ envConfig: baseEnvConfig({}) });
     expect(thrown).toBeUndefined();
     expect(sshCalls.filter(isJobStart).map((c) => c.ip)).toEqual([STANDBY_IP]);
   });
 
-  it('old primary writers will not stop: no add-on job either (it would start them)', async () => {
-    const p = await import('@clack/prompts');
-    const warn = vi.spyOn(p.log, 'warn').mockImplementation(() => {});
-    sshOverride = (c) =>
-      c.includes('docker stop "$c"')
-        ? 'STOPPED myapp-app\nFAILED myapp-n8n\nFENCE_DONE'
-        : undefined;
-    await run({ envConfig: baseEnvConfig({ n8n: true }), realFence: true });
-    expect(sshCalls.some(isJobStart)).toBe(false);
-    warn.mockRestore();
-  });
-
-  it('an add-on start that fails warns with the exact command and the failover continues', async () => {
-    const p = await import('@clack/prompts');
-    const warn = vi.spyOn(p.log, 'warn').mockImplementation(() => {});
-    addonStartResult = false;
-    const { order, thrown } = await run({ envConfig: baseEnvConfig({ n8n: true }) });
-    expect(thrown).toBeUndefined();
-    expect(order).toContain('swap');
-    const start = sshCalls.find((c) => c.command.includes('&& sh vc-compose up -d --no-deps n8n'));
-    const warned = warn.mock.calls.map((c) => String(c[0]));
-    expect(
-      warned.some(
-        (w) => w.includes('primary-only add-ons') && w.includes(start?.command as string),
-      ),
-    ).toBe(true);
-    warn.mockRestore();
-  });
-
-  it('the default fence skips an absent add-on container: no split-brain warning, the app still stops', async () => {
+  it('the default fence stops the app: no split-brain warning when it stops', async () => {
     const p = await import('@clack/prompts');
     const warn = vi.spyOn(p.log, 'warn').mockImplementation(() => {});
     sshOverride = (c) =>
       c.includes('docker stop "$c"') ? 'STOPPED myapp-app\nFENCE_DONE' : undefined;
-    const { order, thrown } = await run({
-      envConfig: baseEnvConfig({ n8n: true }),
-      realFence: true,
-    });
+    const { order, thrown } = await run({ envConfig: baseEnvConfig({}), realFence: true });
     expect(thrown).toBeUndefined();
     expect(order).toContain('fence');
     const fence = sshCalls.find(
-      (c) => c.ip === PRIMARY_IP && c.command.includes('for c in myapp-app myapp-n8n;'),
+      (c) => c.ip === PRIMARY_IP && c.command.includes('for c in myapp-app;'),
     );
     expect(fence?.command).toContain('docker container inspect');
     expect(warn.mock.calls.some((c) => String(c[0]).includes('SPLIT-BRAIN'))).toBe(false);
@@ -629,38 +569,12 @@ describe('failoverComposeHA state matrix', () => {
     const warn = vi.spyOn(p.log, 'warn').mockImplementation(() => {});
     sshOverride = (c) =>
       c.includes('docker stop "$c"') ? 'FAILED myapp-app\nFENCE_DONE' : undefined;
-    await run({ envConfig: baseEnvConfig({ n8n: true }), realFence: true });
+    await run({ envConfig: baseEnvConfig({}), realFence: true });
     expect(warn.mock.calls.some((c) => String(c[0]).includes('SPLIT-BRAIN'))).toBe(true);
     warn.mockRestore();
   });
 
-  it('unplanned: the primary-only add-ons start only after the old primary writer stop', async () => {
-    // Two reachable n8n instances would both fire cron and webhooks, so the
-    // promoted node starts its own only once the old primary's are stopped
-    // (or the stop attempt found it unreachable).
-    const { order, captured, thrown } = await run({ envConfig: baseEnvConfig({ n8n: true }) });
-    expect(thrown).toBeUndefined();
-    expect(order).toContain('fence');
-    expect(captured.addonStartedBeforeFence).toBe(false);
-    expect(sshCalls.some((c) => c.command.includes('&& sh vc-compose up -d --no-deps n8n'))).toBe(
-      true,
-    );
-  });
-
-  it('planned: the add-ons start after the pre-promote writer stop and the app restart', async () => {
-    const { order, thrown } = await run({
-      primaryReachable: true,
-      envConfig: baseEnvConfig({ n8n: true }),
-    });
-    expect(thrown).toBeUndefined();
-    expect(order.indexOf('stopWriters')).toBeLessThan(order.indexOf('promote'));
-    const restart = sshCalls.findIndex((c) => c.command === 'docker restart myapp-app');
-    const start = sshCalls.findIndex((c) => c.command.includes('&& sh vc-compose up -d --no-deps'));
-    expect(restart).toBeGreaterThan(-1);
-    expect(start).toBeGreaterThan(restart);
-  });
-
-  it('a promoted node whose role file does not read primary says the next reconcile holds the add-ons at zero', async () => {
+  it('a promoted node whose role file does not read primary fails the command after the failover', async () => {
     const p = await import('@clack/prompts');
     const error = vi.spyOn(p.log, 'error').mockImplementation(() => {});
     // The arm's own read-back landed; the post-promote read finds standby.
@@ -668,68 +582,13 @@ describe('failoverComposeHA state matrix', () => {
       c.includes('.carbon8-role') && !c.includes('walg-role.tmp')
         ? 'WALG_ROLE_FILE=standby'
         : undefined;
-    const { thrown } = await run({ envConfig: baseEnvConfig({ n8n: true }) });
+    const { thrown } = await run({ envConfig: baseEnvConfig({}) });
     expect(thrown?.message).toMatch(/FAILOVER COMPLETED, BACKUPS DID NOT/);
     expect(thrown?.message).toMatch(/reads "standby", not primary/);
-    expect(thrown?.message).toMatch(/next reconcile scales n8n back to 0/);
-    expect(
-      error.mock.calls.some((c) => /next reconcile scales n8n back to 0/.test(String(c[0]))),
-    ).toBe(true);
     error.mockRestore();
   });
 
-  it('an audit failure on a role file that reads primary does not claim the add-ons go to zero', async () => {
-    const p = await import('@clack/prompts');
-    const error = vi.spyOn(p.log, 'error').mockImplementation(() => {});
-    sshOverride = (c) =>
-      c.includes('WALG_AUDIT')
-        ? ['WALG_AUDIT=fail:stale-standby-role', 'WALG_AUDIT_RECOVERY=f'].join('\n')
-        : undefined;
-    const { thrown } = await run({ envConfig: baseEnvConfig({ n8n: true }) });
-    expect(thrown?.message).toMatch(/FAILOVER COMPLETED, BACKUPS DID NOT/);
-    expect(thrown?.message).not.toMatch(/next reconcile/);
-    error.mockRestore();
-  });
-
-  it('unplanned, old primary answers but its writers will not stop: the add-ons are NOT started, the start command is printed', async () => {
-    const p = await import('@clack/prompts');
-    const warn = vi.spyOn(p.log, 'warn').mockImplementation(() => {});
-    sshOverride = (c) =>
-      c.includes('docker stop "$c"')
-        ? 'STOPPED myapp-app\nFAILED myapp-n8n\nFENCE_DONE'
-        : undefined;
-    const { thrown } = await run({ envConfig: baseEnvConfig({ n8n: true }), realFence: true });
-    expect(thrown).toBeUndefined();
-    expect(sshCalls.some((c) => c.command.includes('&& sh vc-compose up -d --no-deps'))).toBe(
-      false,
-    );
-    const warned = warn.mock.calls.map((c) => String(c[0]));
-    const hint = warned.find((w) => /Not starting the primary-only add-ons/.test(w));
-    expect(hint).toBeDefined();
-    expect(hint).toContain(`ssh root@${STANDBY_IP} '`);
-    expect(hint).toContain('up -d --no-deps n8n');
-    expect(warned.some((w) => w.includes('SPLIT-BRAIN'))).toBe(true);
-    warn.mockRestore();
-  });
-
-  it('unplanned, old primary unreachable (the stop never ran): the add-ons start as before', async () => {
-    const p = await import('@clack/prompts');
-    const warn = vi.spyOn(p.log, 'warn').mockImplementation(() => {});
-    sshOverride = (c) => (c.includes('docker stop "$c"') ? '' : undefined);
-    const { thrown } = await run({ envConfig: baseEnvConfig({ n8n: true }), realFence: true });
-    expect(thrown).toBeUndefined();
-    expect(
-      sshCalls.some(
-        (c) => c.ip === STANDBY_IP && c.command.includes('&& sh vc-compose up -d --no-deps n8n'),
-      ),
-    ).toBe(true);
-    expect(warn.mock.calls.some((c) => /Not starting the primary-only/.test(String(c[0])))).toBe(
-      false,
-    );
-    warn.mockRestore();
-  });
-
-  it('a run with no add-ons issues no add-on start', async () => {
+  it('a run issues no add-on start of its own (the add-on job starts them)', async () => {
     await run();
     expect(sshCalls.some((c) => c.command.includes('&& sh vc-compose up -d --no-deps'))).toBe(
       false,
@@ -998,7 +857,7 @@ describe('failoverComposeHA planned fence and catch-up (H1)', () => {
     expect(order).not.toContain('promote');
   });
 
-  it('resume: a writer stop that cannot be confirmed names every writer in the by-hand stop', async () => {
+  it('resume: a writer stop that cannot be confirmed names the writer in the by-hand stop', async () => {
     const p = await import('@clack/prompts');
     const warn = vi.spyOn(p.log, 'warn').mockImplementation(() => {});
     await run({
@@ -1006,12 +865,11 @@ describe('failoverComposeHA planned fence and catch-up (H1)', () => {
       fenceFails: true,
       standbyState: replica({ inRecovery: false, receiverStatus: null }),
       envConfig: baseEnvConfig({
-        n8n: true,
         ha: { failoverInFlight: { target: 'standby', systemIdentifier: SYSID } },
       }),
     });
     const hint = warn.mock.calls.map((c) => String(c[0])).find((w) => /Could not fence/.test(w));
-    expect(hint).toContain(`ssh root@${PRIMARY_IP} 'docker stop myapp-app myapp-n8n'`);
+    expect(hint).toContain(`ssh root@${PRIMARY_IP} 'docker stop myapp-app'`);
     warn.mockRestore();
   });
 
@@ -1178,10 +1036,10 @@ describe('failoverComposeHA planned fence and catch-up (H1)', () => {
             env: { PATH: `${dir}:${process.env.PATH}` },
           }).stdout,
       );
-      return await stopOldPrimaryWriters(PRIMARY_IP, '/k', 'myapp', ['app', 'n8n']);
+      return await stopOldPrimaryWriters(PRIMARY_IP, '/k', 'myapp', ['app', 'worker']);
     };
-    const inspectAs = (n8n: string) =>
-      `if [ "$1" = container ]; then case "$5" in myapp-app) echo running; exit 0;; *) ${n8n};; esac; fi\n` +
+    const inspectAs = (worker: string) =>
+      `if [ "$1" = container ]; then case "$5" in myapp-app) echo running; exit 0;; *) ${worker};; esac; fi\n` +
       'if [ "$1" = stop ]; then exit 0; fi';
 
     it('absent (No such container) is skipped', async () => {
@@ -1193,7 +1051,7 @@ describe('failoverComposeHA planned fence and catch-up (H1)', () => {
 
     it('a restarting container is stopped, not skipped', async () => {
       const r = await fence(inspectAs('echo restarting; exit 0'));
-      expect(r).toEqual({ ok: true, stopped: ['myapp-app', 'myapp-n8n'], reached: true });
+      expect(r).toEqual({ ok: true, stopped: ['myapp-app', 'myapp-worker'], reached: true });
     });
 
     it('an inspect error that is not "No such container" fails', async () => {
@@ -1216,32 +1074,32 @@ describe('failoverComposeHA planned fence and catch-up (H1)', () => {
     vi.mocked(composeSsh.sshRun).mockImplementationOnce(
       async () => 'STOPPED myapp-app\nFENCE_DONE',
     );
-    await expect(stopOldPrimaryWriters(PRIMARY_IP, '/k', 'myapp', ['app', 'n8n'])).resolves.toEqual(
-      {
-        ok: true,
-        stopped: ['myapp-app'],
-        reached: true,
-      },
-    );
+    await expect(
+      stopOldPrimaryWriters(PRIMARY_IP, '/k', 'myapp', ['app', 'worker']),
+    ).resolves.toEqual({
+      ok: true,
+      stopped: ['myapp-app'],
+      reached: true,
+    });
     vi.mocked(composeSsh.sshRun).mockImplementationOnce(
-      async () => 'STOPPED myapp-app\nFAILED myapp-n8n\nFENCE_DONE',
+      async () => 'STOPPED myapp-app\nFAILED myapp-worker\nFENCE_DONE',
     );
-    await expect(stopOldPrimaryWriters(PRIMARY_IP, '/k', 'myapp', ['app', 'n8n'])).resolves.toEqual(
-      {
-        ok: false,
-        stopped: ['myapp-app'],
-        reached: true,
-      },
-    );
+    await expect(
+      stopOldPrimaryWriters(PRIMARY_IP, '/k', 'myapp', ['app', 'worker']),
+    ).resolves.toEqual({
+      ok: false,
+      stopped: ['myapp-app'],
+      reached: true,
+    });
     // A dropped session never printed FENCE_DONE: not confirmed, not reached.
     vi.mocked(composeSsh.sshRun).mockImplementationOnce(async () => false);
-    await expect(stopOldPrimaryWriters(PRIMARY_IP, '/k', 'myapp', ['app', 'n8n'])).resolves.toEqual(
-      {
-        ok: false,
-        stopped: [],
-        reached: false,
-      },
-    );
+    await expect(
+      stopOldPrimaryWriters(PRIMARY_IP, '/k', 'myapp', ['app', 'worker']),
+    ).resolves.toEqual({
+      ok: false,
+      stopped: [],
+      reached: false,
+    });
     sshCalls.length = 0;
     await startOldPrimaryWriters(PRIMARY_IP, '/k', ['myapp-app']);
     expect(sshCalls).toEqual([{ ip: PRIMARY_IP, command: 'docker start myapp-app' }]);

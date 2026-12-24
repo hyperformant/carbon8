@@ -113,7 +113,7 @@ With SMTP set up, sign-up, password reset and sign-in answer the same whether or
 
 ## Organization Invitations
 
-Owners and admins invite people to an organization by email (`POST /api/v1/organizations/:orgId/members`). The answer is always `202 { invited: true }`, whether or not the email has an account, and nobody joins until they accept: the invitee sees the invitation on their dashboard once signed in with that email (verified, when SMTP is set up) and accepts or declines it there. An invitation expires after 7 days; inviting the same email again while one is pending sends nothing new. Each user may send 20 invitations an hour per organization and own at most 10 organizations.
+Owners and admins invite people to an organization by email (`POST /api/v1/organizations/:orgId/members`). The answer is always `202 { invited: true }`, whether or not the email has an account, and nobody joins until they accept: the invitee sees the invitation on their dashboard once signed in with that email (verified, when SMTP is set up) and accepts or declines it there. Owners and admins can cancel a pending invitation from the members page (`DELETE /api/v1/organizations/:orgId/invitations/:invitationId`); no email is sent. An invitation expires after 7 days; inviting the same email again while one is pending sends nothing new. Each user may send 20 invitations an hour per organization and own at most 10 organizations.
 
 ## Route Protection
 
@@ -216,7 +216,7 @@ Why: a password alone can be phished or reused from another site, and an admin a
 
 ## Account Lockout
 
-Brute force protection is built in. After **5 failed login attempts** from the same email and IP address within a **15-minute window**, the account is locked.
+Brute force protection is built in. After **5 failed login attempts** from the same email and IP address within a **15-minute window**, that email and IP pair is locked. After **20 failed attempts** for one email from any mix of IP addresses in the same window, the email is locked for every IP.
 
 - Locked accounts receive an HTTP `429 Too Many Requests` response with `remaining_minutes`
 - Failed attempts are tracked in the `failed_login_attempts` table

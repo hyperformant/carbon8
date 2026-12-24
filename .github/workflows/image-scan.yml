@@ -1,0 +1,58 @@
+name: Image scan
+
+# Nightly, every image a deploy can run (scripts/image-refs.mjs) through Trivy:
+# a CRITICAL or HIGH vulnerability with a fixed release turns this red, and a
+# red scheduled run opens an issue (ci-failure-issue.yml). Unfixed ones are
+# left out: there is nothing to move to. The fix is a new tag or digest in
+# src/lib/images.js or the compose file or manifest that pins the image.
+# Trivy runs from its image, pinned by digest in .github/lint-tools/Dockerfile
+# (Dependabot moves it), never from an install script or a movable tag.
+# Why: docs/decisions/2026-12-23-bundled-services-supply-chain-and-ci.md
+on:
+  schedule:
+    - cron: '7 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Trivy, every shipped image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+      # Every image is read straight from its registry (no Docker daemon, no
+      # credentials: every one is public). One failing image does not stop
+      # the rest; the summary lists each with its findings.
+      - name: Scan
+        run: |
+          set -uo pipefail
+          trivy=$(awk '$1 == "FROM" && $4 == "trivy" { print $2 }' .github/lint-tools/Dockerfile)
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          failed=()
+          echo '## Images with a fixable CRITICAL or HIGH vulnerability' >> "$GITHUB_STEP_SUMMARY"
+          # The script prints only its fixed table of refs, so a ref never
+          # reaches the shell as code.
+          while IFS= read -r ref; do
+            echo "::group::$ref"
+            if ! docker run --rm -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" "$trivy" \
+              image --quiet --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+              --platform linux/amd64 --exit-code 1 --no-progress "$ref"; then
+              failed+=("$ref")
+              echo "- \`$ref\`" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            echo '::endgroup::'
+          done < <(node scripts/image-refs.mjs)
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::${#failed[@]} image(s) carry a fixable CRITICAL or HIGH vulnerability: ${failed[*]}"
+            exit 1
+          fi
+          echo 'None.' >> "$GITHUB_STEP_SUMMARY"

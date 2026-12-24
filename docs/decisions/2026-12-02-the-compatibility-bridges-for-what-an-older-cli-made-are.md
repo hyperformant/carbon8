@@ -98,3 +98,5 @@ refusal comes before any prompt), `tests/unit/status/configuration-line.test.ts`
 still held to what the removed refusals read by `walg-archive-script-parity`,
 `compose-role-bind`, `in-place-restart`, `auth-config-wiring`,
 `one-certificate-per-name-census` and `k8s-http01-only-census`.
+
+Superseded in part 2026-12-22: n8n and Metabase are no longer parked but removed.

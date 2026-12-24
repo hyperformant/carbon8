@@ -78,6 +78,7 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 | `PATCH /api/v1/organizations/:orgId` | Rename an organization (owner or admin) |
 | `GET /api/v1/organizations/:orgId/members` | Members, plus pending invitations for owners and admins |
 | `POST /api/v1/organizations/:orgId/members` | Invite by email: always 202 `{ invited: true }` (no account oracle); 20/hour per user |
+| `DELETE /api/v1/organizations/:orgId/invitations/:invitationId` | Owners and admins cancel a pending invitation: 204, else one 404 for every miss |
 | `GET /api/v1/invitations` | The caller's pending invitations (verified email when SMTP is set up) |
 | `POST /api/v1/invitations/:id/accept` / `decline` | Join with the invited role, or drop the invitation |
 | `PATCH /api/v1/organizations/:orgId/members/:userId` | Update member role |
@@ -313,6 +314,8 @@ Helpers live in `tests/_helpers/`:
 - fetch (client side): `vi.stubGlobal('fetch', vi.fn(...))` + `vi.unstubAllGlobals()` in afterEach.
 - TanStack Query: wrap with a fresh `QueryClient` per render (`retry: false`). See `tests/component/use-auth-settings.test.tsx`.
 - Rate limiter: `vi.mock('@server/lib/rate-limiter', () => ({ createRateLimiter: () => async (_c, next) => { await next(); } }))`: the real module starts a 60s setInterval at module load.
+
+**Component tests are required for logic.** A client component or hook that queries, mutates, fetches, calls the auth client, reads `useAuth`, submits a form, or uses a hook that does needs a test under `tests/component/` that imports it (not just mocks it); `tests/structural/component-test-census.test.ts` enforces this, and its `UNTESTED` list only shrinks.
 
 See `TESTING.md` for the full guide. The `test-maintainer` agent reads the tier directories to learn project conventions and will follow them automatically.
 

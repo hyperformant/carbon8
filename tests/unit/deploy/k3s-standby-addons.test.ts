@@ -38,22 +38,22 @@ function fakeKubectl(existing: string[]) {
 
 describe('zeroWorkloadsOnStandby', () => {
   it('zeroes only the workloads that exist, with a replicas patch Flux keeps', async () => {
-    const { calls, kubectl } = fakeKubectl(['n8n']);
+    const { calls, kubectl } = fakeKubectl(['redis']);
     const zeroed = await zeroWorkloadsOnStandby({
       env: {},
-      workloads: k8sStandbyZeroedWorkloads(['n8n', 'metabase']),
+      workloads: k8sStandbyZeroedWorkloads(['redis', 'observability']),
       kubectl,
     });
-    expect(zeroed).toEqual(['n8n']);
+    expect(zeroed).toEqual(['redis']);
     const mutating = calls.filter((a) => !a.includes('get'));
-    expect(mutating).toEqual([replicasPatchArgv({ name: 'n8n', replicas: 0 })]);
+    expect(mutating).toEqual([replicasPatchArgv({ name: 'redis', replicas: 0 })]);
     expect(mutating[0]).toContain('--field-manager=flux-client-side-apply');
     expect(calls).toContainEqual([
       '-n',
-      'carbon8',
+      'carbon8-observability',
       'get',
       'deployment',
-      'metabase',
+      'grafana',
       '--ignore-not-found',
       '-o',
       'name',

@@ -111,6 +111,8 @@ AS $$
 DECLARE
   attempt_count INTEGER;
   oldest_relevant TIMESTAMPTZ;
+  email_count INTEGER;
+  email_oldest TIMESTAMPTZ;
   minutes_remaining INTEGER;
 BEGIN
   SELECT COUNT(*), MIN(attempted_at)
@@ -119,6 +121,19 @@ BEGIN
   WHERE email = LOWER(p_email)
     AND ip_address = p_ip_address
     AND attempted_at > NOW() - (p_lockout_minutes || ' minutes')::INTERVAL;
+
+  -- Across every IP: 4x the per-pair limit (20 by default) locks the email
+  -- itself, so guessing one account's password from many IPs is bounded too.
+  SELECT COUNT(*), MIN(attempted_at)
+  INTO email_count, email_oldest
+  FROM public.failed_login_attempts
+  WHERE email = LOWER(p_email)
+    AND attempted_at > NOW() - (p_lockout_minutes || ' minutes')::INTERVAL;
+
+  IF email_count >= p_max_attempts * 4 THEN
+    attempt_count := email_count;
+    oldest_relevant := email_oldest;
+  END IF;
 
   IF attempt_count >= p_max_attempts THEN
     minutes_remaining := GREATEST(
