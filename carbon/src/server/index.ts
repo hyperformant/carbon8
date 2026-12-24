@@ -31,6 +31,7 @@ import { servicesStatusRoutes } from './routes/_internal/services-status';
 import { verifyRoleRoutes } from './routes/_internal/verify-role';
 import { healthRoutes } from './routes/health';
 import { v1Routes } from './routes/v1';
+import { adminAuditLogRoutes } from './routes/v1/admin/audit-log';
 import { adminContactRoutes } from './routes/v1/admin/contact';
 import { crawlerRoutes } from './routes/v1/admin/crawlers';
 import { hostMaintenanceRoutes } from './routes/v1/admin/host-maintenance';
@@ -216,6 +217,7 @@ app.route('/api/v1/admin/security-events', securityEventsRoutes);
 app.route('/api/v1/admin/crawlers', crawlerRoutes);
 app.route('/api/v1/admin/contact', adminContactRoutes);
 app.route('/api/v1/admin/newsletter', adminNewsletterRoutes);
+app.route('/api/v1/admin/audit-log', adminAuditLogRoutes);
 app.route('/api/v1/contact', contactRoutes);
 app.route('/api/v1/newsletter', newsletterRoutes);
 app.route('/api/v1/files', filesRoutes);
@@ -453,6 +455,20 @@ const openApiSpec = {
         security: [{ sessionCookie: [] }],
         responses: {
           '200': { description: 'Job summaries and execution history' },
+          '403': { description: 'Forbidden: requires super admin' },
+        },
+      },
+    },
+    '/api/v1/admin/audit-log': {
+      get: {
+        summary: 'List security audit events',
+        description:
+          'Newest first. Filters: type, user (account id or email), from and to (ISO dates), page, limit (max 100).',
+        tags: ['Admin'],
+        security: [{ sessionCookie: [] }],
+        responses: {
+          '200': { description: 'Paginated security events' },
+          '400': { description: 'Invalid filter' },
           '403': { description: 'Forbidden: requires super admin' },
         },
       },

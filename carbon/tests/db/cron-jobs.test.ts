@@ -32,6 +32,7 @@ describe.skipIf(!dbTestsEnabled)('get_cron_jobs()', () => {
       'rollup-crawler-hits',
       'cleanup-crawler-hits',
       'cleanup-expired-sessions',
+      'cleanup-security-events',
     ]) {
       expect(names).toContain(job);
     }
@@ -42,9 +43,9 @@ describe.skipIf(!dbTestsEnabled)('get_cron_jobs()', () => {
     });
   });
 
-  it('the migrations schedule exactly the six template jobs, and get_cron_jobs() lists each one', async () => {
+  it('the migrations schedule exactly the seven template jobs, and get_cron_jobs() lists each one', async () => {
     const { rows: count } = await client.query('select count(*)::int as n from cron.job');
-    expect(count[0].n).toBe(6);
+    expect(count[0].n).toBe(7);
     const { rows: scheduled } = await client.query('select jobname from cron.job order by jobname');
     const { rows: listed } = await client.query('select jobname from public.get_cron_jobs()');
     expect(listed.map((r) => r.jobname)).toEqual(scheduled.map((r) => r.jobname));

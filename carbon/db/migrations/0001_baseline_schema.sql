@@ -175,6 +175,20 @@ CREATE TABLE "organizations" (
 );
 --> statement-breakpoint
 ALTER TABLE "organizations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "security_events" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"occurred_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"type" text NOT NULL,
+	"actor_user_id" uuid,
+	"subject_user_id" uuid,
+	"organization_id" uuid,
+	"ip" "inet",
+	"user_agent" text,
+	"metadata" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	CONSTRAINT "security_events_type_check" CHECK (type IN ('sign_in', 'sign_in_failed', 'account_locked', 'sign_out', 'password_changed', 'password_reset_requested', 'password_reset_completed', 'email_changed', 'two_factor_enabled', 'two_factor_disabled', 'backup_codes_regenerated', 'session_revoked', 'role_changed', 'user_banned', 'user_unbanned', 'impersonation_started', 'impersonation_stopped', 'org_invitation_created', 'org_invitation_accepted', 'org_invitation_declined', 'org_invitation_cancelled', 'org_member_removed', 'account_deleted'))
+);
+--> statement-breakpoint
+ALTER TABLE "security_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "session" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
@@ -285,6 +299,10 @@ CREATE INDEX "idx_notifications_org" ON "notifications" USING btree ("organizati
 CREATE INDEX "idx_notifications_created_by" ON "notifications" USING btree ("created_by") WHERE created_by IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "idx_organization_invitations_email" ON "organization_invitations" USING btree ("email");--> statement-breakpoint
 CREATE INDEX "idx_organization_invitations_invited_by" ON "organization_invitations" USING btree ("invited_by");--> statement-breakpoint
+CREATE INDEX "idx_security_events_occurred_at" ON "security_events" USING btree ("occurred_at" DESC NULLS FIRST);--> statement-breakpoint
+CREATE INDEX "idx_security_events_subject" ON "security_events" USING btree ("subject_user_id","occurred_at" DESC NULLS FIRST);--> statement-breakpoint
+CREATE INDEX "idx_security_events_actor" ON "security_events" USING btree ("actor_user_id","occurred_at" DESC NULLS FIRST);--> statement-breakpoint
+CREATE INDEX "idx_security_events_type" ON "security_events" USING btree ("type","occurred_at" DESC NULLS FIRST);--> statement-breakpoint
 CREATE INDEX "idx_session_user_id" ON "session" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "idx_session_impersonated_by" ON "session" USING btree ("impersonated_by") WHERE impersonated_by IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "idx_subscriptions_customer_id" ON "subscriptions" USING btree ("customer_id");--> statement-breakpoint
@@ -349,4 +367,5 @@ CREATE POLICY "Users can view their organizations" ON "organizations" AS PERMISS
 CREATE POLICY "Authenticated users can create organizations" ON "organizations" AS PERMISSIVE FOR INSERT TO public WITH CHECK ((SELECT app.user_id()) IS NOT NULL);--> statement-breakpoint
 CREATE POLICY "Owners and admins can update organizations" ON "organizations" AS PERMISSIVE FOR UPDATE TO public USING (id IN (SELECT get_user_admin_org_ids())) WITH CHECK (id IN (SELECT get_user_admin_org_ids()));--> statement-breakpoint
 CREATE POLICY "Owners can delete organizations" ON "organizations" AS PERMISSIVE FOR DELETE TO public USING (id IN (SELECT get_user_owner_org_ids()));--> statement-breakpoint
+CREATE POLICY "Super admins can read security events" ON "security_events" AS PERMISSIVE FOR SELECT TO public USING (is_super_admin());--> statement-breakpoint
 CREATE POLICY "Users can view their own subscriptions" ON "subscriptions" AS PERMISSIVE FOR SELECT TO public USING (customer_id IN (SELECT get_user_customer_ids()));

@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { adminDb, pool } from '../db/client';
 import { account, user } from '../db/schema';
+import { recordAuditEvent } from '../lib/audit-log';
 import { isSuperAdmin } from '../lib/auth';
 import { env } from '../lib/env';
 import { logger } from '../lib/logger';
@@ -106,6 +107,11 @@ async function bootstrapUnderLock(email: string, password: string): Promise<Boot
       return 'refused';
     }
     await adminDb.update(user).set({ role: 'super_admin' }).where(eq(user.id, existing.id));
+    await recordAuditEvent({
+      type: 'role_changed',
+      subjectUserId: existing.id,
+      metadata: { scope: 'platform', from: existing.role, to: 'super_admin', by: 'bootstrap' },
+    });
     return 'promoted';
   };
 

@@ -29,6 +29,7 @@ describe('auth plugin order', () => {
       'session-assurance',
       'impersonation-guard',
       'account-lockout',
+      'audit-log',
       'password-policy',
       'recipient-email-limit',
       'strip-session-token',

@@ -8,6 +8,12 @@ import { adminAc, defaultStatements, userAc } from 'better-auth/plugins/admin/ac
 import { authCookiePrefix } from '../../shared/session-cookie';
 import { adminDb } from '../db/client';
 import * as schema from '../db/schema';
+import {
+  recordAuditEvent,
+  recordSignInEvent,
+  requestInfo,
+  sendSecurityAlert,
+} from '../lib/audit-log';
 import { isEmailConfigured } from '../lib/email';
 import { env } from '../lib/env';
 import { allowedOrigins } from '../lib/origins';
@@ -18,6 +24,7 @@ import {
   sweepUnprovenSecondFactor,
 } from './account-linking';
 import { sessionAssurance } from './assurance';
+import { auditLogPlugin } from './audit-log';
 import { magicLinkAvailable, sendAuthEmail } from './email';
 import { capSessionExpiry, impersonationGuard } from './impersonation';
 import { forgetFailedLogins, forgetFailedLoginsOf, lockoutPlugin } from './lockout';
@@ -128,8 +135,16 @@ export const auth = betterAuth({
     // session issued on the old password ends with it, the attacker's too.
     revokeSessionsOnPasswordReset: true,
     // A reset is also the way back from the 100-failure stop (auth/lockout.ts).
-    onPasswordReset: async ({ user }) => {
+    onPasswordReset: async ({ user }, request) => {
       await forgetFailedLogins(user.email);
+      const info = requestInfo(request?.headers);
+      void recordAuditEvent({
+        type: 'password_reset_completed',
+        actorUserId: user.id,
+        subjectUserId: user.id,
+        ...info,
+      });
+      void sendSecurityAlert('password changed', user.id, info);
     },
     // SECURITY: with SMTP set up, a sign-up with a taken email gets a made-up
     // user instead of an error, so sign-up is no account oracle. Ours have
@@ -142,8 +157,13 @@ export const auth = betterAuth({
     // SECURITY: not awaited, here and for the verification email: an SMTP
     // round trip only for emails that have an account would time-leak which
     // ones do. sendAuthEmail never throws.
-    sendResetPassword: async ({ user, url }) => {
+    sendResetPassword: async ({ user, url }, request) => {
       void sendAuthEmail('password reset', user.email, url);
+      void recordAuditEvent({
+        type: 'password_reset_requested',
+        subjectUserId: user.id,
+        ...requestInfo(request?.headers),
+      });
     },
   },
   emailVerification: {
@@ -177,6 +197,11 @@ export const auth = betterAuth({
             ?.session?.session?.id;
           await rejectOrphanedPasswordSession(created, ctx?.path, source);
           await recordSignIn(created);
+          // A session that replaces one (2FA on or off, a password change)
+          // or an impersonation is not a sign-in.
+          if (!source && !created.impersonatedBy) {
+            void recordSignInEvent(created.userId, requestInfo(ctx?.headers), ctx?.path);
+          }
           // A sign-in by any other method ends the run of failures. Password
           // sign-in clears in the lockout's after hook instead: its session
           // may yet turn into a 2FA challenge (auth/lockout.ts).
@@ -202,6 +227,26 @@ export const auth = betterAuth({
         // (auth/account-linking.ts, dropUnprovenSecondFactor).
         after: async (updated, ctx) => {
           await sweepUnprovenSecondFactor(updated, ctx?.path);
+          // The twoFactor plugin writes twoFactorEnabled only when it flips:
+          // on at the first confirmed code, off at /two-factor/disable.
+          const flipped =
+            ctx?.path === '/two-factor/disable'
+              ? updated.twoFactorEnabled === false && 'two_factor_disabled'
+              : (ctx?.path === '/two-factor/verify-totp' || ctx?.path === '/two-factor/enable') &&
+                updated.twoFactorEnabled === true &&
+                'two_factor_enabled';
+          if (flipped) {
+            const info = requestInfo(ctx?.headers);
+            void recordAuditEvent({
+              type: flipped,
+              actorUserId: updated.id,
+              subjectUserId: updated.id,
+              ...info,
+            });
+            if (flipped === 'two_factor_disabled') {
+              void sendSecurityAlert('two-factor disabled', updated.id, info);
+            }
+          }
         },
       },
     },
@@ -292,7 +337,7 @@ export const auth = betterAuth({
   // ORDER MATTERS. After hooks run in this order, and each later plugin sees
   // what the earlier ones returned:
   //   admin, magicLink, twoFactor, sessionAssurance, impersonationGuard,
-  //   lockout, stripSessionToken.
+  //   lockout, auditLog, stripSessionToken.
   // lockout must follow twoFactor (a pending 2FA challenge is neither a
   // failure nor a success); sessionAssurance must follow twoFactor (it marks
   // the session a verify endpoint produced); stripSessionToken must be last
@@ -329,6 +374,7 @@ export const auth = betterAuth({
     // After sessionAssurance: an aal1 admin hears "verify a code" first.
     impersonationGuard(),
     lockoutPlugin(),
+    auditLogPlugin(),
     passwordPolicyPlugin(),
     recipientLimitPlugin(),
     // Last, so it sees every other plugin's response: no session token in

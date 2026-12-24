@@ -76,6 +76,19 @@ SELECT app.revoke_server_only_tables();
 --> statement-breakpoint
 
 -- ============================================================================
+-- SECURITY AUDIT LOG (append-only)
+-- ============================================================================
+-- security_events is written by the server (adminDb) and read by super
+-- admins. A user request (app_user) may only SELECT, which its policy limits
+-- to super admins: no INSERT, so no request can forge an event, and no
+-- UPDATE or DELETE. The app's own role loses UPDATE and DELETE in
+-- ensureAppServiceRole (src/server/db/app-service-role.ts), since its blanket
+-- grants are re-applied after every migration run. Only the owner (pg_cron's
+-- retention job below) deletes.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.security_events FROM PUBLIC, app_user;
+--> statement-breakpoint
+
+-- ============================================================================
 -- UPDATED_AT TRIGGER FUNCTION (used by multiple tables)
 -- ============================================================================
 
@@ -560,6 +573,30 @@ SELECT cron.schedule(
       || deleted_verifications || ' expired verifications');
   EXCEPTION WHEN OTHERS THEN
     PERFORM public.log_cron_job('cleanup-expired-sessions', 'failed', NULL, SQLERRM);
+  END $body$;
+  $$
+);
+--> statement-breakpoint
+
+-- Age out the security audit log (daily at 3:15 AM): 365 days, a year of
+-- sign-ins and account changes for an investigation. To keep a different
+-- window, change the interval here in a new migration (cron.alter_job or
+-- cron.schedule with the same name replaces the job).
+SELECT cron.schedule(
+  'cleanup-security-events',
+  '15 3 * * *',
+  $$
+  DO $body$
+  DECLARE
+    deleted_count INTEGER;
+  BEGIN
+    DELETE FROM public.security_events
+    WHERE occurred_at < now() - interval '365 days';
+    GET DIAGNOSTICS deleted_count = ROW_COUNT;
+    PERFORM public.log_cron_job('cleanup-security-events', 'succeeded',
+      'Deleted ' || deleted_count || ' security events older than 365 days');
+  EXCEPTION WHEN OTHERS THEN
+    PERFORM public.log_cron_job('cleanup-security-events', 'failed', NULL, SQLERRM);
   END $body$;
   $$
 );

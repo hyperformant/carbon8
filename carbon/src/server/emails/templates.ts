@@ -186,6 +186,63 @@ export function magicLinkEmail(params: { url: string }): { subject: string; html
   };
 }
 
+// ---------------------------------------------------------------------------
+// Security alerts (lib/audit-log.ts) to the account owner: what
+// happened, when, from where, and what to do if it was not them. No link
+// with a token: the owner signs in the usual way.
+// ---------------------------------------------------------------------------
+
+export type SecurityAlertKind = 'password changed' | 'two-factor disabled' | 'new sign-in';
+
+const SECURITY_ALERTS: Record<
+  SecurityAlertKind,
+  { subject: string; heading: string; what: string; ifNotYou: string }
+> = {
+  'password changed': {
+    subject: `Your ${PROJECT_DISPLAY_NAME} password was changed`,
+    heading: 'Your password was changed',
+    what: 'The password for your account was just changed.',
+    ifNotYou:
+      "If this wasn't you, reset your password now with Forgot password on the sign-in page, then sign out your other sessions from Settings, Security.",
+  },
+  'two-factor disabled': {
+    subject: `Two-factor authentication was turned off for ${PROJECT_DISPLAY_NAME}`,
+    heading: 'Two-factor authentication was turned off',
+    what: 'Two-factor authentication was just turned off for your account, so signing in now needs only your password.',
+    ifNotYou:
+      "If this wasn't you, reset your password now with Forgot password on the sign-in page, then turn two-factor authentication back on from Settings, Security.",
+  },
+  'new sign-in': {
+    subject: `New sign-in to your ${PROJECT_DISPLAY_NAME} account`,
+    heading: 'New sign-in to your account',
+    what: 'Your account was just signed in to from a device or network it has not used recently.',
+    ifNotYou:
+      "If this wasn't you, change your password now from Settings, Security and sign out your other sessions there. If you can't sign in, use Forgot password on the sign-in page.",
+  },
+};
+
+export function accountAlertEmail(
+  kind: SecurityAlertKind,
+  details: { when: Date; ip?: string | null; userAgent?: string | null }
+): { subject: string; html: string } {
+  const a = SECURITY_ALERTS[kind];
+  const rows = [
+    `<strong>When:</strong> ${escapeHtml(details.when.toUTCString())}`,
+    details.ip ? `<strong>IP address:</strong> ${escapeHtml(details.ip)}` : '',
+    details.userAgent ? `<strong>Device:</strong> ${escapeHtml(details.userAgent)}` : '',
+  ].filter(Boolean);
+  return {
+    subject: a.subject,
+    html: layout(`
+      <h1>${escapeHtml(a.heading)}</h1>
+      <p>${escapeHtml(a.what)}</p>
+      <div class="highlight">${rows.join('<br>')}</div>
+      <p>If this was you, there is nothing to do.</p>
+      <p>${escapeHtml(a.ifNotYou)}</p>
+    `),
+  };
+}
+
 /**
  * Sent daily-checked to the super admins when servers need a restart to
  * finish security updates. The sentences match the admin notice

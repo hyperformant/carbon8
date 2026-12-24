@@ -596,6 +596,42 @@ export const failedLoginAttempts = pgTable(
 ).enableRLS();
 
 /**
+ * The security audit log (OWASP ASVS V16), written by
+ * src/server/lib/audit-log.ts. Append-only for the app: app_service
+ * may INSERT and SELECT, never UPDATE or DELETE (ensureAppServiceRole revokes
+ * them), and app_user may only SELECT, as a super admin. Rows age out after
+ * 365 days (pg_cron `cleanup-security-events`, 0002_baseline_post.sql). The
+ * user and org ids carry no foreign key on purpose: the trail must outlive
+ * the account or org it describes. The type list is
+ * src/shared/audit-log.ts.
+ */
+export const securityEvents = pgTable(
+  'security_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    occurredAt: timestamp('occurred_at', tz).defaultNow().notNull(),
+    type: text('type').notNull(),
+    actorUserId: uuid('actor_user_id'),
+    subjectUserId: uuid('subject_user_id'),
+    organizationId: uuid('organization_id'),
+    ip: inet('ip'),
+    userAgent: text('user_agent'),
+    metadata: jsonb('metadata').default({}).notNull(),
+  },
+  (t) => [
+    check(
+      'security_events_type_check',
+      sql`type IN ('sign_in', 'sign_in_failed', 'account_locked', 'sign_out', 'password_changed', 'password_reset_requested', 'password_reset_completed', 'email_changed', 'two_factor_enabled', 'two_factor_disabled', 'backup_codes_regenerated', 'session_revoked', 'role_changed', 'user_banned', 'user_unbanned', 'impersonation_started', 'impersonation_stopped', 'org_invitation_created', 'org_invitation_accepted', 'org_invitation_declined', 'org_invitation_cancelled', 'org_member_removed', 'account_deleted')`
+    ),
+    index('idx_security_events_occurred_at').on(t.occurredAt.desc().nullsFirst()),
+    index('idx_security_events_subject').on(t.subjectUserId, t.occurredAt.desc().nullsFirst()),
+    index('idx_security_events_actor').on(t.actorUserId, t.occurredAt.desc().nullsFirst()),
+    index('idx_security_events_type').on(t.type, t.occurredAt.desc().nullsFirst()),
+    pgPolicy('Super admins can read security events', { for: 'select', using: superAdmin }),
+  ]
+);
+
+/**
  * Global application settings.
  *
  * WARNING: whitelisted keys are readable by anonymous requests to support

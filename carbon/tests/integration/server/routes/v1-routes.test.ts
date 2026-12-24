@@ -10,7 +10,8 @@ import { AAL2_SESSION, SUPER_ADMIN } from '../../../_helpers/factories';
 //   table, narrowed by the equality filters the handler's own WHERE carries.
 // - adminDb reads come from `db.admin`, one result per query in the order the
 //   handler asks; every query's bound values land in `db.reads`.
-// Every insert, update and delete, on either side, lands in `db.writes`.
+// Every insert, update and delete, on either side, lands in `db.writes`,
+// except audit-log events, which land in `db.audit`.
 
 interface Call {
   op: 'select' | 'insert' | 'update' | 'delete';
@@ -27,6 +28,8 @@ const db = vi.hoisted(() => ({
   admin: [] as unknown[][],
   reads: [] as Call[],
   writes: [] as Call[],
+  /** Security audit events (lib/audit-log.ts), kept out of `writes`. */
+  audit: [] as Record<string, unknown>[],
   /** Return an error to make that write fail. */
   fail: undefined as undefined | ((call: Call) => unknown),
   /** Set to make every write return these rows instead of the row it wrote. */
@@ -44,6 +47,10 @@ vi.mock('@server/db/client', async () => {
   const camel = (column: string) => column.replace(/_(\w)/g, (_m, ch: string) => ch.toUpperCase());
 
   function run(call: Call, side: 'user' | 'admin'): unknown {
+    if (call.op === 'insert' && call.table === 'security_events') {
+      db.audit.push(call.values as Record<string, unknown>);
+      return [];
+    }
     if (call.op !== 'select') {
       db.writes.push(call);
       const error = db.fail?.(call);
@@ -177,6 +184,7 @@ beforeEach(() => {
   db.admin = [];
   db.reads = [];
   db.writes = [];
+  db.audit = [];
   db.fail = undefined;
   db.returned = undefined;
   sendEmail.mockClear();
@@ -613,6 +621,15 @@ describe('PATCH /organizations/:orgId/members/:userId', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true, role: 'ADMIN' });
     expect(roleWrites()).toEqual([['update', 'memberships', { role: 'ADMIN' }, [MEMBER, ORG]]]);
+    expect(db.audit).toEqual([
+      expect.objectContaining({
+        type: 'role_changed',
+        actorUserId: ADMIN,
+        subjectUserId: MEMBER,
+        organizationId: ORG,
+        metadata: { scope: 'organization', from: 'MEMBER', to: 'ADMIN' },
+      }),
+    ]);
   });
 
   it('an owner changes an admin to member', async () => {
@@ -711,11 +728,19 @@ describe('DELETE /organizations/:orgId/invitations/:invitationId', () => {
   });
 
   it('an admin cancels: 204, one delete scoped to the invitation and the org', async () => {
-    db.returned = [{ id: INVITE }];
+    db.returned = [{ id: INVITE, email: 'invitee@example.test', role: 'MEMBER' }];
     const res = await cancel(ADMIN);
     expect(res.status).toBe(204);
     expect(db.writes.map((w) => [w.op, w.table, w.params])).toEqual([
       ['delete', 'organization_invitations', [INVITE, ORG]],
+    ]);
+    expect(db.audit).toEqual([
+      expect.objectContaining({
+        type: 'org_invitation_cancelled',
+        actorUserId: ADMIN,
+        organizationId: ORG,
+        metadata: { invitationId: INVITE, email: 'invitee@example.test', role: 'MEMBER' },
+      }),
     ]);
   });
 
@@ -729,6 +754,7 @@ describe('DELETE /organizations/:orgId/invitations/:invitationId', () => {
     expect(res.status).toBe(404);
     expect(await errorOf(res)).toBe('Invitation not found or expired');
     expect(db.writes.length).toBe(deletes ? 1 : 0);
+    expect(db.audit).toEqual([]);
   });
 });
 

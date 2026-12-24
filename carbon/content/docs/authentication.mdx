@@ -251,6 +251,27 @@ The `ADMIN_PASSWORD` the CLI sets is created server-side and is not held to the 
 
 The admin overview shows, per minute over the last hour: wrong passwords, rate-limited requests (429), 401s and 403s. With Redis (`carbon8 add redis`, built in on k8s) every app copy adds to the same counts; without it each copy counts its own. When wrong passwords plus 429s in one minute reach `SECURITY_ALERT_PER_MINUTE` (100 by default; 0 turns it off), the verified super admins get one email, at most once an hour (needs SMTP).
 
+## Security Events and Alerts
+
+Every security-relevant action is written to an audit log, the `security_events` table:
+
+- **Sign-in**: success, failure (with the email tried), lockout, sign-out
+- **Account**: password changed, reset requested and completed, two-factor turned on or off, backup codes regenerated, a session revoked, account deleted
+- **Organizations**: invitation sent, cancelled, accepted or declined, a member's role changed, a member removed
+- **Admins**: impersonation started and stopped, a user promoted to super admin at startup
+
+Each event records who did it, who it was done to, the organization when there is one, the IP address and the browser's user agent. Passwords, tokens, two-factor secrets and codes are never stored. Super admins read the log at **Admin > Security Events**, filtered by account (id or email), event type and dates. Events are deleted after 365 days by the `cleanup-security-events` job; to keep them longer, reschedule that job with a different interval in a new migration.
+
+The app can add events but never change or delete one, so a compromised app server cannot rewrite the history. Recording an event never fails or slows the request it belongs to.
+
+When SMTP is set up, the account owner gets an email when:
+
+- their password is changed or reset
+- two-factor authentication is turned off
+- someone signs in from a device or network the account has not used recently (the same IP address and browser as one of the last 50 sign-ins counts as known; the very first sign-in sends nothing)
+
+Each email says what happened, when, from which IP address and device, and what to do if it was not them.
+
 ## Server-Side Auth
 
 API requests carry the session cookie the browser holds (HttpOnly, so page JavaScript never sees it). The server middleware checks it and makes the user available in route handlers:

@@ -4,6 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { adminDb } from '../db/client';
 import { dbErrorForLog } from '../db/errors';
 import { user as userTable } from '../db/schema';
+import { recordAuditEvent, requestInfo } from '../lib/audit-log';
 import { getClientIp, lockoutIp } from '../lib/client-ip';
 import { logger } from '../lib/logger';
 import { recordSecurityEvent } from '../lib/security-events';
@@ -101,6 +102,7 @@ export const lockoutAfter = createAuthMiddleware(async (ctx) => {
     } catch (err) {
       logger.error({ err: dbErrorForLog(err) }, 'Failed to record login attempt');
     }
+    void auditFailure(email, ip, requestInfo(ctx.headers));
     return;
   }
 
@@ -133,6 +135,39 @@ export async function forgetFailedLoginsOf(userId: string): Promise<void> {
     await forgetFailedLogins(row?.email);
   } catch (err) {
     logger.error({ err: dbErrorForLog(err) }, 'Failed to clear lockout records');
+  }
+}
+
+/**
+ * The audit log's side of a wrong password: the failure, and the lockout
+ * when this failure locked the pair, started a wait for every IP or stopped
+ * password sign-in (`reason`). Not awaited, and done the same way whether or
+ * not the email has an account.
+ */
+async function auditFailure(email: string, ip: string, info: ReturnType<typeof requestInfo>) {
+  await recordAuditEvent({
+    type: 'sign_in_failed',
+    subjectEmail: email,
+    ...info,
+    metadata: { email },
+  });
+  let lockout: Lockout | null = null;
+  try {
+    lockout = await checkLockout(email, ip);
+  } catch (err) {
+    logger.error({ err: dbErrorForLog(err) }, 'Failed to check lockout status');
+  }
+  if (lockout?.locked) {
+    await recordAuditEvent({
+      type: 'account_locked',
+      subjectEmail: email,
+      ...info,
+      metadata: {
+        email,
+        reason: lockout.reason ?? null,
+        remainingMinutes: lockout.remaining_minutes ?? null,
+      },
+    });
   }
 }
 

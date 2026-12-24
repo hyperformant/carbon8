@@ -45,7 +45,8 @@
     "notifications": "Notifications",
     "logs": "Logs",
     "theme": "Theme",
-    "settings": "Settings"
+    "settings": "Settings",
+    "securityEvents": "Security Events"
   },
   "createOrg": {
     "title": "Create Organization",
@@ -433,6 +434,51 @@
           "name": "Monitoring",
           "description": "Monitoring & logging"
         }
+      }
+    },
+    "securityEvents": {
+      "title": "Security Events",
+      "description": "Sign-ins, account changes and admin actions, kept for 365 days",
+      "listTitle": "Events ({{total}})",
+      "listDescription": "Newest first. Filter by an account id or email, an event type, or dates.",
+      "userFilter": "Account id or email",
+      "allTypes": "All event types",
+      "from": "From",
+      "to": "To",
+      "empty": "No security events match these filters.",
+      "loadFailed": "Failed to load security events",
+      "columns": {
+        "when": "When",
+        "event": "Event",
+        "actor": "By",
+        "subject": "Account",
+        "ip": "IP address",
+        "details": "Details"
+      },
+      "types": {
+        "sign_in": "Signed in",
+        "sign_in_failed": "Sign-in failed",
+        "account_locked": "Sign-in locked",
+        "sign_out": "Signed out",
+        "password_changed": "Password changed",
+        "password_reset_requested": "Password reset requested",
+        "password_reset_completed": "Password reset",
+        "email_changed": "Email changed",
+        "two_factor_enabled": "Two-factor turned on",
+        "two_factor_disabled": "Two-factor turned off",
+        "backup_codes_regenerated": "Backup codes regenerated",
+        "session_revoked": "Session revoked",
+        "role_changed": "Role changed",
+        "user_banned": "User banned",
+        "user_unbanned": "User unbanned",
+        "impersonation_started": "Impersonation started",
+        "impersonation_stopped": "Impersonation stopped",
+        "org_invitation_created": "Invitation sent",
+        "org_invitation_accepted": "Invitation accepted",
+        "org_invitation_declined": "Invitation declined",
+        "org_invitation_cancelled": "Invitation cancelled",
+        "org_member_removed": "Member removed",
+        "account_deleted": "Account deleted"
       }
     }
   },

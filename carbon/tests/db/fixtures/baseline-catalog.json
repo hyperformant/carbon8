@@ -298,6 +298,19 @@
     },
     {
       "schema": "public",
+      "name": "security_events",
+      "kind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "acl": [
+        "app_service=ar/postgres",
+        "app_user=r/postgres",
+        "postgres=arwdDxtm/postgres"
+      ]
+    },
+    {
+      "schema": "public",
       "name": "session",
       "kind": "r",
       "owner": "postgres",
@@ -1736,6 +1749,105 @@
     },
     {
       "schema": "public",
+      "table": "security_events",
+      "position": 1,
+      "name": "id",
+      "type": "uuid",
+      "not_null": true,
+      "default": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "position": 2,
+      "name": "occurred_at",
+      "type": "timestamp with time zone",
+      "not_null": true,
+      "default": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "position": 3,
+      "name": "type",
+      "type": "text",
+      "not_null": true,
+      "default": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "position": 4,
+      "name": "actor_user_id",
+      "type": "uuid",
+      "not_null": false,
+      "default": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "position": 5,
+      "name": "subject_user_id",
+      "type": "uuid",
+      "not_null": false,
+      "default": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "position": 6,
+      "name": "organization_id",
+      "type": "uuid",
+      "not_null": false,
+      "default": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "position": 7,
+      "name": "ip",
+      "type": "inet",
+      "not_null": false,
+      "default": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "position": 8,
+      "name": "user_agent",
+      "type": "text",
+      "not_null": false,
+      "default": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "position": 9,
+      "name": "metadata",
+      "type": "jsonb",
+      "not_null": true,
+      "default": "'{}'::jsonb",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "schema": "public",
       "table": "session",
       "position": 1,
       "name": "id",
@@ -2560,6 +2672,20 @@
     },
     {
       "schema": "public",
+      "table": "security_events",
+      "name": "security_events_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "name": "security_events_type_check",
+      "type": "c",
+      "definition": "CHECK ((type = ANY (ARRAY['sign_in'::text, 'sign_in_failed'::text, 'account_locked'::text, 'sign_out'::text, 'password_changed'::text, 'password_reset_requested'::text, 'password_reset_completed'::text, 'email_changed'::text, 'two_factor_enabled'::text, 'two_factor_disabled'::text, 'backup_codes_regenerated'::text, 'session_revoked'::text, 'role_changed'::text, 'user_banned'::text, 'user_unbanned'::text, 'impersonation_started'::text, 'impersonation_stopped'::text, 'org_invitation_created'::text, 'org_invitation_accepted'::text, 'org_invitation_declined'::text, 'org_invitation_cancelled'::text, 'org_member_removed'::text, 'account_deleted'::text])))"
+    },
+    {
+      "schema": "public",
       "table": "session",
       "name": "session_impersonated_by_fkey",
       "type": "f",
@@ -2920,6 +3046,36 @@
       "table": "organizations",
       "name": "organizations_slug_key",
       "definition": "CREATE UNIQUE INDEX organizations_slug_key ON public.organizations USING btree (slug)"
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "name": "idx_security_events_actor",
+      "definition": "CREATE INDEX idx_security_events_actor ON public.security_events USING btree (actor_user_id, occurred_at DESC)"
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "name": "idx_security_events_occurred_at",
+      "definition": "CREATE INDEX idx_security_events_occurred_at ON public.security_events USING btree (occurred_at DESC)"
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "name": "idx_security_events_subject",
+      "definition": "CREATE INDEX idx_security_events_subject ON public.security_events USING btree (subject_user_id, occurred_at DESC)"
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "name": "idx_security_events_type",
+      "definition": "CREATE INDEX idx_security_events_type ON public.security_events USING btree (type, occurred_at DESC)"
+    },
+    {
+      "schema": "public",
+      "table": "security_events",
+      "name": "security_events_pkey",
+      "definition": "CREATE UNIQUE INDEX security_events_pkey ON public.security_events USING btree (id)"
     },
     {
       "schema": "public",
@@ -3423,6 +3579,18 @@
     },
     {
       "schema": "public",
+      "table": "security_events",
+      "name": "Super admins can read security events",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "SELECT",
+      "using": "is_super_admin()",
+      "with_check": null
+    },
+    {
+      "schema": "public",
       "table": "subscriptions",
       "name": "Users can view their own subscriptions",
       "permissive": "PERMISSIVE",
@@ -3745,6 +3913,14 @@
       "name": "cleanup-login-attempts",
       "schedule": "0 */6 * * *",
       "command": "\n  DO $body$\n  DECLARE\n    deleted_count INTEGER;\n  BEGIN\n    deleted_count := public.cleanup_old_login_attempts();\n    PERFORM public.log_cron_job('cleanup-login-attempts', 'succeeded',\n      'Deleted ' || deleted_count || ' old login attempts');\n  EXCEPTION WHEN OTHERS THEN\n    PERFORM public.log_cron_job('cleanup-login-attempts', 'failed', NULL, SQLERRM);\n  END $body$;\n  ",
+      "database": "postgres",
+      "username": "postgres",
+      "active": true
+    },
+    {
+      "name": "cleanup-security-events",
+      "schedule": "15 3 * * *",
+      "command": "\n  DO $body$\n  DECLARE\n    deleted_count INTEGER;\n  BEGIN\n    DELETE FROM public.security_events\n    WHERE occurred_at < now() - interval '365 days';\n    GET DIAGNOSTICS deleted_count = ROW_COUNT;\n    PERFORM public.log_cron_job('cleanup-security-events', 'succeeded',\n      'Deleted ' || deleted_count || ' security events older than 365 days');\n  EXCEPTION WHEN OTHERS THEN\n    PERFORM public.log_cron_job('cleanup-security-events', 'failed', NULL, SQLERRM);\n  END $body$;\n  ",
       "database": "postgres",
       "username": "postgres",
       "active": true

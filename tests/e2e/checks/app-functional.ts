@@ -781,6 +781,7 @@ export const CRON_JOBS = [
   'cleanup-expired-sessions',
   'cleanup-job-history',
   'cleanup-login-attempts',
+  'cleanup-security-events',
   'rollup-crawler-hits',
 ] as const;
 
