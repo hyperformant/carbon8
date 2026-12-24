@@ -59,6 +59,13 @@ const CALL_SITE_EXCEPTIONS: Array<{ file: string; call: string; reason: string }
       "script's verdict (sweepVerdict), so it can never read clean " +
       '(behaviour: tests/unit/scripts/sweep-hetzner-buckets.test.ts).',
   },
+  {
+    file: 'tests/e2e/walg-buckets.ts',
+    call: 'const gone = await storage.emptyAndDeleteBucket(bucket);',
+    reason:
+      'The wal-g check deletes the one bucket it made and decides nothing about a missing one: ' +
+      'every error, that one included, is reported as a bucket left behind and fails the run.',
+  },
 ];
 
 /** Regex literals that name a missing-bucket spelling, sanctioned because their input is text. */
