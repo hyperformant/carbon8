@@ -214,7 +214,16 @@ When each one leaves something alone, and why: [docs/internals.md](./docs/intern
 
 ## Pull requests
 
-Finish the review rounds on the local branch, then push once. Every push runs the push hook (lint + unit) and a full CI round of about 5 minutes. Measured 2026-12-01: pull requests pushed once merged in 7 to 12 minutes; those pushed 4 to 6 times took 57 to 118.
+CI is the full gate. How a change lands:
+
+1. Run only the tests your change touches (`pnpm exec vitest run --project unit <path>`). The push hook runs lint and the unit tests related to your changes; CI runs everything.
+2. Finish the review rounds on the local branch, then push once. Every push starts a full CI round. Measured 2026-12-01: pull requests pushed once merged in 7 to 12 minutes; those pushed 4 to 6 times took 57 to 118.
+3. Open the pull request and run `gh pr merge <n> --auto --squash` right away. GitHub merges it when the required checks pass.
+4. Do not wait for it, and do not merge pull requests one at a time. A branch need not be up to date with main; update it only on a conflict.
+5. Work that edits the same files goes in one pull request.
+6. Never hand-merge a conflict in a generated file (the migration baseline, snapshots, the catalog fixture). Take main's side and regenerate: `pnpm template:db-baseline`, then `UPDATE_CATALOG_FIXTURE=1 npm run test:db` in `carbon/`.
+
+Why: [docs/decisions/2026-12-23-pull-requests-merge-themselves-on-sharded-ci.md](./docs/decisions/2026-12-23-pull-requests-merge-themselves-on-sharded-ci.md).
 
 ## Working on Template Files
 
