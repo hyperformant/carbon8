@@ -1,0 +1,44 @@
+# 2026-12-23: Security events go in an append-only audit table
+
+The generated app records security events (OWASP ASVS 5.0 V16) in one
+table, `security_events`, written only through
+`carbon/src/server/lib/security-events.ts`, and emails the account owner
+about password, two-factor and new-device changes (ASVS V6). Before this,
+the only trace was `failed_login_attempts`, pruned after 24 hours, and the
+Pino log.
+
+**Why:** an owner, or an operator after an incident, has to answer "who
+signed in, from where, and what changed" months later. A log line is gone
+with the container's log rotation, and nobody is told when an attacker turns
+two-factor off.
+
+**Choices:**
+- A table, not log shipping: works on every mode with no extra service, and
+  super admins read it in the admin panel.
+- Append-only by privilege: `app_user` reads (super admins only), the app's
+  role `app_service` may only insert and read (`ensureAppServiceRole`
+  revokes UPDATE, DELETE, TRUNCATE). A compromised app server can add noise
+  but cannot erase its tracks. Retention is the owner's pg_cron job, 365
+  days, fixed in SQL because pg_cron sees no app env; a project changes it
+  with a new migration.
+- No foreign keys on the user and org ids, so deleting an account keeps its
+  history until retention removes it.
+- Recording never fails or slows the request: errors are logged, and the
+  auth hooks do not await the write, so existing and unknown emails answer
+  in the same time (see 2026-12-22-org-members-join-by-invitation.md).
+- New device = the IP and user agent pair matches none of the last 50
+  sign-ins. It errs toward an email when either changes; the first sign-in
+  ever sends nothing.
+
+**Left out:** email change, ban and unban, and invitation cancel have no
+code path in the app today; their type names are reserved in the CHECK
+list. The alert emails are English, like every other server email
+(`emails/templates.ts`); only the admin page uses the locale files.
+
+**Do not undo:** do not grant UPDATE or DELETE on `security_events` to any
+app role, do not await an event write in an auth hook, and do not put a
+credential in metadata (`scrubMetadata` drops credential-like keys).
+
+**Guard:** `carbon/tests/db/security-events.test.ts`,
+`carbon/tests/unit/server/security-events.test.ts`,
+`carbon/tests/db/fixtures/baseline-catalog.json` (the table's ACL).

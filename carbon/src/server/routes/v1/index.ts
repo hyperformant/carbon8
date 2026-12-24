@@ -18,6 +18,7 @@ import { isEmailConfigured, sendEmail } from '../../lib/email';
 import { sanitizeError } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { createRateLimiter } from '../../lib/rate-limiter';
+import { recordSecurityEvent, requestInfo } from '../../lib/security-events';
 import { parseJsonBody } from '../../lib/validation';
 import { assertAal2, requireAal2 } from '../../middleware/requireAal2';
 import { checkSuperAdmin } from '../../middleware/requireSuperAdmin';
@@ -352,6 +353,13 @@ v1Routes.delete('/me', requireAal2, async (c) => {
   }
 
   logger.info({ userId: user.id, email: user.email }, 'User account deleted');
+  void recordSecurityEvent({
+    type: 'account_deleted',
+    actorUserId: user.id,
+    subjectUserId: user.id,
+    ...requestInfo(c.req.raw.headers),
+    metadata: { email: user.email },
+  });
 
   return c.json({ success: true });
 });
@@ -641,6 +649,14 @@ v1Routes.post('/organizations/:orgId/members', inviteLimiter, async (c) => {
 
     if (invitation) {
       logger.info({ orgId, invitationId: invitation.id, invitedBy: user.id }, 'Invitation created');
+      void recordSecurityEvent({
+        type: 'org_invitation_created',
+        actorUserId: user.id,
+        subjectUserId: target?.id,
+        organizationId: orgId,
+        ...requestInfo(c.req.raw.headers),
+        metadata: { invitationId: invitation.id, email, role: body.role },
+      });
       const [org] = await adminDb
         .select({ name: organizations.name })
         .from(organizations)
@@ -750,6 +766,14 @@ v1Routes.patch('/organizations/:orgId/members/:userId', async (c) => {
     { orgId, targetUserId, oldRole: targetUserRole, newRole: body.role, changedBy: user.id },
     'Member role updated'
   );
+  void recordSecurityEvent({
+    type: 'role_changed',
+    actorUserId: user.id,
+    subjectUserId: targetUserId,
+    organizationId: orgId,
+    ...requestInfo(c.req.raw.headers),
+    metadata: { scope: 'organization', from: targetUserRole, to: body.role },
+  });
 
   return c.json({ success: true, role: body.role });
 });
@@ -828,6 +852,14 @@ v1Routes.delete('/organizations/:orgId/members/:userId', async (c) => {
     { orgId, targetUserId, removedBy: user.id, wasSelf: isSelf },
     'Member removed from organization'
   );
+  void recordSecurityEvent({
+    type: 'org_member_removed',
+    actorUserId: user.id,
+    subjectUserId: targetUserId,
+    organizationId: orgId,
+    ...requestInfo(c.req.raw.headers),
+    metadata: { role: targetUserRole, left: isSelf },
+  });
 
   return c.json({ success: true });
 });
@@ -966,6 +998,14 @@ v1Routes.post('/invitations/:id/accept', async (c) => {
     });
     if (!organizationId) return c.json({ error: noInvitation }, 404);
     logger.info({ orgId: organizationId, userId: user.id }, 'Invitation accepted');
+    void recordSecurityEvent({
+      type: 'org_invitation_accepted',
+      actorUserId: user.id,
+      subjectUserId: user.id,
+      organizationId,
+      ...requestInfo(c.req.raw.headers),
+      metadata: { invitationId: id },
+    });
     return c.json({ organizationId });
   } catch (error) {
     return c.json({ error: sanitizeError(error, 'Failed to accept invitation') }, 500);
@@ -985,8 +1025,19 @@ v1Routes.post('/invitations/:id/decline', async (c) => {
     const removed = await adminDb
       .delete(organizationInvitations)
       .where(and(eq(organizationInvitations.id, id), pendingInvitationsFor(email)))
-      .returning({ id: organizationInvitations.id });
+      .returning({
+        id: organizationInvitations.id,
+        organizationId: organizationInvitations.organizationId,
+      });
     if (removed.length === 0) return c.json({ error: noInvitation }, 404);
+    void recordSecurityEvent({
+      type: 'org_invitation_declined',
+      actorUserId: user.id,
+      subjectUserId: user.id,
+      organizationId: removed[0].organizationId,
+      ...requestInfo(c.req.raw.headers),
+      metadata: { invitationId: id },
+    });
     return c.json({ success: true });
   } catch (error) {
     return c.json({ error: sanitizeError(error, 'Failed to decline invitation') }, 500);

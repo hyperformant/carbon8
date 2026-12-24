@@ -97,6 +97,7 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 | `GET /api/v1/admin/stats` | Platform-wide stats (super admin) |
 | `GET /api/v1/admin/performance` | Service performance/health checks (super admin) |
 | `GET /api/v1/admin/crawlers` | AI/search crawler analytics, `?days=1..365` (super admin) |
+| `GET /api/v1/admin/security-events` | Security audit log, `?user=<id or email>&type=&from=&to=&page=&limit=` (super admin) |
 | `GET /api/v1/admin/jobs` | Background jobs and execution history (super admin) |
 | `POST /api/v1/admin/jobs/trigger` | Manually trigger a background job (super admin) |
 | `GET/PATCH/DELETE /api/v1/admin/contact` | Manage contact submissions (super admin) |
@@ -270,6 +271,7 @@ still untranslated. English cannot be removed: it is i18next's `fallbackLng`.
 | `notifications` | System-wide or org-specific notifications |
 | `notification_dismissals` | Track dismissed notifications per user |
 | `failed_login_attempts` | Brute force protection |
+| `security_events` | Security audit log (sign-ins, account and org changes, admin actions); append-only for the app, super-admin read, 365 days. Written only through `src/server/lib/security-events.ts` |
 | `app_settings` | Global app configuration |
 | `cron_job_history` | Background job execution history (pg_cron) |
 | `contact_submissions` | Contact form submissions (name, email, subject, message, status) |

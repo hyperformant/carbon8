@@ -391,6 +391,15 @@ describe.skipIf(!dbTestsEnabled)('two-factor and session assurance (real databas
         email,
       ]);
       expect(rows[0].two_factor_enabled).toBe(false);
+      // Both flips are in the audit log, and only once each.
+      const userId = await userIdOf(email);
+      await vi.waitFor(async () => {
+        const { rows: events } = await db.query(
+          "select type from public.security_events where subject_user_id = $1 and type like 'two_factor%' order by occurred_at",
+          [userId],
+        );
+        expect(events.map((e) => e.type)).toEqual(['two_factor_enabled', 'two_factor_disabled']);
+      });
     });
 
     it('a social-only account enrolls without a password (it has none)', async () => {
@@ -466,6 +475,15 @@ describe.skipIf(!dbTestsEnabled)('two-factor and session assurance (real databas
       const stop = await post('/api/auth/admin/stop-impersonating', {}, jar);
       expect(stop.status).toBe(200);
       expect(await whoami(jar)).toMatchObject({ sessionId: adminSession, aal: 'aal2' });
+      const targetId = await userIdOf(targetEmail);
+      await vi.waitFor(async () => {
+        const { rows } = await db.query(
+          "select type, actor_user_id from public.security_events where subject_user_id = $1 and type like 'impersonation%' order by occurred_at",
+          [targetId],
+        );
+        expect(rows.map((r) => r.type)).toEqual(['impersonation_started', 'impersonation_stopped']);
+        expect(rows.every((r) => r.actor_user_id === rows[0].actor_user_id && r.actor_user_id !== targetId)).toBe(true);
+      });
     });
 
     it.each([

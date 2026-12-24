@@ -372,7 +372,9 @@ Details and what tightening it would take: `docker/postgres-walg/README.md`.
 **Suspected credential compromise**:
 1. Revoke the credential immediately.
 2. Rotate the affected secret (see procedures above).
-3. Review access logs for unauthorised activity.
+3. Review access logs for unauthorised activity, and the app's security
+   audit log (Admin > Security Events, or the `security_events` table) for
+   the account's sign-ins, IPs and changes.
 
 **Database breach**:
 1. Rotate `DB_PASSWORD`.
@@ -527,6 +529,41 @@ cleanup.
 
 Implementation: `carbon/src/server/middleware/requireAal2.ts`,
 `carbon/src/server/lib/mfa-settings.ts`, `carbon/src/server/auth/assurance.ts`.
+
+### Security audit log and owner alerts
+
+OWASP ASVS 5.0 V16 (security logging) and V6 (tell users about changes to
+how they authenticate). Every sign-in, failed sign-in, lockout, sign-out,
+password change or reset, two-factor change, backup-code regeneration,
+session revocation, role change, impersonation, organization invitation or
+removal and account deletion is a row in `security_events`: who acted, on
+whom, in which org, the client IP (read the trusted-proxy way) and user
+agent, and flat metadata whose credential-like keys (`password`, `token`,
+`secret`, `code`, `otp`, `key`, ...) are dropped before the insert.
+
+- **Append-only.** `app_user` may only SELECT, and its policy limits that
+  to super admins. `app_service` keeps INSERT and SELECT;
+  `ensureAppServiceRole` revokes UPDATE, DELETE and TRUNCATE after its
+  blanket grants on every migrate run. Only the owner deletes, in the
+  pg_cron job `cleanup-security-events` (365 days). No foreign keys: the
+  trail outlives the account.
+- **Never in the way.** `recordSecurityEvent` catches and logs its own
+  failure. Auth hooks call it without awaiting, so it adds no time and no
+  timing difference between existing and unknown accounts; a failed
+  sign-in resolves the account inside the INSERT.
+- **Owner alerts** (not awaited, through SMTP): password changed or reset,
+  two-factor turned off, and a sign-in whose IP and user agent match none
+  of the account's last 50 sign-ins (the first sign-in ever sends
+  nothing). They carry no link with a token.
+- **Read it** at Admin > Security Events or
+  `GET /api/v1/admin/security-events` (requireSuperAdmin).
+
+Not recorded today, because the app has no path for them: email change
+(Better Auth's change-email is off), ban and unban (endpoints disabled),
+invitation cancel (no route). Their type names are reserved in the CHECK
+list. Implementation: `carbon/src/server/lib/security-events.ts`,
+`carbon/src/server/auth/security-events.ts`; decision record
+`docs/decisions/2026-12-23-security-audit-log.md`.
 
 ---
 

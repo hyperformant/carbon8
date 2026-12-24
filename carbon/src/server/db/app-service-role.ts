@@ -90,6 +90,13 @@ export async function ensureAppServiceRole(client: pg.ClientBase, password: stri
     `alter default privileges for role postgres in schema public grant select, insert, update, delete on tables to ${role}`,
     `alter default privileges for role postgres in schema public grant usage, select on sequences to ${role}`,
     `grant execute on function ${APP_SERVICE_FUNCTIONS.join(', ')} to ${role}`,
+    // The security audit log is append-only for the app (schema.ts
+    // securityEvents): the blanket grant above must not let it rewrite history.
+    `do $$ begin
+       if to_regclass('public.security_events') is not null then
+         revoke update, delete, truncate on public.security_events from ${role};
+       end if;
+     end $$`,
     `grant usage on schema drizzle to ${role}`,
     `grant select on drizzle.__drizzle_migrations to ${role}`,
   ];

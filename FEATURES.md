@@ -34,7 +34,8 @@
 - Super admin can impersonate any non-super-admin user
 - Admin session preserved and restored on stop
 - Prominent amber banner displayed during impersonation with target email
-- Server-side audit logging of impersonation events
+- Security audit log (`security_events`, append-only, 365 days): sign-ins and failures, lockouts, sign-outs, password and two-factor changes, session revocations, role changes, impersonation, org invitations and removals, account deletion; super admins read it at `/admin/security-events`
+- Owner alert emails for a password change or reset, two-factor turned off, and a sign-in from a new device or network
 - Cannot impersonate self or other super admins
 
 ## Billing & Payments
@@ -202,10 +203,11 @@
 
 - Scheduled background jobs via PostgreSQL's built-in `pg_cron` extension
 - Zero additional infrastructure: no Redis, no worker process, no external queue
-- Six default jobs:
+- Seven default jobs:
   - `cleanup-login-attempts`: every 6 hours, removes attempts older than 24 hours
   - `rollup-crawler-hits`: daily at 2:15 AM, rolls yesterday's crawler hits into the daily table
   - `cleanup-expired-notifications`: daily at 3 AM, deletes past-expiry notifications
+  - `cleanup-security-events`: daily at 3:15 AM, deletes security audit events older than 365 days
   - `cleanup-expired-sessions`: daily at 3:30 AM, deletes sessions a day past expiry and expired verification tokens
   - `cleanup-crawler-hits`: daily at 3:45 AM, prunes raw hits after 90 days and rollups after 400
   - `cleanup-job-history`: weekly (Sunday 4 AM), prunes history older than 30 days

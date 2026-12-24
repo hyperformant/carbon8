@@ -5,6 +5,7 @@ import { adminDb } from '../db/client';
 import { dbErrorForLog } from '../db/errors';
 import { getClientIp, lockoutIp } from '../lib/client-ip';
 import { logger } from '../lib/logger';
+import { recordSecurityEvent, requestInfo } from '../lib/security-events';
 
 /**
  * Account lockout for email + password sign-in, on the existing
@@ -85,6 +86,7 @@ export const lockoutAfter = createAuthMiddleware(async (ctx) => {
     } catch (err) {
       logger.error({ err: dbErrorForLog(err) }, 'Failed to record login attempt');
     }
+    void auditFailure(email, ip, requestInfo(ctx.headers));
     return;
   }
 
@@ -97,6 +99,34 @@ export const lockoutAfter = createAuthMiddleware(async (ctx) => {
     logger.error({ err: dbErrorForLog(err) }, 'Failed to clear lockout records');
   }
 });
+
+/**
+ * The audit log's side of a wrong password: the failure, and the lockout
+ * when this failure is the one that locked the pair. Not awaited, and done
+ * the same way whether or not the email has an account.
+ */
+async function auditFailure(email: string, ip: string, info: ReturnType<typeof requestInfo>) {
+  await recordSecurityEvent({
+    type: 'sign_in_failed',
+    subjectEmail: email,
+    ...info,
+    metadata: { email },
+  });
+  let lockout: Lockout | null = null;
+  try {
+    lockout = await checkLockout(email, ip);
+  } catch (err) {
+    logger.error({ err: dbErrorForLog(err) }, 'Failed to check lockout status');
+  }
+  if (lockout?.locked) {
+    await recordSecurityEvent({
+      type: 'account_locked',
+      subjectEmail: email,
+      ...info,
+      metadata: { email, remainingMinutes: lockout.remaining_minutes ?? null },
+    });
+  }
+}
 
 /** The lockout hooks as a plugin. Register it AFTER twoFactor (see above). */
 export const lockoutPlugin = () =>

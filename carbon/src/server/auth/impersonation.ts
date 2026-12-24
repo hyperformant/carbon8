@@ -6,6 +6,7 @@ import { session as sessionTable, user as userTable } from '../db/schema';
 import { isUuid } from '../db/values';
 import { isSuperAdmin } from '../lib/auth';
 import { logger } from '../lib/logger';
+import { recordSecurityEvent, requestInfo } from '../lib/security-events';
 import { liveSession } from './assurance';
 
 /**
@@ -19,7 +20,8 @@ import { liveSession } from './assurance';
  * (IMPERSONATION_REFUSED_PATHS, 403 IMPERSONATION_NOT_ALLOWED) or touch 2FA,
  * and every re-issue path is closed: capImpersonationExpiry caps the
  * sliding refresh, change-password and 2FA confirm are refused,
- * /update-session is not served. Starts and stops log both ids.
+ * /update-session is not served. Starts and stops log both ids and go in
+ * the security audit log.
  */
 
 const IMPERSONATE = '/admin/impersonate-user';
@@ -94,17 +96,30 @@ const after = createAuthMiddleware(async (ctx) => {
   const returned = ctx.context.returned;
   if (isAPIError(returned) || returned === undefined || returned === null) return;
   const body = returned as { session?: { userId?: string; impersonatedBy?: string | null } };
+  const info = requestInfo(ctx.headers);
   if (ctx.path === IMPERSONATE) {
     logger.info(
       { adminId: body.session?.impersonatedBy, targetUserId: body.session?.userId },
       'Admin impersonation started'
     );
+    void recordSecurityEvent({
+      type: 'impersonation_started',
+      actorUserId: body.session?.impersonatedBy,
+      subjectUserId: body.session?.userId,
+      ...info,
+    });
   } else {
     // The restored admin session; the impersonation it ended was deleted.
     logger.info(
       { adminId: body.session?.userId, endedSessionOf: ctx.context.session?.user?.id },
       'Admin impersonation stopped'
     );
+    void recordSecurityEvent({
+      type: 'impersonation_stopped',
+      actorUserId: body.session?.userId,
+      subjectUserId: ctx.context.session?.user?.id,
+      ...info,
+    });
   }
 });
 

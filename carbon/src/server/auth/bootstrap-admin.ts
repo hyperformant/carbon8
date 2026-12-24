@@ -4,6 +4,7 @@ import { account, user } from '../db/schema';
 import { isSuperAdmin } from '../lib/auth';
 import { env } from '../lib/env';
 import { logger } from '../lib/logger';
+import { recordSecurityEvent } from '../lib/security-events';
 import type { BootstrapResult } from './admin-status';
 import { auth } from './index';
 
@@ -106,6 +107,11 @@ async function bootstrapUnderLock(email: string, password: string): Promise<Boot
       return 'refused';
     }
     await adminDb.update(user).set({ role: 'super_admin' }).where(eq(user.id, existing.id));
+    await recordSecurityEvent({
+      type: 'role_changed',
+      subjectUserId: existing.id,
+      metadata: { scope: 'platform', from: existing.role, to: 'super_admin', by: 'bootstrap' },
+    });
     return 'promoted';
   };
 
