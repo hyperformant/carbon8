@@ -13,14 +13,14 @@
 // already has. Reset to -r1 when PostgreSQL or wal-g moves. The major stays 17:
 // data and wal-g backups do not cross majors, so 18 is a data migration.
 export const DB_IMAGE = 'ghcr.io/hyperformant/postgres';
-export const DB_IMAGE_TAG = '17.12-walg3.0.9-r4';
+export const DB_IMAGE_TAG = '17.12-walg3.0.9-r5';
 
 // sha256 fingerprint of docker/postgres-walg's inputs (every file there but
 // README.md; see tests/unit/deploy/db-image-fingerprint.test.ts for the exact
 // hashing). Changing any input fails that test until you bump the -r revision
 // in DB_IMAGE_TAG above AND paste the new hash here: a deliberate two-line edit.
 export const DB_IMAGE_INPUTS_SHA256 =
-  '5add443249bd17c05fcdcab28d450aca698e94314498725404cfeeac9432ed53';
+  '9679016b96a93e691011fa93763c2d1d69e82cd33fdb02d303a9d10915e0f191';
 
 /** @returns {string} e.g. "ghcr.io/hyperformant/postgres:17.12-walg3.0.9-r2" */
 export function dbImageRef() {
@@ -1014,7 +1014,7 @@ export function csiInstallImageRewrites(providerId, manifest = 'csi') {
  * change to docker/netprobe. The package must be PUBLIC.
  */
 export const DIAG_BUSYBOX_IMAGE =
-  'busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4';
+  'busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5';
 export const DIAG_NETPROBE_IMAGE = 'ghcr.io/hyperformant/netprobe:1';
 
 // ---------------------------------------------------------------------------

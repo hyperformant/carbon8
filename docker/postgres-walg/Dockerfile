@@ -32,7 +32,7 @@
 # since the docker ecosystem watches this directory) plus a DB_IMAGE_TAG
 # revision bump. The dev channel (publish-db-image-dev.yml) overrides this
 # exact ref with a build context when a branch rebuilt wal-g.
-FROM ghcr.io/hyperformant/wal-g:3.0.9@sha256:a27a541caffb2cfd3bd26898a44c6c1cab20141306e7bbcc161ca52393494c1d AS walg
+FROM ghcr.io/hyperformant/wal-g:3.0.9@sha256:088abc36d40ed2f266c403ffddaab67bea6467f78352c7c1f504d5ce432ecd00 AS walg
 
 # --- pg_cron builder -------------------------------------------------------
 # Compiled from a pinned upstream release tag. ADD --checksum verifies the
