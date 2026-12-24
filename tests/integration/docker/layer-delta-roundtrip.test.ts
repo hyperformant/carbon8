@@ -8,8 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MANIFEST_ACCEPT, MANIFEST_DIGEST_SH } from '../../../src/lib/deploy/k8s/image-delivery.js';
 import { deliverImage } from '../../../src/lib/deploy/layer-delta.js';
 import { acquireUplinkLock } from '../../../src/lib/deploy/uplink-lock.js';
+import { k3sVersion } from '../../../src/lib/images.js';
 import { dockerRunner, waitFor } from '../../_shared/docker-sync.js';
-import { REPO_ROOT, readRepoFile } from '../../_shared/source-files.js';
+import { REPO_ROOT } from '../../_shared/source-files.js';
 
 // The layer delta (layer-delta.js + layer-delta-remote.sh) end to end on each
 // target store: dind with the classic store, dind with the containerd
@@ -27,7 +28,8 @@ const describeDocker = shouldRunDocker ? describe : describe.skip;
 
 // .github/workflows/docker-newest.yml sets this to the newest Docker.
 const DIND_IMAGE = process.env.VC_DIND_IMAGE || 'docker:29-dind';
-const K3S_IMAGE = 'rancher/k3s:v1.37.2-k3s1';
+const K3S_VERSION = process.env.VC_K3S_VERSION || k3sVersion();
+const K3S_IMAGE = `rancher/k3s:${K3S_VERSION.replace('+', '-')}`;
 const REGISTRY_IMAGE = 'registry:3.1.2';
 const NET = 'vcdelta-net';
 const REG = 'vcdelta-reg';
@@ -118,10 +120,6 @@ describeDocker('layer delta delivery (deliverImage) on every target store', () =
   }
 
   beforeAll(() => {
-    // The k3s pin must track the one deploys install.
-    expect(readRepoFile('src/lib/images.js')).toContain(
-      `K3S_VERSION = '${K3S_IMAGE.split(':')[1].replace(/-k3s/, '+k3s')}'`,
-    );
     work = mkdtempSync(join(tmpdir(), 'vcdelta-'));
     lockRoot = join(work, 'locks');
     mkdirSync(lockRoot);
@@ -327,9 +325,15 @@ describeDocker('layer delta delivery (deliverImage) on every target store', () =
           '--disable-helm-controller',
           '--disable-network-policy',
         );
+        // Read from the log, not by `docker exec`: an exec'd process sits in the
+        // container's root cgroup, and one there while the kubelet sets up its
+        // own makes k3s exit. The kubelet logs this once that is done.
         waitFor(
-          'k3s containerd',
-          () => run('docker', ['exec', K3S, 'ctr', 'version']).status === 0,
+          'the k3s kubelet',
+          () => {
+            const log = run('docker', ['logs', K3S]);
+            return `${log.stdout}${log.stderr}`.includes('Starting Kubelet Plugin Manager');
+          },
           180_000,
         );
         // The base, pulled as Task 5's deploy pulls it on the master.
