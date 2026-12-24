@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { gitScrubbedEnv } from '../../_shared/git-env.js';
 import { REPO_ROOT } from '../../_shared/source-files.js';
 import { createTempDir } from '../../_shared/temp-dir.js';
 
@@ -20,6 +21,7 @@ describe('lint:infra secrets', () => {
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], {
       cwd,
       encoding: 'utf-8',
+      env: gitScrubbedEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
 
@@ -29,7 +31,7 @@ describe('lint:infra secrets', () => {
       cwd,
       encoding: 'utf-8',
       env: {
-        ...process.env,
+        ...gitScrubbedEnv(),
         PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
         LINT_SECRETS_BASE: 'main',
         SCANNED: String(scanned),
