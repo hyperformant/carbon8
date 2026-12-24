@@ -1,0 +1,82 @@
+name: WAL-G Bucket Check
+
+# Run by hand before a wal-g bump, and when a provider's object storage changes.
+# On each provider's real storage, in a bucket it makes and deletes: back up,
+# clean up a day later, restore, first with the wal-g the db image ships, then
+# with the candidate. No servers. Red means a check failed on that provider;
+# the step summary says which. See docs/tests.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: 'wal-g release tag to compare with the shipped one'
+        required: true
+        default: v3.0.10
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: wal-g (${{ matrix.provider }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: e2e-infra
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [hetzner, digitalocean, linode, vultr, scaleway]
+    # The e2e leg's own group: its sweep deletes every citest- bucket on the
+    # provider, this check's included, so the two never run at once.
+    concurrency:
+      group: e2e-us-perf-${{ matrix.provider }}
+      cancel-in-progress: false
+    env:
+      E2E_NAMESPACE: ci
+      VC_E2E_STATE_BUCKET: ${{ vars.VC_E2E_STATE_BUCKET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          # No Actions cache beside credentials: any run on main can write it.
+          # Why: docs/decisions/2026-12-23-a-pull-request-is-blocked-only-by-its-own-change.md
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build the candidate wal-g
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          [[ "$CANDIDATE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a wal-g release tag"; exit 1; }
+          docker build --build-arg "WALG_VERSION=$CANDIDATE" -t walg-candidate docker/wal-g
+          id="$(docker create walg-candidate unused)"
+          docker cp "$id:/usr/local/bin/wal-g" "$RUNNER_TEMP/wal-g"
+          docker rm "$id"
+
+      - name: Check both versions on the provider's storage
+        env:
+          PROVIDER: ${{ matrix.provider }}
+          HETZNER_ACCESS_KEY: ${{ secrets.HETZNER_ACCESS_KEY }}
+          HETZNER_SECRET_KEY: ${{ secrets.HETZNER_SECRET_KEY }}
+          DIGITALOCEAN_ACCESS_KEY: ${{ secrets.DIGITALOCEAN_ACCESS_KEY }}
+          DIGITALOCEAN_SECRET_KEY: ${{ secrets.DIGITALOCEAN_SECRET_KEY }}
+          LINODE_ACCESS_KEY: ${{ secrets.LINODE_ACCESS_KEY }}
+          LINODE_SECRET_KEY: ${{ secrets.LINODE_SECRET_KEY }}
+          LINODE_STORAGE_REGION: ${{ secrets.LINODE_STORAGE_REGION }}
+          VULTR_ACCESS_KEY: ${{ secrets.VULTR_ACCESS_KEY }}
+          VULTR_SECRET_KEY: ${{ secrets.VULTR_SECRET_KEY }}
+          VULTR_STORAGE_REGION: ${{ secrets.VULTR_STORAGE_REGION }}
+          SCALEWAY_ACCESS_KEY: ${{ secrets.SCALEWAY_ACCESS_KEY }}
+          SCALEWAY_SECRET_KEY: ${{ secrets.SCALEWAY_SECRET_KEY }}
+        run: npx tsx tests/e2e/walg-buckets.ts --provider "$PROVIDER" --candidate "$RUNNER_TEMP/wal-g"
