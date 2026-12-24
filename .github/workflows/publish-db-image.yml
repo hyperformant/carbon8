@@ -84,6 +84,8 @@ jobs:
     permissions:
       contents: read
       packages: write   # push the per-arch digests and the multi-arch tag to ghcr
+      id-token: write       # the merge job signs its attestations keyless
+      attestations: write   # the merge job records provenance and SBOM attestations
     uses: ./.github/workflows/native-multiarch-image.yml
     with:
       name: walg
@@ -154,6 +156,8 @@ jobs:
     permissions:
       contents: read
       packages: write   # push the per-arch digests and the multi-arch tag to ghcr
+      id-token: write       # the merge job signs its attestations keyless
+      attestations: write   # the merge job records provenance and SBOM attestations
     uses: ./.github/workflows/native-multiarch-image.yml
     with:
       name: db

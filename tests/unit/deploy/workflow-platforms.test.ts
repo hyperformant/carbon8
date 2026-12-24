@@ -396,7 +396,9 @@ describe('wal-g builds natively per arch in both channels (arch audit F6)', () =
 describe('packages: write only on the jobs that publish', () => {
   // OpenSSF Token-Permissions: the workflow default is read-only, and only a
   // job that pushes to ghcr (or calls the shared workflow that does) gets
-  // packages: write. A planning job never does.
+  // packages: write. A planning job never does. A job that tags an image
+  // also signs its attestations (id-token, attestations; see
+  // image-attestations.test.ts); a per-arch build leg pushes by digest only.
   const PUBLISHING: Record<string, string[]> = {
     '.github/workflows/native-multiarch-image.yml': ['build', 'merge'],
     '.github/workflows/publish-db-image.yml': ['build-db', 'publish-walg'],
@@ -416,10 +418,11 @@ describe('packages: write only on the jobs that publish', () => {
     expect(writers).toEqual(publishing);
     for (const [id, job] of Object.entries(wf.jobs)) {
       expect(job.permissions, `${file}#${id} declares no permissions`).toBeDefined();
-      const extra = Object.keys(job.permissions ?? {}).filter(
-        (k) => !['contents', 'packages'].includes(k),
-      );
-      expect(extra, `${file}#${id} asks for more than contents/packages`).toEqual([]);
+      const attests =
+        publishing.includes(id) && !(file.endsWith('native-multiarch-image.yml') && id === 'build');
+      const allowed = ['contents', 'packages', ...(attests ? ['id-token', 'attestations'] : [])];
+      const extra = Object.keys(job.permissions ?? {}).filter((k) => !allowed.includes(k));
+      expect(extra, `${file}#${id} asks for more than ${allowed.join('/')}`).toEqual([]);
     }
   });
 });
