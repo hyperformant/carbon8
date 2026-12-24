@@ -81,10 +81,11 @@ describe('the hold rule', () => {
   };
   const file = (filename: string, status = 'modified') => ({ filename, status });
   const dep = (level: string) => ({ updateType: level && `version-update:semver-${level}` });
-  const LINTERS = '.github/lint-tools/Dockerfile';
+  /** The shipped list is empty, so these cases bring one of their own. */
+  const SAFE = 'safe.lock';
 
   /** The step's outputs for one pull request. A string is sent as it is. */
-  const outputs = (pr: { deps?: unknown; commits?: unknown; files?: unknown }) => {
+  const outputs = (pr: { deps?: unknown; commits?: unknown; files?: unknown; safe?: string }) => {
     const raw = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
     const out = join(dir, 'output');
     writeFileSync(out, '');
@@ -93,17 +94,33 @@ describe('the hold rule', () => {
       env: {
         ...process.env,
         ...decide.env,
+        SAFE_FILES: pr.safe ?? JSON.stringify([SAFE]),
         PATH: `${dir}:${process.env.PATH}`,
         GITHUB_OUTPUT: out,
         DEPS_JSON: raw(pr.deps ?? [dep('patch')]),
         COMMITS: raw(pr.commits ?? [bot]),
-        FILES: raw(pr.files ?? [file(LINTERS)]),
+        FILES: raw(pr.files ?? [file(SAFE)]),
       },
     });
     return readFileSync(out, 'utf-8');
   };
 
-  it('lets a patch or minor bump of the linter images merge', () => {
+  it('ships an empty safe list, so no bump merges itself', () => {
+    expect(decide.env?.SAFE_FILES).toBe('[]');
+    expect(outputs({ safe: '[]' })).toContain('not on the safe list');
+  });
+
+  it.each([
+    '.github/lint-tools/Dockerfile',
+    'services/observability/compose/docker-compose.yml',
+    'carbon/docker-compose.override.yml',
+    'carbon/k8s/base/redis/deployment.yaml',
+  ])('names the nightly scan when it holds the image bump in %s', (name) => {
+    expect(outputs({ files: [file(name)] })).toContain('image-scan.yml');
+    expect(outputs({ files: [file('pnpm-lock.yaml')] })).not.toContain('image-scan.yml');
+  });
+
+  it('lets a patch or minor bump of a safe file merge', () => {
     expect(outputs({})).toBe('merge=true\n');
     expect(outputs({ deps: [dep('patch'), dep('minor')] })).toBe('merge=true\n');
   });
@@ -115,7 +132,7 @@ describe('the hold rule', () => {
     ['an image', 'docker/node-runtime/Dockerfile'],
     ['a file no rule knows', 'something/new.lock'],
   ])('holds %s, alone or beside a safe file', (_, name) => {
-    for (const files of [[file(name)], [file(LINTERS), file(name)]]) {
+    for (const files of [[file(name)], [file(SAFE), file(name)]]) {
       const out = outputs({ files });
       expect(out).toContain('beside secrets');
       expect(out).not.toContain('merge=true');
@@ -140,7 +157,7 @@ describe('the hold rule', () => {
     ['a failed files read', { files: '' }],
     ['an API error body', { files: { message: 'Not Found' } }],
     ['no files', { files: [] }],
-    ['a file renamed onto a safe path', { files: [file(LINTERS, 'renamed')] }],
+    ['a file renamed onto a safe path', { files: [file(SAFE, 'renamed')] }],
   ])('holds %s', (_, pr) => {
     const out = outputs(pr);
     expect(out).toMatch(/^hold<<EOF\n(- .+\n)+EOF\n$/);

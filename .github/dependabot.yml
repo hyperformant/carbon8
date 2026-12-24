@@ -224,6 +224,11 @@ updates:
       # tag or digest move here would only break parity. images.js owns this
       # ref; docker/node-runtime has its own entry below.
       - dependency-name: ghcr.io/hyperformant/node-runtime
+      # 13.4.0 and 13.4.1 are built with a Go that has five HIGH CVEs 13.3.4
+      # does not have (CVE-2026-97044, 97048, 97049, 97050, 97053). A later
+      # release is still proposed; drop this once one that scans clean is pinned.
+      - dependency-name: grafana/grafana
+        versions: ["13.4.0", "13.4.1"]
     # commit-message is group-only for multi-ecosystem entries (set below).
     labels:
       - dependencies
@@ -238,6 +243,12 @@ updates:
       - /services/*/compose
     multi-ecosystem-group: images
     patterns: ["*"]
+    ignore:
+      # 13.4.0 and 13.4.1 are built with a Go that has five HIGH CVEs 13.3.4
+      # does not have (CVE-2026-97044, 97048, 97049, 97050, 97053). A later
+      # release is still proposed; drop this once one that scans clean is pinned.
+      - dependency-name: grafana/grafana
+        versions: ["13.4.0", "13.4.1"]
     labels:
       - dependencies
 

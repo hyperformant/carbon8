@@ -43,12 +43,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_API: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
           DEPS_JSON: ${{ steps.meta.outputs.updated-dependencies-json }}
-          # The only files whose bumps never run beside a secret: these linters
-          # run in containers with the repo mounted read-only, in jobs without
-          # secrets. carbon/ is absent on purpose. Read the decision record
-          # before adding a file:
+          # Files whose bumps may merge themselves. Empty, so every bump waits:
+          # each kind can reach a secret or an unscanned image. The record says
+          # what must change before a file is added, carbon/ included:
           # docs/decisions/2026-12-23-dependabot-bumps-wait-for-a-person.md
-          SAFE_FILES: '[".github/lint-tools/Dockerfile"]'
+          SAFE_FILES: '[]'
         run: |
           hold=''
           jq -e 'length > 0 and all(.[]; .updateType == "version-update:semver-patch" or .updateType == "version-update:semver-minor")' \
@@ -56,9 +55,12 @@ jobs:
           # fetch-metadata reads the first commit only, so a second one is unseen.
           gh api "$PR_API/commits" | jq -e 'length == 1 and .[0].author.login == "dependabot[bot]" and .[0].commit.verification.verified' \
             > /dev/null || hold+='- It is not exactly one signed commit by Dependabot.'$'\n'
-          gh api "$PR_API/files" | jq -e --argjson safe "$SAFE_FILES" \
-            'length > 0 and all(.[]; .status == "modified" and (.filename | IN($safe[])))' \
-            > /dev/null || hold+='- It changes files whose code can run beside secrets (cloud keys, the npm publish token, or the cache those jobs restore).'$'\n'
+          files=$(gh api "$PR_API/files") || files=''
+          jq -e --argjson safe "$SAFE_FILES" 'length > 0 and all(.[]; .status == "modified" and (.filename | IN($safe[])))' \
+            <<<"$files" > /dev/null || hold+='- It changes a file that is not on the safe list. A bump can run beside secrets: cloud keys, the npm publish token, or the cache those jobs restore.'$'\n'
+          if jq -e 'any(.[]; .filename | test("(^|/)Dockerfile|compose[^/]*[.]ya?ml$|/k8s/"))' <<<"$files" > /dev/null; then
+            hold+='- It changes a container image, and the vulnerability scan (image-scan.yml) runs nightly, after the merge. Scan the new image first.'$'\n'
+          fi
           if [ -z "$hold" ]; then
             echo 'merge=true' >> "$GITHUB_OUTPUT"
           else
