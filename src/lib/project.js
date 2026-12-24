@@ -284,7 +284,7 @@ export function findMissingRequiredEnv(cwd = process.cwd()) {
 /**
  * Append a section of environment variables to .env.local and .env
  *
- * @param {string} sectionName - Name for the section header (e.g., 'N8N', 'S3 STORAGE')
+ * @param {string} sectionName - Name for the section header (e.g., 'REDIS', 'S3 STORAGE')
  * @param {object} envVars - Key-value pairs to add
  * @param {string} [cwd] - Working directory (defaults to process.cwd())
  */
@@ -481,12 +481,6 @@ const PROJECT_GIT_ADD_ALLOWLIST = [
   'docker-compose.yml',
   'docker-compose.prod.yml',
   'docker-compose.override.yml',
-  'docker-compose.metabase.yml',
-  'docker-compose.metabase.prod.yml',
-  'docker-compose.metabase.override.yml',
-  'docker-compose.n8n.yml',
-  'docker-compose.n8n.prod.yml',
-  'docker-compose.n8n.override.yml',
   'docker-compose.observability.yml',
   'docker-compose.observability.prod.yml',
   'docker-compose.observability.override.yml',

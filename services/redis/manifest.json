@@ -13,7 +13,6 @@
   },
 
   "standby": {
-    "policy": "with-app-tier",
     "compose": {
       "services": ["redis"],
       "setup": []

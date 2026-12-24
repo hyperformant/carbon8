@@ -49,7 +49,7 @@ the stack up alongside the app.
 - **Namespace isolation (k8s).** Grafana, Prometheus and Loki run in a dedicated
   `carbon8-observability` namespace with default-deny ingress, so only Traefik
   and the app (for `/api/health`) can reach `grafana:3000` — not the other
-  workloads in the `carbon8` namespace (n8n/metabase/storage/…). Grafana gets a
+  workloads in the `carbon8` namespace (storage/…). Grafana gets a
   SCOPED secret/config (only `ADMIN_EMAIL`/`ADMIN_PASSWORD`/`SITE_URL`; no
   DB or storage creds cross the boundary). **Residual risk:** only a COMPROMISED
   app pod could still forge the header (its health poll is a required path) —

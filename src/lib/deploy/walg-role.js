@@ -543,12 +543,9 @@ export async function demoteK8sWalgRole({ ip, kubectl, warn }) {
  * @param {string} args.envName
  * @param {string} args.promotedIp
  * @param {string} args.detail underlying failure text
- * @param {string[]} [args.heldAtZero] compose: the primary-only add-ons the next
- *   reconcile scales back to 0, when the promoted node's wal-g role file does
- *   not read primary (standby-scale.sh reads the same file)
  * @returns {string}
  */
-export function walgRoleDegradedMessage({ path, envName, promotedIp, detail, heldAtZero = [] }) {
+export function walgRoleDegradedMessage({ path, envName, promotedIp, detail }) {
   const verify =
     path === 'compose'
       ? `ssh root@${promotedIp} 'cat /opt/<project>/${COMPOSE_WALG_ROLE_HOST_DIR}/walg-role'`
@@ -562,10 +559,6 @@ export function walgRoleDegradedMessage({ path, envName, promotedIp, detail, hel
     `\`carbon8 deploy ${envName}\`; a deploy writes the wal-g role from the now-swapped ` +
     `config and re-runs the same backup audit. There is also no base backup on the new ` +
     `timeline (a node reading standby skips the push): once the write-guard reads primary, ` +
-    `run \`carbon8 backup ${envName}\`.` +
-    (heldAtZero.length > 0
-      ? ` Until the new primary's wal-g role file reads primary, its next reconcile scales ` +
-        `${heldAtZero.join(', ')} back to 0; that deploy writes it.`
-      : '')
+    `run \`carbon8 backup ${envName}\`.`
   );
 }

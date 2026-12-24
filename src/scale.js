@@ -31,7 +31,6 @@ import { c, link } from './lib/colors.js';
 import { checkDependency, runCommand } from './lib/command.js';
 import { updateProjectConfig } from './lib/config.js';
 import { queueBootTiming } from './lib/deploy/boot-timing.js';
-import { STANDBY_SCALE_FLAG } from './lib/deploy/bundle.js';
 import { buildComposeAppImage, deliverComposeAppImage } from './lib/deploy/compose/app-image.js';
 import { collectComposeBuildArgs } from './lib/deploy/compose/build-args.js';
 import { VC_COMPOSE } from './lib/deploy/compose/command.js';
@@ -130,7 +129,6 @@ import {
   addonJobStopCmd,
   mintAttemptId,
 } from './lib/services/addon-start.js';
-import { enabledAddonNames } from './lib/services/standby-policy.js';
 import { composeFloor, haStandbyType, notInCatalog } from './lib/sizing.js';
 import { sshKeyPathFor, sshKubectl, sshRun, sshRunScript } from './lib/ssh.js';
 import { cordonArgv, drainArgv, uncordonArgv } from './lib/update/execute.js';
@@ -879,8 +877,6 @@ async function finishComposeCutover(ctx, { server, newIp, label, done, pushBase,
     // the next warm deploy, systemd start or reboot recreated the whole stack
     // again), and reading the set back out of reconcile.sh was its stopgap.
     // vc-compose adds the replication overlay when the node has it.
-    // STANDBY_SCALE_FLAG keeps primary-only add-ons at zero when the node's
-    // wal-g role file says standby, the same fragment reconcile.sh's up runs.
     s.start('Recreating all services after restore...');
     await sshRunScript(
       newIp,
@@ -889,7 +885,7 @@ async function finishComposeCutover(ctx, { server, newIp, label, done, pushBase,
         // An add-on job (reconcile.sh started it) must not be mid compose
         // operation while the whole stack is recreated: stop it first.
         `if [ -f ${ADDON_JOB_SCRIPT} ]; then sh ${ADDON_JOB_SCRIPT} stop; fi; ` +
-        `${VC_COMPOSE} up -d --force-recreate ${STANDBY_SCALE_FLAG} 2>&1`,
+        `${VC_COMPOSE} up -d --force-recreate 2>&1`,
       { timeout: 600_000 },
     );
     s.stop('All services running');
@@ -1440,8 +1436,6 @@ async function prepareReplacementServer(ctx, server, newServerId, s, { backupS3 
       domain,
       image: oldAppImage || `${projectName}:latest`,
       observability: services.observability,
-      n8n: services.n8n,
-      metabase: services.metabase,
       redis: services.redis,
       // Replay every env var the old server had. renderBundle's existing
       // envOverrides path overlays these onto the project-local `.env`
@@ -1656,7 +1650,6 @@ async function scaleServers(ctx) {
     environment,
     sshKeyPath,
     domain,
-    services,
     apiToken,
     targetServers,
   } = ctx;
@@ -1707,11 +1700,6 @@ async function scaleServers(ctx) {
   // a refused credential, leaves nothing to delete (scalePreflight).
   const preflight = await scalePreflight(ctx);
 
-  // The writers the fence stops: the app and the enabled primary-only add-ons.
-  const addonNames = enabledAddonNames({
-    ...envConfig,
-    services: { ...(envConfig.services ?? {}), ...(services ?? {}) },
-  });
   // The standby arm waits on this: the new primary, once it serves.
   const primaryReady = primaryTarget && standbyTarget ? Promise.withResolvers() : null;
   // The standby arm may never await it (it failed first); no unhandled rejection.
@@ -1751,7 +1739,6 @@ async function scaleServers(ctx) {
           ip: server.ip,
           sshKeyPath,
           projectName,
-          services: addonNames,
         }),
       );
       s.stop(`Writes paused on ${label}; WAL archived through ${cutover.switchWal}`);

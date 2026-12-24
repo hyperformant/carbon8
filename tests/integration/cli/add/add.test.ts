@@ -134,12 +134,17 @@ describe('carbon8 add', () => {
     it('multi-feature add handles each feature in turn', () => {
       // One offered and one parked: the offered one installs, the parked one
       // is refused, and the run fails because one could not be added.
-      const r = runCli('add', ['redis', 'n8n', '-y'], { cwd: project, timeoutMs: 30_000 });
+      const r = runCli('add', ['redis', 'observability', '-y'], {
+        cwd: project,
+        timeoutMs: 30_000,
+      });
       expect(r.exitCode).not.toBe(0);
-      expect(`${r.stdout}\n${r.stderr}`).toContain('"n8n" is not available in this release');
+      expect(`${r.stdout}\n${r.stderr}`).toContain(
+        '"observability" is not available in this release',
+      );
       const m = readManifest(project);
       expect(m.services?.redis).toBeDefined();
-      expect(m.services?.n8n).toBeUndefined();
+      expect(m.services?.observability).toBeUndefined();
     });
 
     it('idempotent — second add of the same feature succeeds without error', () => {
@@ -164,28 +169,25 @@ describe('carbon8 add', () => {
     // Parked add-ons still ship under services/ (parked, not deleted) but are
     // refused by `add`. Guards the MVP freeze: re-listing them in LOCAL_FEATURES
     // without re-marking `status: 'parked'` would re-expose installs here.
-    it.each(['n8n', 'metabase', 'observability'])(
-      'refuses to add %s and records nothing',
-      (feature) => {
-        const r = runCli('add', [feature, '-y'], { cwd: project, timeoutMs: 30_000 });
-        expect(r.exitCode).not.toBe(0);
-        expect(`${r.stdout}\n${r.stderr}`).toContain('not available in this release');
-        // Nothing recorded in the manifest and no compose overlay written:
-        // the refusal happens before any file install.
-        const m = readManifest(project);
-        expect(m.services?.[feature]).toBeUndefined();
-        expect(existsSync(join(project, `docker-compose.${feature}.yml`))).toBe(false);
-      },
-    );
+    it.each(['observability'])('refuses to add %s and records nothing', (feature) => {
+      const r = runCli('add', [feature, '-y'], { cwd: project, timeoutMs: 30_000 });
+      expect(r.exitCode).not.toBe(0);
+      expect(`${r.stdout}\n${r.stderr}`).toContain('not available in this release');
+      // Nothing recorded in the manifest and no compose overlay written:
+      // the refusal happens before any file install.
+      const m = readManifest(project);
+      expect(m.services?.[feature]).toBeUndefined();
+      expect(existsSync(join(project, `docker-compose.${feature}.yml`))).toBe(false);
+    });
 
     it('neither the off-TTY hint nor a typo suggestion names a parked feature', () => {
       const offTty = runCli('add', [], { cwd: project });
       assertExitWith(offTty, 1, 'redis');
-      const typo = runCli('add', ['n8', '-y'], { cwd: project, timeoutMs: 30_000 });
+      const typo = runCli('add', ['observabilty', '-y'], { cwd: project, timeoutMs: 30_000 });
       expect(typo.exitCode).not.toBe(0);
       for (const r of [offTty, typo]) {
         const out = `${r.stdout}\n${r.stderr}`;
-        expect(out).not.toMatch(/n8n|metabase/i);
+        expect(out).not.toMatch(/observability/i);
       }
     });
 

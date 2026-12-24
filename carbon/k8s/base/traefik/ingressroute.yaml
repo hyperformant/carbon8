@@ -22,7 +22,7 @@ spec:
       middlewares:
         - name: internal-only
         - name: security-headers
-    # Main application routes
+    # Main application routes, behind the per-client edge limits
     - match: PathPrefix(`/`)
       kind: Rule
       priority: 1
@@ -30,6 +30,8 @@ spec:
         - name: app
           port: 3000
       middlewares:
+        - name: edge-in-flight
+        - name: edge-rate-limit
         - name: security-headers
   tls:
     secretName: carbon8-tls

@@ -19,7 +19,6 @@
   },
 
   "standby": {
-    "policy": "with-app-tier",
     "compose": {
       "services": ["prometheus", "grafana", "loki", "alloy", "postgres-exporter"],
       "setup": []

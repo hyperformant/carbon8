@@ -465,13 +465,10 @@ describe('compose-ha abort backend', () => {
     });
   });
 
-  it('starts the declared writers on the old primary: the app plus the enabled primary-only add-ons', async () => {
-    const withAddons = make({ START_DONE: 'START_DONE' }, {}, journalEnv({ n8n: true }));
-    await expect(withAddons.backend.startPrimaryWriters()).resolves.toBe(true);
-    expect(withAddons.commands[0].ip).toBe('10.0.0.1');
-    expect(withAddons.commands[0].command).toMatch(/in myapp-app myapp-n8n;/);
+  it('starts the writer on the old primary: the app', async () => {
     const bare = make({ START_DONE: 'START_DONE' });
-    await bare.backend.startPrimaryWriters();
+    await expect(bare.backend.startPrimaryWriters()).resolves.toBe(true);
+    expect(bare.commands[0].ip).toBe('10.0.0.1');
     expect(bare.commands[0].command).toMatch(/in myapp-app;/);
   });
 });

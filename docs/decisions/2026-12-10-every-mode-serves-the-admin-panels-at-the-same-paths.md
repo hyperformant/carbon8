@@ -52,3 +52,5 @@ un-parked, so the change meets the three conditions above),
 `tests/integration/docker/traefik-file-routes.test.ts` (a real Traefik on the
 rendered routes: ForwardAuth on every panel, the strip rules, the dashboard
 under `/admin/traefik`, `/api/*` always the app).
+
+Superseded in part 2026-12-22: the n8n and Metabase add-ons are removed, so condition (c) is moot and observability is the one parked panel add-on.

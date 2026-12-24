@@ -19,12 +19,7 @@ import * as p from '@clack/prompts';
 import { resolvePair } from '../cli/resolve-primary.js';
 import { providerFor } from '../providers/index.js';
 import { hasSentinelLine } from '../remote-sentinel.js';
-import {
-  composeWriterServices,
-  declaredAddonNames,
-  enabledAddonNames,
-  k8sStandbyZeroedWorkloads,
-} from '../services/standby-policy.js';
+import { declaredAddonNames, k8sStandbyZeroedWorkloads } from '../services/standby-policy.js';
 import { sshKeyPathFor, sshKubectl } from '../ssh.js';
 import { sshRun as composeSshRun } from './compose/index.js';
 import { dbExecArgv } from './db-workload.js';
@@ -660,11 +655,6 @@ async function backendFor(tier, { projectName, sshKeyPath, deps, envConfig }) {
       attachRefusals: attachRefusalsOf(providerFor(envConfig)),
     });
   }
-  if (!envConfig) {
-    throw new Error(
-      'retired fence: the compose tier needs envConfig, whose enabled add-ons name the writers to fence',
-    );
-  }
   const psqlFor = deps.psql || (await tierPsqlFor(tier, { sshKeyPath, projectName }));
   return composeBackend({
     run: deps.run ?? ((ip, command, opts) => composeSshRun(ip, sshKeyPath, command, opts)),
@@ -673,7 +663,7 @@ async function backendFor(tier, { projectName, sshKeyPath, deps, envConfig }) {
     sshKeyPath,
     zeroWorkloads: deps.zeroWorkloads,
     demoteWalgRole: deps.demoteWalgRole,
-    writerServices: composeWriterServices(enabledAddonNames(envConfig)),
+    writerServices: ['app'],
   });
 }
 
@@ -691,7 +681,7 @@ async function backendFor(tier, { projectName, sshKeyPath, deps, envConfig }) {
  * @param {string} args.ip
  * @param {string} args.projectName
  * @param {string} args.sshKeyPath
- * @param {object} [args.envConfig] the env config, whose enabled add-ons name the compose writers
+ * @param {object} [args.envConfig] the env config (the k8s provider's attach refusals)
  * @param {object} [args.deps] kubectl / run / psql / zeroWorkloads / demoteWalgRole seams
  * @returns {Promise<{ reachable: boolean, fenced: boolean, wrote: string[], missing: string[], walBytes: number|null }>}
  */

@@ -19,7 +19,7 @@ describe('single-origin routing: compose prod', () => {
   // The compose file and the routes the deploy renders, every add-on on.
   const rendered = renderTraefikRoutes({
     domain: 'example.com',
-    features: { observability: true, n8n: true, metabase: true },
+    features: { observability: true },
   });
   const compose = read('carbon/docker-compose.prod.yml') + rendered;
   const routers = JSON.parse(rendered.replace(/^#.*$/gm, '')).http.routers;

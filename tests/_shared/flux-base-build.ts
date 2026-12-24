@@ -36,7 +36,7 @@ function createdBase(into: string) {
  * Every add-on `carbon8 add` wires into k8s/base (it declares a
  * kustomization entry), with the directory it lands in under base/.
  */
-export const BASE_ADDONS = readdirSync(SERVICES).flatMap((name) => {
+const BASE_ADDONS = readdirSync(SERVICES).flatMap((name) => {
   const manifest = join(SERVICES, name, 'manifest.json');
   let parsed: Doc;
   try {

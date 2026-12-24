@@ -121,6 +121,32 @@ updates:
       all-actions:
         patterns: ["*"]
 
+  # The generated project's workflow (carbon/.github/workflows), pinned by
+  # commit like ours. Its PR is red until the new file's checksum is added to
+  # src/lib/shipped-workflows.js (the test names it). No majors: nothing here
+  # runs that workflow, so a major is a change a person tries first.
+  # Why: docs/decisions/2026-12-23-bundled-services-supply-chain-and-ci.md
+  - package-ecosystem: github-actions
+    directory: /carbon
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Chicago
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: chore(template-ci-deps)
+      include: scope
+    labels:
+      - dependencies
+      - template
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      template-actions:
+        patterns: ["*"]
+
   # Docker image digests. Every image ref this repo ships is pinned as
   # `name:tag@sha256:<index digest>` (tests/unit/deploy/image-digest-census.test.ts
   # fails on one that is not); these entries keep the digests moving when
@@ -131,7 +157,7 @@ updates:
   #      cleanly. Dockerfiles, Kubernetes manifests (the docker ecosystem reads
   #      `image:` in YAML that has apiVersion + kind) and compose files land in
   #      ONE PR, so an image used in both compose and k8s (traefik, grafana,
-  #      loki, prometheus, n8n, metabase, redis) moves in both at once; the
+  #      loki, prometheus, redis) moves in both at once; the
   #      census also fails when their tags differ.
   #   2. `js-pins`: .github/image-pins/Dockerfile, the never-built mirror of
   #      the Docker Hub pins still held in JS constants (diagnose probes,
@@ -165,7 +191,7 @@ updates:
   # publish-images.yml on every run), and the project's own
   # app image and our own db / carbon-autoscaler / node-runtime images
   # (published by this repo's workflows; see the census allowlist). Compose overlays named
-  # docker-compose.<a>.<b>.yml (e.g. docker-compose.n8n.prod.yml) do not match
+  # docker-compose.<a>.<b>.yml (e.g. docker-compose.redis.prod.yml) do not match
   # Dependabot's compose filename pattern; they carry no images, and the
   # census fails if one ever gains an `image:` line.
   - package-ecosystem: docker

@@ -44,29 +44,29 @@ describe('deriveScaleUpList', () => {
   });
 
   it('lists each add-on after the app at its manifest replica count, the autoscaler last', () => {
-    const manifest = (name: string) => readRepoFile(`services/${name}/k8s/deployment.yaml`);
+    const redis = readRepoFile('carbon/k8s/base/redis/deployment.yaml');
     const list = deriveScaleUpList({
       appManifestText,
       addons: [
         {
           name: 'redis',
           namespace: 'carbon8',
-          manifestText: readRepoFile('carbon/k8s/base/redis/deployment.yaml'),
+          manifestText: redis,
         },
         {
-          name: 'n8n',
+          name: 'worker',
           namespace: 'carbon8',
-          manifestText: manifest('n8n').replace(/^spec:\n/m, 'spec:\n  replicas: 3\n'),
+          manifestText: redis.replace(/^spec:\n/m, 'spec:\n  replicas: 3\n'),
         },
-        { name: 'metabase', namespace: 'carbon8', manifestText: 'kind: Deployment\n' },
+        { name: 'jobs', namespace: 'carbon8', manifestText: 'kind: Deployment\n' },
       ],
     });
     expect(list).toEqual([
       { name: 'app', namespace: 'carbon8', replicas: 2 },
       { name: 'redis', namespace: 'carbon8', replicas: 1, addon: true },
-      { name: 'n8n', namespace: 'carbon8', replicas: 3, addon: true },
+      { name: 'worker', namespace: 'carbon8', replicas: 3, addon: true },
       // No replicas line: one, the Deployment default.
-      { name: 'metabase', namespace: 'carbon8', replicas: 1, addon: true },
+      { name: 'jobs', namespace: 'carbon8', replicas: 1, addon: true },
       { name: 'cluster-autoscaler', namespace: 'kube-system', replicas: 1 },
     ]);
   });
@@ -89,18 +89,13 @@ describe('failoverAddonManifests', () => {
     withProject(
       {
         observability: null,
-        n8n: 'spec:\n  replicas: 1\n',
         redis: 'spec:\n  replicas: 1\n',
       },
       (dir) => {
         const entries = failoverAddonManifests(dir);
-        expect(entries.map((e) => [e.name, e.namespace])).toEqual([
-          ['n8n', 'carbon8'],
-          ['redis', 'carbon8'],
-        ]);
+        expect(entries.map((e) => [e.name, e.namespace])).toEqual([['redis', 'carbon8']]);
         expect(deriveScaleUpList({ appManifestText, addons: entries }).map((e) => e.name)).toEqual([
           'app',
-          'n8n',
           'redis',
           'cluster-autoscaler',
         ]);
@@ -109,9 +104,9 @@ describe('failoverAddonManifests', () => {
   });
 
   it('a missing add-on manifest fails naming the add-on, not a raw ENOENT', () => {
-    withProject({ metabase: null }, (dir) => {
+    withProject({ redis: null }, (dir) => {
       expect(() => failoverAddonManifests(dir)).toThrow(
-        /the metabase add-on has no k8s\/base\/metabase\/deployment\.yaml/,
+        /the redis add-on has no k8s\/base\/redis\/deployment\.yaml/,
       );
     });
   });

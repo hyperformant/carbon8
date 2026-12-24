@@ -1749,8 +1749,6 @@ export async function executeDeployment(args, gatheredConfig) {
     environment,
     image: imageRef,
     observability: services.observability,
-    n8n: services.n8n,
-    metabase: services.metabase,
     redis: services.redis,
     s3: s3Config,
     // wal-g and the TLS snapshot on the server reach the backups bucket at

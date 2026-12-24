@@ -67,7 +67,7 @@ function getPortEnvVars() {
 function runServiceDbInit(manifest, { all, verbose }) {
   let serviceNames;
   if (all) {
-    // Extract service names from compose file names: docker-compose.metabase.yml → metabase
+    // Extract service names from compose file names: docker-compose.redis.yml → redis
     serviceNames = discoverOptionalServices().map((f) => f.replace('docker-compose.', '').replace('.yml', ''));
   } else {
     serviceNames = getEnabledServices(manifest);
@@ -138,8 +138,8 @@ const portEnv = getPortEnvVars();
 const buildEnv = { BUILDX_BUILDER: process.env.BUILDX_BUILDER || 'default' };
 const execOpts = { stdio: 'inherit', env: { ...process.env, ...portEnv, ...buildEnv } };
 
-// Check if any optional services (metabase, n8n, observability, etc.) are enabled.
-// These can have slow health checks (e.g. Metabase JVM takes 2-4 min), so we start
+// Check if any optional services (observability, redis) are enabled.
+// These can have slow health checks (Grafana migrates before it answers), so we start
 // the core services first with --wait, then launch optional services in the
 // background without blocking.
 const hasOptionalServices = args.all || getEnabledServices(manifest).length > 0;

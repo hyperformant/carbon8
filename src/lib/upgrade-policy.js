@@ -51,8 +51,6 @@ const SAFE_PATTERNS = [
   // Docker would mount an empty directory there and the local S3 would not
   // start.
   'volumes/s3/**',
-  // The n8n addon's hook and setup scripts docker-compose.n8n.yml mounts.
-  'volumes/n8n/**',
   'AGENTS.md',
   'CLAUDE.md',
   'PRODUCTION.md',
@@ -90,14 +88,10 @@ const SAFE_PATTERNS = [
 // - wal-archive.sh is the archive_command: an old copy reads the
 //   WALG_S3_PREFIX the merged docker-compose.yml no longer sets
 //   (WALG_S3_PREFIX_BASE now) and archives nothing.
-// - metabase-init.sh / n8n-init.sh are the addons' initdb scripts their
-//   (safe) compose files mount.
 const SAFE_DESPITE_NEVER = [
   'volumes/db/db-guard.sh',
   'volumes/db/walg-env.sh',
   'volumes/db/wal-archive.sh',
-  'volumes/db/metabase-init.sh',
-  'volumes/db/n8n-init.sh',
 ];
 
 // Files that always require user review
