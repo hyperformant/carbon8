@@ -555,6 +555,28 @@ cleanup.
 Implementation: `carbon/src/server/middleware/requireAal2.ts`,
 `carbon/src/server/lib/mfa-settings.ts`, `carbon/src/server/auth/assurance.ts`.
 
+### Content Security Policy
+
+The app sends one CSP in production, on every response, from
+`carbon/src/server/lib/csp.ts`. Traefik sets none in any mode, so compose
+and k8s serve the same policy. Local development has none: Vite serves the
+page there and adds inline scripts of its own for hot reload.
+
+`script-src` has no `'unsafe-inline'`, no nonce and no hash (OWASP ASVS 5.0
+V3). The app serves no inline script, so a script or event handler that
+reaches a page through an injection never runs. JSON-LD is a data block, not
+a script, and needs no allowance. To add a script, put it in a file; for
+another origin, add that origin in `buildCsp`.
+
+`style-src` keeps `'unsafe-inline'`: `index.html`, the charts and UI
+libraries write inline styles.
+
+A proxy that writes inline scripts into your pages (Cloudflare's Rocket
+Loader or JavaScript detections, when its proxy is on) has them blocked.
+Cloudflare Web Analytics loads from a file and is allowed.
+
+Why: [decisions/2026-12-23-no-inline-scripts-in-the-csp.md](./decisions/2026-12-23-no-inline-scripts-in-the-csp.md).
+
 ### Security audit log and owner alerts
 
 OWASP ASVS 5.0 V16 (security logging) and V6 (tell users about changes to

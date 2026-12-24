@@ -12,7 +12,7 @@ import { startDatabase } from './db/startup';
 import { startHostMaintenanceEmails } from './jobs/host-maintenance-email';
 import { startSecurityAlerts } from './jobs/security-alert-email';
 import { clientSettingsFromEnv } from './lib/client-settings';
-import { buildConnectSrc } from './lib/csp';
+import { buildCsp } from './lib/csp';
 import { isApiDocsEnabled } from './lib/docs-settings';
 import { env } from './lib/env';
 import { handleAppError } from './lib/errors';
@@ -71,39 +71,18 @@ app.onError(handleAppError);
 // (carbon8.dev, 2026-08-23: 0 visitors under a perfectly rendered tag).
 const plausibleOrigin = clientSettingsFromEnv(process.env).plausible?.origin ?? null;
 
-// Cloudflare Turnstile's script and widget frame, only while it is set up.
-const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
-
 // Security headers (X-Content-Type-Options, X-Frame-Options, etc.)
 app.use(
   '*',
   secureHeaders({
     contentSecurityPolicy:
       process.env.NODE_ENV === 'production'
-        ? {
-            defaultSrc: ["'self'"],
-            scriptSrc: [
-              "'self'",
-              "'unsafe-inline'",
-              'https://static.cloudflareinsights.com',
-              ...(plausibleOrigin ? [plausibleOrigin] : []),
-              ...(turnstileSiteKey ? [TURNSTILE_ORIGIN] : []),
-            ],
-            styleSrc: ["'self'", "'unsafe-inline'"],
-            imgSrc: ["'self'", 'data:', 'https:'],
-            // 'self' + SITE_URL, analytics, and the S3 endpoint origin (the
-            // browser PUTs uploads straight to the presigned URL).
-            connectSrc: buildConnectSrc({
-              siteUrl: env.SITE_URL,
-              s3Endpoint: env.S3_ENDPOINT,
-              plausibleOrigin,
-            }),
-            fontSrc: ["'self'", 'data:'],
-            objectSrc: ["'none'"],
-            // The Turnstile widget is an iframe (default-src 'self' otherwise).
-            ...(turnstileSiteKey ? { frameSrc: ["'self'", TURNSTILE_ORIGIN] } : {}),
-            frameAncestors: ["'none'"],
-          }
+        ? buildCsp({
+            siteUrl: env.SITE_URL,
+            s3Endpoint: env.S3_ENDPOINT,
+            plausibleOrigin,
+            turnstile: Boolean(turnstileSiteKey),
+          })
         : undefined,
     // HSTS: Force HTTPS for 1 year, include subdomains (production only)
     strictTransportSecurity:
