@@ -16,7 +16,7 @@
 # natively, never under QEMU. The build stage still runs on $BUILDPLATFORM
 # with GOARCH from TARGETARCH, so a local cross-platform build keeps the
 # `go build` itself emulation-free.
-FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine3.24@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
 RUN apk add --no-cache git
 ARG WALG_VERSION=v3.0.9
 RUN git clone --depth 1 --branch "${WALG_VERSION}" https://github.com/wal-g/wal-g.git /src
@@ -34,7 +34,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} GOEXPERIMENT=jsonv2 \
 # above runs on BUILDPLATFORM and may have cross-compiled, so the exec has
 # to happen in a TARGETPLATFORM stage. A wrong-arch or dynamically-linked
 # binary fails HERE, in the build — not silently in archive_command later.
-FROM alpine:3.24.4@sha256:93b41ef40b1677fce8fcc64ff4af09daddfacf5040afde618bc46c1e2d1cc7d4 AS smoke
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS smoke
 COPY --from=build /out/wal-g /usr/local/bin/wal-g
 RUN wal-g --version
 
