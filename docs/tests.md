@@ -11,9 +11,9 @@ Carbon8's test suite is organized into 4 tiers. Each tier has a one-sentence def
 | **loadtest** | Performance benchmarks against a deployed instance. | No (target is) | No | `pnpm test:loadtest` |
 | **e2e** | REAL_INFRA against a real cloud (any registered provider: Hetzner, DigitalOcean, Linode, Vultr, Scaleway). Real money, real DNS, full deploy / destroy / scale / restore matrix. | **Yes** | Yes | `pnpm test:e2e` |
 
-`unit` + `integration` run on every push. `loadtest` is on-demand against a running target. `e2e` requires `REAL_INFRA=true` and credentials in `tests/.env.e2e` (gitignored; copy `tests/.env.e2e.example` and fill in the values you need; real shell/CI env vars still win over the file).
+`unit` + `integration` run in CI on every push to a pull request or to main, each split into two parallel shards (`vitest --shard`) behind one required check. The pre-push hook runs only the unit tests related to the change. `loadtest` is on-demand against a running target. `e2e` requires `REAL_INFRA=true` and credentials in `tests/.env.e2e` (gitignored; copy `tests/.env.e2e.example` and fill in the values you need; real shell/CI env vars still win over the file).
 
-**What gates a release:** the `Test Suite` workflow (unit + integration + lint + the template job, which runs the template's tests in a project `carbon8 create` made from the commit); semantic-release fires on its success. **e2e is NOT a release gate**; it runs manually via `workflow_dispatch` (see below), so "e2e green on real infra" is a point-in-time result, not a property of every published version. Restore any "all green" claim only after a fresh full-matrix record run on the shipping commit.
+**What gates a release:** the `Test Suite` workflow (unit + integration + lint + the template job, which runs the template's tests in a project `carbon8 create` made from the commit); the manually dispatched Release workflow refuses a commit without a green full run. **e2e is NOT a release gate**; it runs manually via `workflow_dispatch` (see below), so "e2e green on real infra" is a point-in-time result, not a property of every published version. Restore any "all green" claim only after a fresh full-matrix record run on the shipping commit.
 
 ## Integration sub-trees
 
@@ -304,7 +304,8 @@ claim is deleted.** arm64 was resolved by deleting the claim (amd64-only,
 `tests/unit/e2e/supported-tiers-scenario-coverage.test.ts` (every
 `Provider.SUPPORTED_TIERS` entry has a runnable e2e scenario, and vice versa).
 The `engines.node` floor is executed by `test.yml`'s **`engines-min`** job, which runs
-unit + integration on exactly that version. It is needed because `.nvmrc` holds a bare
+unit + integration on exactly that version: nightly, on Dependabot's pull requests and
+on demand. It is needed because `.nvmrc` holds a bare
 *major*: every other leg floats on the newest release of the line, so the floor the
 package advertises was itself unexercised. The escape above ("new tests crashed on the
 project's own minimum Node") is what that gap looks like. The leg is pinned two-way to

@@ -2,9 +2,10 @@
 
 # Pre-push hook to catch CI failures before pushing
 #
-# Runs lint + unit tests (about 3.5 minutes). The integration tier (about
-# 5 minutes more) runs in CI, where "Integration Tests" is a required check;
-# run it here first with `pnpm test:prepush` when a change touches it.
+# Runs lint + the unit tests that import a file changed since origin/main.
+# A census test reads files from disk instead of importing them, so it is not
+# selected here. CI runs every unit and integration test as required checks;
+# `pnpm test:prepush` runs them all locally.
 #
 # To skip: git push --no-verify
 
@@ -33,7 +34,7 @@ echo "Running pre-push checks..."
 echo ""
 
 pnpm lint || exit 1
-pnpm test:unit || exit 1
+pnpm exec vitest run --project unit --changed origin/main --passWithNoTests || exit 1
 
 echo ""
 echo "All pre-push checks passed."

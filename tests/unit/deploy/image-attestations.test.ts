@@ -51,6 +51,7 @@ describe('published image attestations', () => {
     expect(publishing.map((p) => p.id).sort()).toEqual([
       'native-multiarch-image.yml#merge',
       'publish-images.yml#publish',
+      'publish-images.yml#publish-netprobe',
     ]);
     expect(callers.length).toBeGreaterThanOrEqual(3);
   });

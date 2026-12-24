@@ -14,7 +14,7 @@ Carbon8 has four test tiers; only the first three are addressed here. Pick the n
 | **loadtest** | Performance benchmarks against a deployed target. | varies | `pnpm test:loadtest` |
 | **e2e** | REAL_INFRA on a real provider (Hetzner, DigitalOcean, Linode, Vultr or Scaleway) — see [[running-e2e-matrix]]. | 30 min – 3 hr | `pnpm test:e2e:batch` |
 
-`pnpm test` runs unit + integration + loadtest (everything except e2e, which is gated by `REAL_INFRA=true`). `pnpm test:prepush` runs `lint + unit + integration`. The git hooks run less: pre-commit is lint only, pre-push is lint + unit, and the integration tier is gated by CI.
+`pnpm test` runs unit + integration + loadtest (everything except e2e, which is gated by `REAL_INFRA=true`). `pnpm test:prepush` runs `lint + unit + integration`. The git hooks run less: pre-commit is lint only, pre-push is lint + the unit tests related to the change (`vitest --changed origin/main`), and CI gates the full unit and integration tiers.
 
 ## Pick the right tier
 
@@ -94,7 +94,7 @@ A regression test for the bug you just fixed is the floor, not the goal. Before 
 ## Coverage and CI
 
 - `pnpm test:coverage` — V8 coverage over `src/**/*.js`. **Informational only:** there are no thresholds and nothing in `.github/workflows` runs `--coverage`, so a coverage regression cannot fail a build. If you want a real gate, add thresholds in `vitest.config.ts` *and* wire `--coverage` into CI in the same change.
-- **CI runs `pnpm test:unit` and `pnpm test:integration` directly** (`.github/workflows/test.yml`). There is no separate CI script: the junit reporter switches on by itself when `CI` is set, via `reporters:` in `vitest.config.ts`.
+- **CI runs `pnpm test:unit` and `pnpm test:integration` directly**, two shards each (`.github/workflows/test.yml`). There is no separate CI script: the junit reporter switches on by itself when `CI` is set, via `reporters:` in `vitest.config.ts`.
 
 ## What this skill does not cover
 

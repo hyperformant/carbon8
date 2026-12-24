@@ -1,5 +1,9 @@
 # 2026-12-02: The commit hook lints only, the push hook stops at unit, and CI drops repeated work (#650)
 
+**Replaced in part by** [2026-12-23](2026-12-23-pull-requests-merge-themselves-on-sharded-ci.md):
+the push hook runs related unit tests only, runs on main cancel, and
+`engines-min` runs nightly instead of on pushes to main.
+
 The pre-commit hook runs `pnpm lint` and nothing else; the pre-push hook runs
 lint and the unit tier, and the integration tier is left to CI's required
 check. In `test.yml` a new push to a pull request cancels that pull request's

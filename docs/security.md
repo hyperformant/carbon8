@@ -412,7 +412,7 @@ Details and what tightening it would take: `docker/postgres-walg/README.md`.
 
 ### Verifying published images
 
-Every image this repo builds and publishes to `ghcr.io/hyperformant` (`postgres`, `postgres-dev`, `wal-g`, `node-runtime`, `carbon-autoscaler`) carries two attestations, signed keyless through Sigstore by the GitHub Actions run that built it and stored beside the image: build provenance (which workflow, commit and run made it) and an SPDX SBOM (what is inside). Multi-arch images are attested on their index digest, the digest every pinned ref in `src/lib/images.js` carries.
+Every image this repo builds and publishes to `ghcr.io/hyperformant` (`postgres`, `postgres-dev`, `wal-g`, `node-runtime`, `carbon-autoscaler`, `netprobe`) carries two attestations, signed keyless through Sigstore by the GitHub Actions run that built it and stored beside the image: build provenance (which workflow, commit and run made it) and an SPDX SBOM (what is inside). Multi-arch images are attested on their index digest, the digest every pinned ref in `src/lib/images.js` carries.
 
 Check an image before you trust it:
 
