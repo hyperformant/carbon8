@@ -34,9 +34,11 @@ const WORKFLOWS = [
   join('.github', 'workflows', 'ci-failure-issue.yml'),
   join('.github', 'workflows', 'codeql.yml'),
   join('.github', 'workflows', 'dependabot-auto-merge.yml'),
+  join('.github', 'workflows', 'dependency-audit.yml'),
   join('.github', 'workflows', 'docker-newest.yml'),
   join('.github', 'workflows', 'e2e-residue-audit.yml'),
   join('.github', 'workflows', 'e2e-us-perf.yml'),
+  join('.github', 'workflows', 'image-scan.yml'),
   join('.github', 'workflows', 'mirror-images.yml'),
   join('.github', 'workflows', 'native-multiarch-image.yml'),
   join('.github', 'workflows', 'publish-db-image-dev.yml'),
@@ -121,6 +123,7 @@ const NODE_DOCKERFILES = [
 const NON_NODE_DOCKERFILES = [
   join('docker', 'postgres-walg', 'Dockerfile'),
   join('docker', 'wal-g', 'Dockerfile'),
+  join('docker', 'netprobe', 'Dockerfile'),
   join('.github', 'image-pins', 'Dockerfile'),
   join('.github', 'lint-tools', 'Dockerfile'),
 ];

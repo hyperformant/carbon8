@@ -51,6 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           fetch-depth: 0   # the input-commit lookup and the main merge-base need history
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -104,6 +105,8 @@ jobs:
     permissions:
       contents: read
       packages: write   # push the wal-g digests and its walg-<sha> tag into postgres-dev
+      id-token: write       # the merge job signs its attestations keyless
+      attestations: write   # the merge job records provenance and SBOM attestations
     uses: ./.github/workflows/native-multiarch-image.yml
     with:
       name: walg-dev
@@ -125,6 +128,8 @@ jobs:
     permissions:
       contents: read
       packages: write   # push the per-arch digests and the dev tag to postgres-dev
+      id-token: write       # the merge job signs its attestations keyless
+      attestations: write   # the merge job records provenance and SBOM attestations
     uses: ./.github/workflows/native-multiarch-image.yml
     with:
       name: db-dev

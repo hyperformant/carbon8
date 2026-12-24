@@ -27,7 +27,7 @@ function templatePlaceholders(source: string): string[] {
 }
 
 const CSI_URL =
-  'https://github.com/linode/linode-blockstorage-csi-driver/releases/download/v1.1.5/linode-blockstorage-csi-driver-v1.1.5.yaml';
+  'https://github.com/linode/linode-blockstorage-csi-driver/releases/download/v1.1.7/linode-blockstorage-csi-driver-v1.1.7.yaml';
 
 const roles = [
   ['master', masterVars, (v: typeof masterVars) => LinodeProvider.getK8sMasterUserData(v)],

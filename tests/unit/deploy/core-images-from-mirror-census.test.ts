@@ -32,7 +32,7 @@ import {
   DB_IMAGE,
   DEV_DB_IMAGE,
   DIAG_BUSYBOX_IMAGE,
-  DIAG_NETSHOOT_IMAGE,
+  DIAG_NETPROBE_IMAGE,
   DOCKERHUB_MIRRORS,
   DOCKERHUB_UPSTREAM_REGISTRY,
   dockerSocketProxyImageRef,
@@ -74,16 +74,19 @@ const ALLOWLIST: Record<string, string> = {
   // `carbon8 diagnose` probe pods: run by hand against a sick cluster,
   // never on the deploy path.
   [DIAG_BUSYBOX_IMAGE]: 'diagnose-only probe',
-  [DIAG_NETSHOOT_IMAGE]: 'diagnose-only probe',
   // Runs on the operator's machine (the arm64 binfmt hint), never a server.
   [BINFMT_IMAGE]: 'operator-local binfmt hint',
 };
 
 /** This repo's own images: published by our workflows, not mirrors. */
 const OWN_PACKAGES = new Set(
-  [DB_IMAGE, DEV_DB_IMAGE, CARBON_AUTOSCALER_IMAGE, NODE_RUNTIME_IMAGE.split(/[:@]/)[0]].map((r) =>
-    r.slice(MIRROR_PREFIX.length),
-  ),
+  [
+    DB_IMAGE,
+    DEV_DB_IMAGE,
+    CARBON_AUTOSCALER_IMAGE,
+    NODE_RUNTIME_IMAGE.split(/[:@]/)[0],
+    DIAG_NETPROBE_IMAGE.split(':')[0],
+  ].map((r) => r.slice(MIRROR_PREFIX.length)),
 );
 
 type Site = { where: string; ref: string };
@@ -355,12 +358,12 @@ describe('k3s system images come from the mirror (ruling D3)', () => {
    * busybox is mirrored: through the alias there is no Docker Hub fallback.
    */
   const K3S_IMAGES_TXT = {
-    version: 'v1.37.2+k3s1',
+    version: 'v1.37.4+k3s1',
     mirrored: [
-      'docker.io/rancher/local-path-provisioner:v0.0.37',
-      'docker.io/rancher/mirrored-coredns-coredns:1.14.7',
-      'docker.io/rancher/mirrored-library-busybox:1.37.0',
-      'docker.io/rancher/mirrored-metrics-server:v0.9.0',
+      'docker.io/rancher/local-path-provisioner:v0.0.38',
+      'docker.io/rancher/mirrored-coredns-coredns:1.15.0',
+      'docker.io/rancher/mirrored-library-busybox:1.38.0',
+      'docker.io/rancher/mirrored-metrics-server:v0.9.1',
       'docker.io/rancher/mirrored-pause:3.10.2',
     ],
   };

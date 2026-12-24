@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HonoVariables } from '@server/types';
 import { jsonPost } from '../../../_helpers/app';
+import { AAL2_SESSION } from '../../../_helpers/factories';
 import { queryChain } from '../../../_helpers/drizzle-mock';
 
 /**
@@ -51,6 +52,7 @@ function app(asSuperAdmin: boolean) {
       // biome-ignore lint/suspicious/noExplicitAny: minimal injected user
       { id: 'admin1', role: asSuperAdmin ? 'super_admin' : 'user' } as any
     );
+    c.set('session', AAL2_SESSION);
     await next();
   });
   instance.route('/api/v1/auth', authRoutes);

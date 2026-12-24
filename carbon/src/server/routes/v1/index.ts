@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
+import { FRESH_AGE_SECONDS } from '../../auth/session-policy';
 import { adminDb, type UserDb, withUserDb } from '../../db/client';
 import {
   customers,
@@ -277,6 +278,14 @@ v1Routes.delete('/me', requireAal2, async (c) => {
 
   if (!user) {
     return c.json({ error: 'Unauthorized' }, 401);
+  }
+
+  // SECURITY: deleting the account needs a session signed in within the last
+  // 10 minutes (OWASP ASVS 7.5.1). The client's step-up handler sends the
+  // user to sign in again on reauth_required.
+  const createdAt = c.get('session')?.createdAt;
+  if (!createdAt || Date.now() - new Date(createdAt).getTime() > FRESH_AGE_SECONDS * 1000) {
+    return c.json({ error: 'reauth_required' }, 403);
   }
 
   // Super admins cannot delete themselves

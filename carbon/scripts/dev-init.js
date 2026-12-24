@@ -73,7 +73,7 @@ const envLines = [
   formatDotenvLine('POSTGRES_PASSWORD', DEV.DB_PASSWORD),
   formatDotenvLine('APP_DB_PASSWORD', DEV.APP_DB_PASSWORD),
   '',
-  '# Super admin, created by the app at startup (password: at least 8 characters)',
+  '# Super admin, created by the app at startup (password: at least 15 characters)',
   formatDotenvLine('ADMIN_EMAIL', DEV.ADMIN_EMAIL),
   formatDotenvLine('ADMIN_PASSWORD', DEV.ADMIN_PASSWORD),
   '',

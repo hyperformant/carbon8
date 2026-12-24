@@ -138,18 +138,41 @@ describe('fetchSessionUser', () => {
 });
 
 describe('adminSignIn', () => {
-  function fetcherFor(opts: { signIn?: Response; session?: Response }) {
+  const URI = 'otpauth://totp/app:a%40b.c?secret=JBSWY3DPEHPK3PXP&issuer=app';
+  const memoryStore = () => new Map<string, string>();
+
+  function fetcherFor(opts: {
+    signIn?: Response;
+    session?: Response;
+    enable?: Response;
+    verify?: Response;
+  }) {
     return vi.fn(async (url: string, _init?: RequestInit) => {
       if (url.endsWith('/api/auth/sign-in/email')) {
         return opts.signIn ?? responseWithCookies(['s=tok'], 200, '{"user":{}}');
       }
-      return opts.session ?? new Response(JSON.stringify({ user: { role: 'super_admin' } }));
+      if (url.endsWith('/api/auth/two-factor/enable')) {
+        return opts.enable ?? new Response(JSON.stringify({ totpURI: URI, backupCodes: [] }));
+      }
+      if (url.endsWith('/api/auth/two-factor/verify-totp')) {
+        return opts.verify ?? responseWithCookies(['s=aal2'], 200, '{"token":"x"}');
+      }
+      return (
+        opts.session ??
+        new Response(JSON.stringify({ user: { role: 'super_admin', twoFactorEnabled: true } }))
+      );
     });
   }
 
   it('passes when sign-in works and get-session reports super_admin', async () => {
     const fetcher = fetcherFor({});
-    const { result: r, jar } = await adminSignIn('app.example.com', 'a@b.c', 'pw', fetcher);
+    const { result: r, jar } = await adminSignIn(
+      'app.example.com',
+      'a@b.c',
+      'pw',
+      fetcher,
+      memoryStore(),
+    );
     expect(r).toMatchObject({ checkName: 'auth_admin_login', status: 'pass' });
     // the session the observability checks reuse
     expect(jar?.header()).toBe('s=tok');
@@ -167,6 +190,7 @@ describe('adminSignIn', () => {
       'a@b.c',
       'pw',
       fetcherFor({ session: new Response(JSON.stringify({ user: { role: 'user' } })) }),
+      memoryStore(),
     );
     expect(r.status).toBe('fail');
     expect(jar).toBeUndefined();
@@ -179,6 +203,7 @@ describe('adminSignIn', () => {
       'a@b.c',
       'pw',
       fetcherFor({ session: new Response(JSON.stringify({ user: {} })) }),
+      memoryStore(),
     );
     expect(r.status).toBe('fail');
     expect(jar).toBeUndefined();
@@ -191,6 +216,7 @@ describe('adminSignIn', () => {
       'a@b.c',
       'pw',
       fetcherFor({ signIn: new Response('{"code":"INVALID_EMAIL_OR_PASSWORD"}', { status: 401 }) }),
+      memoryStore(),
     );
     expect(r.status).toBe('fail');
     expect(jar).toBeUndefined();
@@ -203,10 +229,59 @@ describe('adminSignIn', () => {
       'a@b.c',
       'pw',
       fetcherFor({ session: new Response('null') }),
+      memoryStore(),
     );
     expect(r.status).toBe('fail');
     expect(jar).toBeUndefined();
     expect(r.errorMessage).toMatch(/no session/);
+  });
+
+  it('first sign-in: enrolls an authenticator, keeps its URI, and confirms its first code', async () => {
+    const store = memoryStore();
+    const fetcher = fetcherFor({
+      session: new Response(
+        JSON.stringify({ user: { role: 'super_admin', twoFactorEnabled: false } }),
+      ),
+    });
+    const { result: r, jar } = await adminSignIn('app.example.com', 'a@b.c', 'pw', fetcher, store);
+    expect(r.status).toBe('pass');
+    expect(store.get('app.example.com a@b.c')).toBe(URI);
+    const paths = fetcher.mock.calls.map(([url]) => new URL(url).pathname);
+    expect(paths).toEqual([
+      '/api/auth/sign-in/email',
+      '/api/auth/get-session',
+      '/api/auth/two-factor/enable',
+      '/api/auth/two-factor/verify-totp',
+    ]);
+    expect(JSON.parse(fetcher.mock.calls[2][1]?.body as string)).toEqual({ password: 'pw' });
+    expect(JSON.parse(fetcher.mock.calls[3][1]?.body as string).code).toMatch(/^\d{6}$/);
+    expect(jar?.header()).toBe('s=aal2');
+  });
+
+  it('later sign-ins answer the two-factor challenge with the kept authenticator', async () => {
+    const store = memoryStore();
+    store.set('app.example.com a@b.c', URI);
+    const fetcher = fetcherFor({
+      signIn: responseWithCookies(['tf=pending'], 200, '{"twoFactorRedirect":true}'),
+    });
+    const { result: r, jar } = await adminSignIn('app.example.com', 'a@b.c', 'pw', fetcher, store);
+    expect(r.status).toBe('pass');
+    const [url, init] = fetcher.mock.calls[1];
+    expect(url).toBe('https://app.example.com/api/auth/two-factor/verify-totp');
+    expect(hdrs(init).Cookie).toBe('tf=pending');
+    expect(jar?.header()).toBe('tf=pending; s=aal2');
+  });
+
+  it('fails, naming the store, on a challenge it has no authenticator for', async () => {
+    const { result: r } = await adminSignIn(
+      'app.example.com',
+      'a@b.c',
+      'pw',
+      fetcherFor({ signIn: responseWithCookies([], 200, '{"twoFactorRedirect":true}') }),
+      memoryStore(),
+    );
+    expect(r.status).toBe('fail');
+    expect(r.errorMessage).toMatch(/no authenticator/);
   });
 });
 

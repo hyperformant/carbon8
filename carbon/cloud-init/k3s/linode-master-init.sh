@@ -72,14 +72,14 @@ _m x
 # @include _csi-image-mirror.sh
 
 # Install the Linode Block Storage CSI driver from its pinned release asset
-# (v1.1.5; its images are pinned inside the asset), on our mirrors
+# (v1.1.7; its images are pinned inside the asset), on our mirrors
 # (csi_fetch_mirrored). Its node plugin tolerates
 # every taint, so the tainted dedicated=db node needs no patch. Retry --
 # the download or kubectl apply can fail if GitHub or the API server is
 # briefly unavailable.
 CSI_INSTALL_OK=false
 for i in 1 2 3; do
-  if csi_fetch_mirrored https://github.com/linode/linode-blockstorage-csi-driver/releases/download/v1.1.5/linode-blockstorage-csi-driver-v1.1.5.yaml /root/csi-driver.yaml \
+  if csi_fetch_mirrored https://github.com/linode/linode-blockstorage-csi-driver/releases/download/v1.1.7/linode-blockstorage-csi-driver-v1.1.7.yaml /root/csi-driver.yaml \
     && kubectl apply -f /root/csi-driver.yaml; then
     CSI_INSTALL_OK=true
     break

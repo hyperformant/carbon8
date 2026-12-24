@@ -408,6 +408,23 @@ Details and what tightening it would take: `docker/postgres-walg/README.md`.
 - [ ] Review access logs for anomalies.
 - [ ] Update dependencies for security patches.
 
+### Verifying published images
+
+Every image this repo builds and publishes to `ghcr.io/hyperformant` (`postgres`, `postgres-dev`, `wal-g`, `node-runtime`, `carbon-autoscaler`) carries two attestations, signed keyless through Sigstore by the GitHub Actions run that built it and stored beside the image: build provenance (which workflow, commit and run made it) and an SPDX SBOM (what is inside). Multi-arch images are attested on their index digest, the digest every pinned ref in `src/lib/images.js` carries.
+
+Check an image before you trust it:
+
+```sh
+gh attestation verify oci://ghcr.io/hyperformant/<image>@<digest> --owner hyperformant
+# The SBOM attestation, printed as JSON:
+gh attestation verify oci://ghcr.io/hyperformant/<image>@<digest> --owner hyperformant \
+  --predicate-type https://spdx.dev/Document/v2.3 --format json
+```
+
+A pass means the digest was built by a workflow in a `hyperformant` repository. Add `--repo hyperformant/carbon8` to pin the exact repository.
+
+Mirrored third-party images (traefik, alpine, the Kubernetes sidecars and the rest) are digest-preserving copies of the upstream image, not builds, so they carry no attestation from us: their upstream publisher's signature, where one exists, still applies to the same digest.
+
 ---
 
 ## Part 3: Application security controls (generated app)
@@ -423,10 +440,19 @@ Destructive and financial API endpoints in the generated app require an `aal2`
   member to `OWNER` (ownership transfer)
 - `POST /api/v1/billing/checkout`, `/portal`, `/setup`
 
-**Inert by default.** The gate activates only when `app_settings.mfa_enabled` is
-`{ "enabled": true }` (seeded to `false`). While MFA is globally disabled the
-gate is a no-op, so existing deployments are unaffected until an operator turns
-MFA on.
+**Inert by default for regular users.** The gate activates only when
+`app_settings.mfa_enabled` is `{ "enabled": true }` (seeded to `false`). While
+MFA is globally disabled the gate is a no-op for these routes.
+
+**Super admins always.** Every super-admin route (`requireSuperAdmin` /
+`checkSuperAdmin`), the ForwardAuth cookie and verify-role, and Better Auth's
+`/admin/*` endpoints (impersonation) need aal2 whatever `mfa_enabled` says
+(OWASP ASVS 5.0 V6, NIST SP 800-63B-4 AAL2 for privileged accounts). A super
+admin without two-factor, the first-boot `ADMIN_EMAIL` account included, can
+sign in, read its own session and profile, and enroll, but gets `403
+mfa_required` with `mfa_enrolled: false` on every admin route until it does.
+Without this, a stolen password alone was a full admin session on a deploy
+that never turned MFA on.
 
 **Client contract.** An `aal1` request to a gated endpoint receives:
 
@@ -511,8 +537,8 @@ Enrolling and managing a factor:
   password account passwordless, and so enrollable without the password.
 - an impersonation session may not touch two-factor at all.
 
-Better Auth's admin endpoints (/admin/*) need aal2 while MFA is globally
-on, the same rule `requireAal2` applies to the app's own routes.
+Better Auth's admin endpoints (/admin/*) always need aal2, whatever the
+global MFA setting, the same rule as the app's own super-admin routes.
 stop-impersonating is exempt: an impersonation session is always aal1 and
 must be able to end itself. Server-side calls with no request headers
 (the startup admin bootstrap) carry no session and are not gated.

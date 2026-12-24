@@ -52,15 +52,15 @@ const VOL = `${NAME}-data`;
 const SB_CT = `${NAME}-sb`;
 const SB_VOL = `${NAME}-sb-data`;
 const DB_IMAGE = resolveDbImage({ warn: () => {} }).ref;
-const GARAGE_IMAGE =
-  'dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5';
-// Garage's fixed dev key, never a real credential, read from where the dev
-// stack's Garage imports it so the two cannot drift.
-const GARAGE_ENV = (
+// The dev stack's own Garage: its image, and its fixed dev key (never a real
+// credential), read from the compose file so neither can drift.
+const GARAGE = (
   parseYaml(readRepoFile('carbon', 'docker-compose.override.yml')) as {
-    services: { s3: { environment: Record<string, string> } };
+    services: { s3: { image: string; environment: Record<string, string> } };
   }
-).services.s3.environment;
+).services.s3;
+const GARAGE_IMAGE = GARAGE.image;
+const GARAGE_ENV = GARAGE.environment;
 const ACCESS_KEY = GARAGE_ENV.GARAGE_DEFAULT_ACCESS_KEY;
 const SECRET_KEY = GARAGE_ENV.GARAGE_DEFAULT_SECRET_KEY;
 const BUCKET = NAME;

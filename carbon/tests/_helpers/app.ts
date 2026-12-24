@@ -24,7 +24,8 @@ export function mountRoute(prefix: string, routes: Hono<{ Variables: HonoVariabl
 
 /**
  * Like mountRoute, behind a stand-in for the session middleware that sets
- * `c.get('user')` to `user` (null: an anonymous request).
+ * `c.get('user')` to `user` (null: an anonymous request) and, when given,
+ * `c.get('session')` (AAL2_SESSION for a super admin route).
  *
  * Example:
  *   const res = await appWithUser({ id: 'u1' }, '/api/v1/files', filesRoutes).request(...);
@@ -32,12 +33,14 @@ export function mountRoute(prefix: string, routes: Hono<{ Variables: HonoVariabl
 export function appWithUser(
   user: Partial<AuthUser> | null,
   prefix: string,
-  routes: Hono<{ Variables: HonoVariables }>
+  routes: Hono<{ Variables: HonoVariables }>,
+  session?: HonoVariables['session']
 ): Hono<{ Variables: HonoVariables }> {
   const app = new Hono<{ Variables: HonoVariables }>();
   app.use('*', async (c, next) => {
     // biome-ignore lint/suspicious/noExplicitAny: a partial user stands in for the session's
     c.set('user', user as any);
+    if (session) c.set('session', session);
     await next();
   });
   app.route(prefix, routes);

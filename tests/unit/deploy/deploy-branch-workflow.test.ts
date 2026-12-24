@@ -40,6 +40,9 @@ import { gitScrubbedEnv } from '../../_shared/git-env.js';
 import { REPO_ROOT, readRepoFile, sourceFiles } from '../../_shared/source-files.js';
 import { createTempDir } from '../../_shared/temp-dir.js';
 
+/** The template's checkout, pinned by commit like every action (workflow-hardening-census). */
+const CHECKOUT = 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262';
+
 type Step = {
   id?: string;
   name?: string;
@@ -99,7 +102,7 @@ describe('the deploy-branch job: its shape', () => {
     expect(DEPLOY_BRANCH_ENVIRONMENT).toBe('carbon8-deploy');
     // git and nothing from the project: no action but checkout, no npm, so
     // nothing the project ships runs beside the key.
-    expect(job.steps?.filter((s) => s.uses).map((s) => s.uses)).toEqual(['actions/checkout@v4']);
+    expect(job.steps?.filter((s) => s.uses).map((s) => s.uses)).toEqual([CHECKOUT]);
     expect(pinStep.run).not.toMatch(/\bnpm\b|\bnpx\b|\bnode\b/);
   });
 
@@ -137,7 +140,7 @@ describe('the deploy-branch job: its shape', () => {
       });
     }
     expect(job.steps?.[0]).toEqual({
-      uses: 'actions/checkout@v4',
+      uses: CHECKOUT,
       with: { 'fetch-depth': 0 },
     });
   });

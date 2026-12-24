@@ -46,7 +46,7 @@ type Setup = { totpURI: string; backupCodes: string[] };
  */
 export default function Security() {
   const { t } = useTranslation();
-  const { mfa, hasMfaEnabled, mfaRequired } = useAuth();
+  const { mfa, hasMfaEnabled, mfaRequired, isSuperAdmin } = useAuth();
   const [searchParams] = useSearchParams();
 
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
@@ -133,7 +133,11 @@ export default function Security() {
                   {t('security.mfaRequired')}
                 </p>
                 <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
-                  {t('security.mfaRequiredDescription')}
+                  {t(
+                    isSuperAdmin
+                      ? 'security.mfaRequiredAdminDescription'
+                      : 'security.mfaRequiredDescription'
+                  )}
                 </p>
               </div>
             </div>

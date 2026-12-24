@@ -108,7 +108,7 @@ npm run dev:start:all
 # Test CLI generation
 cd .. && node src/cli.js create test-app -y \
   -admin-email test@example.com \
-  -admin-password testpass123
+  -admin-password testpass1234567
 cd test-app && npm run dev:start
 ```
 

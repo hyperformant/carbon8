@@ -16,7 +16,7 @@
 # natively, never under QEMU. The build stage still runs on $BUILDPLATFORM
 # with GOARCH from TARGETARCH, so a local cross-platform build keeps the
 # `go build` itself emulation-free.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 RUN apk add --no-cache git
 ARG WALG_VERSION=v3.0.9
 RUN git clone --depth 1 --branch "${WALG_VERSION}" https://github.com/wal-g/wal-g.git /src

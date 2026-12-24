@@ -53,7 +53,7 @@ describeDocker('Optional Services Smoke Test - Observability', () => {
     // its compose overlay + volume configs are present before we compose
     // them up.
     execSync(
-      `node ${join(REPO_ROOT, 'src/cli.js')} create ${projectName} -y -admin-email test@smoke.local -admin-password smoketest123 && (cd ${projectName} && node ${join(REPO_ROOT, 'src/cli.js')} add observability -y)`,
+      `node ${join(REPO_ROOT, 'src/cli.js')} create ${projectName} -y -admin-email test@smoke.local -admin-password smoketest123456 && (cd ${projectName} && node ${join(REPO_ROOT, 'src/cli.js')} add observability -y)`,
       {
         cwd: tempDir,
         encoding: 'utf-8',

@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { auth } from '@server/auth';
-import { capImpersonationExpiry } from '@server/auth/impersonation';
+import { capSessionExpiry } from '@server/auth/impersonation';
 import { adminDb } from '@server/db/client';
 import { appSettings } from '@server/db/schema';
 import { __resetMfaSettingsCache } from '@server/lib/mfa-settings';
@@ -15,6 +15,7 @@ import { authRoutes } from '@server/routes/v1/auth';
 import { statsRoutes } from '@server/routes/v1/stats';
 import type { HonoVariables } from '@server/types';
 import { CookieJar, connectTestDb, dbTestsEnabled } from './_helpers';
+import { totpCode } from '../_helpers/totp';
 import { forwardAuthCookieName } from '../../src/shared/forwardauth-cookie';
 import { authCookiePrefix, sessionCookieName } from '../../src/shared/session-cookie';
 
@@ -107,11 +108,23 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
     return { email, jar, id: await userIdOf(email) };
   };
 
-  const superAdmin = async () => {
+  const verifySession = (userId: string) =>
+    db.query('update public.session set two_factor_verified = true where user_id = $1', [userId]);
+
+  /**
+   * A super admin with two-factor on whose session passed a code (aal2), as
+   * every admin route requires; `aal2: false` stops before both.
+   */
+  const superAdmin = async ({ aal2 = true } = {}) => {
     const user = await member('Admin');
-    await db.query(`update public."user" set role = 'super_admin' where id = $1`, [user.id]);
+    await db.query(
+      `update public."user" set role = 'super_admin', two_factor_enabled = $2 where id = $1`,
+      [user.id, aal2]
+    );
+    if (aal2) await verifySession(user.id);
     return user;
   };
+
 
   const whoami = async (jar: CookieJar) => {
     const res = await get('/api/v1/me', jar);
@@ -187,9 +200,8 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
       expect(await whoami(user.jar)).toBe(user.id);
     });
 
-    it('MFA on: an aal1 super admin hears "verify a code" before anything about the target', async () => {
-      const admin = await superAdmin();
-      await setMfa(true);
+    it('an aal1 super admin hears "verify a code" before anything about the target, even with MFA off', async () => {
+      const admin = await superAdmin({ aal2: false });
       const res = await impersonate(admin.jar, admin.id);
       expect(res.status).toBe(403);
       expect((await res.json()).code).toBe('MFA_REQUIRED');
@@ -221,7 +233,8 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
         const other = await member();
         const res = await impersonate(jar, other.id);
         expect(res.status).toBe(403);
-        expect((await res.json()).code).toBe('IMPERSONATION_NOT_ALLOWED');
+        // An impersonation session is never aal2, so the admin aal2 gate refuses first.
+        expect((await res.json()).code).toBe('MFA_REQUIRED');
       });
 
       it('the expiry cap also holds when the endpoint context does not carry the session', async () => {
@@ -237,11 +250,11 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
           getSignedCookie: async () => rows[0].token,
         };
         const far = new Date(Date.now() + 7 * 24 * 3600_000);
-        expect(await capImpersonationExpiry({ expiresAt: far }, ctx)).toEqual({
+        expect(await capSessionExpiry({ expiresAt: far }, ctx)).toEqual({
           data: { expiresAt: rows[0].expires_at },
         });
         // No request at all (a server-side call): nothing to cap.
-        expect(await capImpersonationExpiry({ expiresAt: far }, null)).toBeUndefined();
+        expect(await capSessionExpiry({ expiresAt: far }, null)).toBeUndefined();
       });
 
       it('may not take sensitive actions (requireAal2 routes), even with MFA off', async () => {
@@ -473,20 +486,12 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
       expect((await verify(cookie)).status).toBe(401);
     });
 
-    it('MFA on: an aal1 admin is asked to verify a code before getting the cookie', async () => {
-      const admin = await superAdmin();
-      await setMfa(true);
+    it('an aal1 admin gets no cookie, even with MFA off', async () => {
+      const admin = await superAdmin({ aal2: false });
       const res = await mint(admin.jar);
       expect(res.status).toBe(403);
       expect((await res.json()).error).toBe('mfa_required');
-    });
-
-    it('MFA turned on later: a cookie minted from an aal1 session stops working', async () => {
-      const admin = await superAdmin();
-      await mint(admin.jar);
-      const cookie = admin.jar.only(ADMIN_COOKIE);
-      await setMfa(true);
-      expect((await verify(cookie)).status).toBe(401);
+      expect(res.headers.getSetCookie().some((c) => c.startsWith(`${ADMIN_COOKIE}=`))).toBe(false);
     });
 
     it('verify-role never extends the session', async () => {
@@ -630,14 +635,37 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
     });
   });
 
-  describe('super-admin routes while MFA is globally on', () => {
+  describe('super-admin routes need two-factor, whatever the MFA setting', () => {
     const patchSettings = (jar: CookieJar, body: unknown) =>
       send('PATCH', '/api/v1/auth/admin/settings', jar, body);
-    const verifySession = (userId: string) =>
-      db.query('update public.session set two_factor_verified = true where user_id = $1', [userId]);
+    const ADMIN_PATHS = ['/api/v1/admin/users', '/api/v1/admin/stats', '/api/v1/admin/organizations'];
 
-    it('an aal1 super admin cannot turn MFA off (or anything else) until it verifies a code', async () => {
-      const admin = await superAdmin();
+    it('MFA off: a super admin without two-factor is sent to enroll on every admin route', async () => {
+      const admin = await superAdmin({ aal2: false });
+      for (const path of ADMIN_PATHS) {
+        const blocked = await get(path, admin.jar);
+        expect(blocked.status, path).toBe(403);
+        expect(await blocked.json(), path).toMatchObject({ error: 'mfa_required', mfa_enrolled: false });
+      }
+      expect((await patchSettings(admin.jar, { user_docs_enabled: true })).status).toBe(403);
+    });
+
+    it('MFA off: the same admin can still read its own session and enroll, then reaches admin routes', async () => {
+      const admin = await superAdmin({ aal2: false });
+      expect(await whoami(admin.jar)).toBe(admin.id);
+      expect((await get('/api/auth/get-session', admin.jar)).status).toBe(200);
+      const enable = await post('/api/auth/two-factor/enable', { password: PASSWORD }, admin.jar);
+      expect(enable.status).toBe(200);
+      const { totpURI } = (await enable.json()) as { totpURI: string };
+      const confirm = await post('/api/auth/two-factor/verify-totp', { code: totpCode(totpURI) }, admin.jar);
+      expect(confirm.status).toBe(200);
+      for (const path of ADMIN_PATHS) {
+        expect((await get(path, admin.jar)).status, path).toBe(200);
+      }
+    });
+
+    it('MFA on: an aal1 super admin cannot turn MFA off (or anything else) until it verifies a code', async () => {
+      const admin = await superAdmin({ aal2: false });
       await setMfa(true);
       const res = await patchSettings(admin.jar, { mfa_enabled: false });
       expect(res.status).toBe(403);
@@ -648,18 +676,17 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
         .where(eq(appSettings.key, 'mfa_enabled'));
       expect(row.value).toEqual({ enabled: true });
 
-      for (const path of ['/api/v1/admin/users', '/api/v1/admin/stats', '/api/v1/admin/organizations']) {
+      for (const path of ADMIN_PATHS) {
         const blocked = await get(path, admin.jar);
         expect(blocked.status, path).toBe(403);
         expect((await blocked.json()).error, path).toBe('mfa_required');
       }
     });
 
-    it('the same super admin passes once this session verified a code (aal2)', async () => {
+    it('an aal2 super admin passes, with MFA on or off', async () => {
       const admin = await superAdmin();
-      await setMfa(true);
-      await verifySession(admin.id);
       expect((await get('/api/v1/admin/users', admin.jar)).status).toBe(200);
+      await setMfa(true);
       expect((await get('/api/v1/admin/stats', admin.jar)).status).toBe(200);
       const res = await patchSettings(admin.jar, { mfa_enabled: false });
       expect(res.status).toBe(200);
@@ -672,11 +699,6 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
       const res = await patchSettings(user.jar, { mfa_enabled: false });
       expect(res.status).toBe(403);
       expect((await res.json()).error).toBe('Super admin access required');
-    });
-
-    it('with MFA off, an aal1 super admin is not asked for a code', async () => {
-      const admin = await superAdmin();
-      expect((await patchSettings(admin.jar, { user_docs_enabled: true })).status).toBe(200);
     });
   });
 

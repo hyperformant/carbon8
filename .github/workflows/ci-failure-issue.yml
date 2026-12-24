@@ -14,7 +14,9 @@ on:
     workflows:
       - cleanup-db-image-dev
       - CodeQL
+      - Dependency audit
       - E2E Residue Audit
+      - Image scan
       - Newest Docker
       - OpenSSF Scorecard
       - publish-db-image

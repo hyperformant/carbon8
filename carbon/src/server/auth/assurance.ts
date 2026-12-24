@@ -11,7 +11,6 @@ import { adminDb } from '../db/client';
 import { dbErrorForLog } from '../db/errors';
 import { account, session as sessionTable, twoFactor, user as userTable } from '../db/schema';
 import { logger } from '../lib/logger';
-import { isMfaGloballyEnabled } from '../lib/mfa-settings';
 import { dropUnprovenSecondFactor } from './account-linking';
 
 /**
@@ -25,8 +24,9 @@ import { dropUnprovenSecondFactor } from './account-linking';
  * atomic UPDATE (10 failures lock 15 min). Managing a confirmed factor needs
  * aal2; passwordless enrollment needs a sign-in under 10 min old; the
  * password cannot be unlinked; impersonation may not touch 2FA; /admin/*
- * needs aal2 (except stop-impersonating); gone sessions get 401; a magic
- * link first runs dropUnprovenSecondFactor (auth/account-linking.ts).
+ * needs aal2 even with MFA off (except stop-impersonating); gone sessions
+ * get 401; a magic link first runs dropUnprovenSecondFactor
+ * (auth/account-linking.ts).
  * The reason behind each rule: docs/security.md, "How a session reaches aal2".
  */
 
@@ -318,8 +318,8 @@ const before = createAuthMiddleware(async (ctx) => {
     if (!ctx.request && !ctx.headers) return;
     const current = await liveSession(ctx);
     // No session cookie: the endpoint itself answers 401.
+    // Always aal2, whatever the global MFA setting: a super admin acts here.
     if (!current || current.session.twoFactorVerified === true) return;
-    if ((await isMfaGloballyEnabled()) === false) return; // null (unreadable) counts as on
     throw mfaRequired(
       'Admin actions need a session that passed two-factor verification. ' +
         'Verify a code from your authenticator app (POST /api/auth/two-factor/verify-totp) and try again.'

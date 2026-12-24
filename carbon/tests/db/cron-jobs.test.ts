@@ -4,6 +4,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { HonoVariables } from '@server/types';
 import { asUser, connectTestDb, dbTestsEnabled } from './_helpers';
+import { AAL2_SESSION } from '../_helpers/factories';
 
 /**
  * public.get_cron_jobs() (db/migrations/0002_baseline_post.sql): the admin Jobs page's schedule.
@@ -131,6 +132,7 @@ describe.skipIf(!dbTestsEnabled)('get_cron_jobs()', () => {
     app.use('*', async (c, next) => {
       // biome-ignore lint/suspicious/noExplicitAny: minimal injected user
       c.set('user', { id: randomUUID(), role: 'super_admin' } as any);
+      c.set('session', AAL2_SESSION);
       await next();
     });
     app.route('/api/v1/admin/jobs', jobsRoutes);

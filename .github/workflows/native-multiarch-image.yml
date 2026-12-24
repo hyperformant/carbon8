@@ -82,6 +82,8 @@ jobs:
       packages: write   # push the per-arch digest to ghcr
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - id: ref
         name: Resolve the arch
         run: echo "arch=${PLATFORM#linux/}" >> "$GITHUB_OUTPUT"
@@ -204,11 +206,15 @@ jobs:
     environment: ${{ inputs.environment }}
     permissions:
       contents: read
-      packages: write   # push the multi-arch tag to ghcr
+      packages: write       # push the multi-arch tag to ghcr
+      id-token: write       # keyless signing of the attestations (Sigstore)
+      attestations: write   # record provenance and SBOM attestations
     outputs:
       ref: ${{ steps.verify.outputs.ref }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       # One directory per artifact (<name>-digest-<arch>-<attempt>/<arch>),
       # every attempt's; the create step takes each arch's newest.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -223,7 +229,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       # Exactly two digests, one per arch, each verified to be that arch's
       # image BEFORE the tag exists, or the tag is not created.
-      - name: Create the multi-arch tag from the per-arch digests
+      - id: create
+        name: Create the multi-arch tag from the per-arch digests
         working-directory: ${{ runner.temp }}/digests
         run: |
           set -euo pipefail
@@ -263,6 +270,7 @@ jobs:
           done
           test "${#refs[@]}" -eq 2
           docker buildx imagetools create -t "$IMAGE" "${refs[@]}"
+          echo "created=true" >> "$GITHUB_OUTPUT"
         env:
           IMAGE: ${{ inputs.image }}:${{ inputs.tag }}
           NAME: ${{ inputs.image }}
@@ -277,9 +285,33 @@ jobs:
             jq -e --arg a "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $a)' manifest.json >/dev/null
           done
           echo "ref=$NAME@$(jq -r .digest manifest.json)" >> "$GITHUB_OUTPUT"
+          echo "digest=$(jq -r .digest manifest.json)" >> "$GITHUB_OUTPUT"
           docker pull --platform linux/amd64 "$IMAGE"
           bash "$SMOKE" "$IMAGE"
         env:
           IMAGE: ${{ inputs.image }}:${{ inputs.tag }}
           NAME: ${{ inputs.image }}
           SMOKE: ${{ inputs.smoke }}
+      # Signed keyless on the index digest, stored beside the image:
+      # `gh attestation verify` (docs/security.md). Only when this run made the
+      # tag: an immutable tag left as is keeps the attestations it already has.
+      - if: steps.create.outputs.created == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ inputs.image }}
+          subject-digest: ${{ steps.verify.outputs.digest }}
+          push-to-registry: true
+      - if: steps.create.outputs.created == 'true'
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ steps.verify.outputs.ref }}
+          format: spdx-json
+          output-file: ${{ runner.temp }}/sbom.spdx.json
+          upload-artifact: false
+      - if: steps.create.outputs.created == 'true'
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ inputs.image }}
+          subject-digest: ${{ steps.verify.outputs.digest }}
+          sbom-path: ${{ runner.temp }}/sbom.spdx.json
+          push-to-registry: true

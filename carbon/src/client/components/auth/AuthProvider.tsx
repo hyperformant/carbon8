@@ -15,6 +15,7 @@ import { apiFetch, type StepUpReason, setStepUpHandler } from '../../lib/api';
 import { type AuthSession, type AuthUser, authClient } from '../../lib/auth-client';
 import { AuthRequestError, unwrap } from '../../lib/auth-errors';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { captchaHeaders } from './Turnstile';
 import { TwoFactorCodeForm } from './TwoFactorCodeForm';
 
 /**
@@ -109,13 +110,23 @@ type AuthContextType = {
   impersonationTarget: ImpersonationInfo | null;
   signIn: {
     /** `requiresMfa`: the password was right; the second factor comes next. */
-    email: (email: string, password: string) => Promise<{ requiresMfa: boolean }>;
+    /** `captchaToken`: the Turnstile token, when the server asks for one. */
+    email: (
+      email: string,
+      password: string,
+      captchaToken?: string | null
+    ) => Promise<{ requiresMfa: boolean }>;
     google: () => Promise<void>;
     microsoft: () => Promise<void>;
-    magicLink: (email: string) => Promise<void>;
+    magicLink: (email: string, captchaToken?: string | null) => Promise<void>;
   };
   /** `signedIn` is false when the address must be verified first. */
-  signUp: (email: string, password: string, name?: string) => Promise<{ signedIn: boolean }>;
+  signUp: (
+    email: string,
+    password: string,
+    name?: string,
+    captchaToken?: string | null
+  ) => Promise<{ signedIn: boolean }>;
   signOut: () => Promise<void>;
   clearMfaChallenge: () => void;
   /** Re-read the session from the server (after a change made elsewhere). */
@@ -288,8 +299,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signIn = {
-    email: async (email: string, password: string): Promise<{ requiresMfa: boolean }> => {
-      const data = unwrap(await authClient.signIn.email({ email, password }));
+    email: async (
+      email: string,
+      password: string,
+      captchaToken?: string | null
+    ): Promise<{ requiresMfa: boolean }> => {
+      const data = unwrap(
+        await authClient.signIn.email({
+          email,
+          password,
+          fetchOptions: captchaHeaders(captchaToken ?? null),
+        })
+      );
       if (data && 'twoFactorRedirect' in data && data.twoFactorRedirect) {
         setPendingMfaChallenge(true);
         return { requiresMfa: true };
@@ -315,10 +336,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         })
       );
     },
-    magicLink: async (email: string) => {
+    magicLink: async (email: string, captchaToken?: string | null) => {
       unwrap(
         await authClient.signIn.magicLink({
           email,
+          fetchOptions: captchaHeaders(captchaToken ?? null),
           callbackURL: CALLBACK_PATH,
           errorCallbackURL: '/login?error=magic_link',
         })
@@ -326,8 +348,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
   };
 
-  const signUp = async (email: string, password: string, name?: string) => {
-    unwrap(await authClient.signUp.email({ email, password, name: name?.trim() ?? '' }));
+  const signUp = async (
+    email: string,
+    password: string,
+    name?: string,
+    captchaToken?: string | null
+  ) => {
+    unwrap(
+      await authClient.signUp.email({
+        email,
+        password,
+        name: name?.trim() ?? '',
+        fetchOptions: captchaHeaders(captchaToken ?? null),
+      })
+    );
     // No session yet when the address must be verified first.
     return { signedIn: (await refreshSession()) !== null };
   };

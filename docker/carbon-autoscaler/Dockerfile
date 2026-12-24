@@ -1,14 +1,18 @@
 # The ONE Node pin in this file — written from the repo's .nvmrc by
 # `pnpm node:sync` and asserted against it by
 # tests/unit/lib/node-version-pins.test.ts.
-ARG NODE_IMAGE=node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8
+ARG NODE_IMAGE=node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 FROM ${NODE_IMAGE}
 WORKDIR /app
 # Runtime deps of the server.js static import graph (provider modules
 # lazy-import @pulumi inside method bodies, never at import time; undici is
 # fetch-retry's HTTP client). Versions pinned to root package.json — the
-# image-ref drift test asserts parity.
+# image-ref drift test asserts parity. Then npm, corepack and yarn go: nothing
+# runs them here, and their bundled deps were most of the image scan's
+# findings. `apk upgrade` takes Alpine's fixes before the base is rebuilt.
 RUN npm install --no-save --omit=dev @grpc/grpc-js@^1.14.4 @grpc/proto-loader@^0.8.1 protobufjs@^8.8.0 undici@^8.12.4 @clack/prompts@^1.6.0 \
+    && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* /root/.npm \
+    && apk upgrade --no-cache \
     && addgroup -S carbon && adduser -S carbon -G carbon
 COPY src/autoscaler/ ./src/autoscaler/
 COPY src/lib/ ./src/lib/

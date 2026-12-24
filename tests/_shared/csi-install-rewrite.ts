@@ -36,9 +36,9 @@ export const EMBEDDED_CSI_FILES: Readonly<Record<string, string>> = Object.fromE
 /**
  * The images each pinned CSI release actually ships, captured from the
  * upstream manifests cloud-init installs:
- *   https://raw.githubusercontent.com/hetznercloud/csi-driver/v2.24.1/deploy/kubernetes/hcloud-csi.yml
- *   https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.19.0/deploy/kubernetes/releases/csi-digitalocean-v4.19.0/driver.yaml
- *   https://github.com/linode/linode-blockstorage-csi-driver/releases/download/v1.1.5/linode-blockstorage-csi-driver-v1.1.5.yaml
+ *   https://raw.githubusercontent.com/hetznercloud/csi-driver/v2.25.0/deploy/kubernetes/hcloud-csi.yml
+ *   https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.22.0/deploy/kubernetes/releases/csi-digitalocean-v4.22.0/driver.yaml
+ *   https://github.com/linode/linode-blockstorage-csi-driver/releases/download/v1.1.7/linode-blockstorage-csi-driver-v1.1.7.yaml
  *   https://raw.githubusercontent.com/vultr/vultr-csi/v0.19.1/docs/releases/v0.19.1.yml
  *   carbon/cloud-init/k3s/_scaleway-csi.yaml (scaleway-csi v0.3.6, the
  *   committed render of its Helm chart; the master carries it in its user data)
@@ -53,39 +53,39 @@ export const EMBEDDED_CSI_FILES: Readonly<Record<string, string>> = Object.fromE
  */
 export const UPSTREAM_CSI_MANIFESTS = {
   hetzner: {
-    version: 'v2.24.1',
-    // The cloud controller manager, a manifest of its own (v1.39.2):
-    // https://github.com/hetznercloud/hcloud-cloud-controller-manager/releases/download/v1.39.2/ccm.yaml
+    version: 'v2.25.0',
+    // The cloud controller manager, a manifest of its own (v1.39.3):
+    // https://github.com/hetznercloud/hcloud-cloud-controller-manager/releases/download/v1.39.3/ccm.yaml
     ccm: {
       'deployment/hcloud-cloud-controller-manager': {
         'hcloud-cloud-controller-manager':
-          'docker.io/hetznercloud/hcloud-cloud-controller-manager:v1.39.2',
+          'docker.io/hetznercloud/hcloud-cloud-controller-manager:v1.39.3',
       },
     },
     workloads: {
       'daemonset/hcloud-csi-node': {
         'csi-node-driver-registrar':
-          'registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.18.0',
-        'liveness-probe': 'registry.k8s.io/sig-storage/livenessprobe:v2.20.0',
-        'hcloud-csi-driver': 'docker.io/hetznercloud/hcloud-csi-driver:v2.24.1',
+          'registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.18.1',
+        'liveness-probe': 'registry.k8s.io/sig-storage/livenessprobe:v2.20.1',
+        'hcloud-csi-driver': 'docker.io/hetznercloud/hcloud-csi-driver:v2.25.0',
       },
       'deployment/hcloud-csi-controller': {
-        'csi-attacher': 'registry.k8s.io/sig-storage/csi-attacher:v4.13.0',
-        'csi-resizer': 'registry.k8s.io/sig-storage/csi-resizer:v2.2.1',
-        'csi-provisioner': 'registry.k8s.io/sig-storage/csi-provisioner:v6.3.0',
-        'liveness-probe': 'registry.k8s.io/sig-storage/livenessprobe:v2.20.0',
-        'hcloud-csi-driver': 'docker.io/hetznercloud/hcloud-csi-driver:v2.24.1',
+        'csi-attacher': 'registry.k8s.io/sig-storage/csi-attacher:v4.13.1',
+        'csi-resizer': 'registry.k8s.io/sig-storage/csi-resizer:v2.3.1',
+        'csi-provisioner': 'registry.k8s.io/sig-storage/csi-provisioner:v6.4.1',
+        'liveness-probe': 'registry.k8s.io/sig-storage/livenessprobe:v2.20.1',
+        'hcloud-csi-driver': 'docker.io/hetznercloud/hcloud-csi-driver:v2.25.0',
       },
     },
   },
   digitalocean: {
-    version: 'v4.19.0',
-    // The cloud controller manager, a manifest of its own (v0.1.72):
-    // https://raw.githubusercontent.com/digitalocean/digitalocean-cloud-controller-manager/v0.1.72/releases/digitalocean-cloud-controller-manager/v0.1.72.yml
+    version: 'v4.22.0',
+    // The cloud controller manager, a manifest of its own (v0.1.73):
+    // https://raw.githubusercontent.com/digitalocean/digitalocean-cloud-controller-manager/v0.1.73/releases/digitalocean-cloud-controller-manager/v0.1.73.yml
     ccm: {
       'deployment/digitalocean-cloud-controller-manager': {
         'digitalocean-cloud-controller-manager':
-          'digitalocean/digitalocean-cloud-controller-manager:v0.1.72',
+          'digitalocean/digitalocean-cloud-controller-manager:v0.1.73',
       },
     },
     workloads: {
@@ -94,29 +94,29 @@ export const UPSTREAM_CSI_MANIFESTS = {
         'csi-attacher': 'registry.k8s.io/sig-storage/csi-attacher:v4.13.0',
         'csi-snapshotter': 'registry.k8s.io/sig-storage/csi-snapshotter:v8.6.0',
         'csi-resizer': 'registry.k8s.io/sig-storage/csi-resizer:v2.2.1',
-        'csi-do-plugin': 'digitalocean/do-csi-plugin:v4.19.0',
+        'csi-do-plugin': 'ghcr.io/digitalocean-packages/do-csi-plugin:v4.22.0',
       },
       'daemonset/csi-do-node': {
         'automount-udev-deleter': 'alpine:3',
         'csi-node-driver-registrar':
           'registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.18.0',
-        'csi-do-plugin': 'digitalocean/do-csi-plugin:v4.19.0',
+        'csi-do-plugin': 'ghcr.io/digitalocean-packages/do-csi-plugin:v4.22.0',
       },
     },
   },
   linode: {
-    version: 'v1.1.5',
+    version: 'v1.1.7',
     workloads: {
       'statefulset/csi-linode-controller': {
-        'csi-provisioner': 'registry.k8s.io/sig-storage/csi-provisioner:v6.2.0',
-        'csi-attacher': 'registry.k8s.io/sig-storage/csi-attacher:v4.11.0',
-        'csi-resizer': 'registry.k8s.io/sig-storage/csi-resizer:v2.1.0',
-        'csi-linode-plugin': 'linode/linode-blockstorage-csi-driver:v1.1.5',
+        'csi-provisioner': 'registry.k8s.io/sig-storage/csi-provisioner:v6.4.1',
+        'csi-attacher': 'registry.k8s.io/sig-storage/csi-attacher:v4.13.1',
+        'csi-resizer': 'registry.k8s.io/sig-storage/csi-resizer:v2.3.1',
+        'csi-linode-plugin': 'linode/linode-blockstorage-csi-driver:v1.1.7',
       },
       'daemonset/csi-linode-node': {
         'csi-node-driver-registrar':
-          'registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.16.0',
-        'csi-linode-plugin': 'linode/linode-blockstorage-csi-driver:v1.1.5',
+          'registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.18.1',
+        'csi-linode-plugin': 'linode/linode-blockstorage-csi-driver:v1.1.7',
       },
     },
   },
@@ -142,15 +142,15 @@ export const UPSTREAM_CSI_MANIFESTS = {
       'daemonset/scaleway-csi-node': {
         'scaleway-csi-plugin': 'scaleway/scaleway-csi:v0.3.6',
         'csi-node-driver-registrar':
-          'registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.18.0',
-        'liveness-probe': 'registry.k8s.io/sig-storage/livenessprobe:v2.20.0',
+          'registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.18.1',
+        'liveness-probe': 'registry.k8s.io/sig-storage/livenessprobe:v2.20.1',
       },
       'deployment/scaleway-csi-controller': {
         'scaleway-csi-plugin': 'scaleway/scaleway-csi:v0.3.6',
-        'csi-provisioner': 'registry.k8s.io/sig-storage/csi-provisioner:v6.3.0',
-        'csi-attacher': 'registry.k8s.io/sig-storage/csi-attacher:v4.13.0',
-        'csi-resizer': 'registry.k8s.io/sig-storage/csi-resizer:v2.2.1',
-        'liveness-probe': 'registry.k8s.io/sig-storage/livenessprobe:v2.20.0',
+        'csi-provisioner': 'registry.k8s.io/sig-storage/csi-provisioner:v6.4.1',
+        'csi-attacher': 'registry.k8s.io/sig-storage/csi-attacher:v4.13.1',
+        'csi-resizer': 'registry.k8s.io/sig-storage/csi-resizer:v2.3.1',
+        'liveness-probe': 'registry.k8s.io/sig-storage/livenessprobe:v2.20.1',
       },
     },
   },

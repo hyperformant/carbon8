@@ -13,9 +13,13 @@ type Ctx = Context<{ Variables: HonoVariables }>;
  * counts as on); else 403 mfa_required with `mfa_enrolled`: true means
  * step up from this session (POST /api/auth/two-factor/verify-totp or
  * /verify-backup-code), false means enroll (/two-factor/enable, then verify
- * its first code); then retry.
+ * its first code); then retry. `always` skips the MFA-off allow: super
+ * admin gates pass it (AAL2 for privileged accounts, NIST SP 800-63B).
  */
-export async function checkAal2(c: Ctx): Promise<Response | null> {
+export async function checkAal2(
+  c: Ctx,
+  { always = false }: { always?: boolean } = {}
+): Promise<Response | null> {
   const user = c.get('user');
   if (!user) {
     return c.json({ error: 'Unauthorized' }, 401);
@@ -37,7 +41,7 @@ export async function checkAal2(c: Ctx): Promise<Response | null> {
   }
 
   // false is the only "off": null (unreadable) is treated as on.
-  if ((await isMfaGloballyEnabled()) === false) {
+  if (!always && (await isMfaGloballyEnabled()) === false) {
     return null;
   }
 

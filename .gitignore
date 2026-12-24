@@ -68,6 +68,8 @@ tests/results/iter-*.log
 tests/results/.current-batch.pid
 # Pattern-2 keep-alive rig sentinels — tracked rig coordinates per mode
 tests/results/.rig-*.json
+# Authenticator URIs of e2e test admins (adminSignIn), machine-local
+tests/results/.e2e-admin-totp/
 
 # Private keys (NEVER commit)
 *.key

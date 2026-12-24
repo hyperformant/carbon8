@@ -1,0 +1,80 @@
+name: Image scan
+
+# Nightly, every image a deploy can run (scripts/image-refs.mjs) through Trivy:
+# a CRITICAL or HIGH vulnerability with a fixed release turns this red, and a
+# red scheduled run opens an issue (ci-failure-issue.yml). Unfixed ones are
+# left out: there is nothing to move to. The fix is a new tag or digest in
+# src/lib/images.js or the compose file or manifest that pins the image.
+# Trivy runs from its image, pinned by digest in .github/lint-tools/Dockerfile
+# (Dependabot moves it), never from an install script or a movable tag.
+# Why: docs/decisions/2026-12-23-bundled-services-supply-chain-and-ci.md
+on:
+  schedule:
+    - cron: '7 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Trivy, every shipped image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+      # Every image is read straight from its registry (no Docker daemon, no
+      # credentials: every one is public). One failing image does not stop
+      # the rest; the summary lists each with its findings. A finding we
+      # cannot fix yet is accepted in .trivyignore.yaml, each entry with its
+      # reason and an expiry, so only a new or an expired one fails. Trivy
+      # exits 3 on a finding and 1 on its own error (a layer it could not
+      # read in time, say): an error fails the run too, in its own section.
+      - name: Scan
+        run: |
+          set -uo pipefail
+          trivy=$(awk '$1 == "FROM" && $4 == "trivy" { print $2 }' .github/lint-tools/Dockerfile)
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          found=()
+          errored=()
+          errors=''
+          # The script prints only its fixed table of refs, so a ref never
+          # reaches the shell as code.
+          while IFS= read -r ref; do
+            echo "::group::$ref"
+            docker run --rm -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+              -v "$PWD/.trivyignore.yaml:/trivyignore.yaml:ro" "$trivy" \
+              image --quiet --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+              --ignorefile /trivyignore.yaml --timeout 20m \
+              --platform linux/amd64 --exit-code 3 --no-progress "$ref" 2> "$RUNNER_TEMP/err.txt"
+            rc=$?
+            cat "$RUNNER_TEMP/err.txt" >&2
+            if [ "$rc" -eq 3 ]; then
+              found+=("$ref")
+            elif [ "$rc" -ne 0 ]; then
+              errored+=("$ref")
+              errors+="- \`$ref\`: $(grep -m1 FATAL "$RUNNER_TEMP/err.txt" | cut -c1-300)"$'\n'
+            fi
+            echo '::endgroup::'
+          done < <(node scripts/image-refs.mjs)
+          {
+            echo '## Images with a fixable CRITICAL or HIGH vulnerability'
+            if [ "${#found[@]}" -gt 0 ]; then printf -- '- `%s`\n' "${found[@]}"; else echo 'None.'; fi
+            if [ "${#errored[@]}" -gt 0 ]; then
+              echo '## Scan errors, not findings'
+              printf '%s' "$errors"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${#found[@]}" -gt 0 ]; then
+            echo "::error::${#found[@]} image(s) carry a fixable CRITICAL or HIGH vulnerability: ${found[*]}"
+          fi
+          if [ "${#errored[@]}" -gt 0 ]; then
+            echo "::error::Trivy could not scan ${#errored[@]} image(s): ${errored[*]}"
+          fi
+          [ "${#found[@]}" -eq 0 ] && [ "${#errored[@]}" -eq 0 ]

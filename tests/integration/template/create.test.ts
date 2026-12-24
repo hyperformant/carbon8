@@ -94,7 +94,7 @@ describe('create-carbon8 E2E', () => {
           '-admin-email',
           'test@e2e.local',
           '-admin-password',
-          'testpass123',
+          'testpass1234567',
           '-skip-lockfile',
         ],
         {
@@ -128,7 +128,7 @@ describe('create-carbon8 E2E', () => {
     beforeAll(() => {
       // Run create-carbon8 with -y flag (non-interactive)
       execSync(
-        `node ${join(REPO_ROOT, 'src/cli.js')} create ${projectName} -y -admin-email test@e2e.local -admin-password testpass123 -skip-lockfile`,
+        `node ${join(REPO_ROOT, 'src/cli.js')} create ${projectName} -y -admin-email test@e2e.local -admin-password testpass1234567 -skip-lockfile`,
         {
           cwd: tempDir,
           encoding: 'utf-8',
@@ -546,7 +546,7 @@ describe('create-carbon8 E2E', () => {
           '-admin-email',
           'test@e2e.local',
           '-admin-password',
-          'testpass123',
+          'testpass1234567',
           '-skip-lockfile',
         ],
         { cwd: tempDir, encoding: 'utf-8', timeout: 60000 },
@@ -750,7 +750,7 @@ describe('create-carbon8 E2E', () => {
           '-admin-email',
           'test@e2e.local',
           '-admin-password',
-          'testpass123',
+          'testpass1234567',
           '-skip-lockfile',
         ],
         { cwd: tempDir, encoding: 'utf-8', timeout: 60000, env },
@@ -806,7 +806,7 @@ describe('create-carbon8 E2E', () => {
           '-admin-email',
           'test@e2e.local',
           '-admin-password',
-          'testpass123',
+          'testpass1234567',
           '-skip-lockfile',
         ],
         {
@@ -869,7 +869,7 @@ describe('create-carbon8 E2E', () => {
       () => {
         const npmProject = 'test-e2e-npm';
         execSync(
-          `node ${join(REPO_ROOT, 'src/cli.js')} create ${npmProject} -y -admin-email test@e2e.local -admin-password testpass123 -pm npm -skip-lockfile`,
+          `node ${join(REPO_ROOT, 'src/cli.js')} create ${npmProject} -y -admin-email test@e2e.local -admin-password testpass1234567 -pm npm -skip-lockfile`,
           {
             cwd: tempDir,
             encoding: 'utf-8',
@@ -891,7 +891,7 @@ describe('create-carbon8 E2E', () => {
       () => {
         const pnpmProject = 'test-e2e-pnpm';
         execSync(
-          `node ${join(REPO_ROOT, 'src/cli.js')} create ${pnpmProject} -y -admin-email test@e2e.local -admin-password testpass123 -pm pnpm -skip-lockfile`,
+          `node ${join(REPO_ROOT, 'src/cli.js')} create ${pnpmProject} -y -admin-email test@e2e.local -admin-password testpass1234567 -pm pnpm -skip-lockfile`,
           {
             cwd: tempDir,
             encoding: 'utf-8',
@@ -913,7 +913,7 @@ describe('create-carbon8 E2E', () => {
       () => {
         const bunProject = 'test-e2e-bun';
         execSync(
-          `node ${join(REPO_ROOT, 'src/cli.js')} create ${bunProject} -y -admin-email test@e2e.local -admin-password testpass123 -pm bun -skip-lockfile`,
+          `node ${join(REPO_ROOT, 'src/cli.js')} create ${bunProject} -y -admin-email test@e2e.local -admin-password testpass1234567 -pm bun -skip-lockfile`,
           {
             cwd: tempDir,
             encoding: 'utf-8',
@@ -939,7 +939,7 @@ describe('create-carbon8 E2E', () => {
     it('generates all required security secrets in .env.local', () => {
       const secretsProject = 'test-e2e-secrets';
       execSync(
-        `node ${join(REPO_ROOT, 'src/cli.js')} create ${secretsProject} -y -admin-email test@e2e.local -admin-password testpass123 -skip-lockfile`,
+        `node ${join(REPO_ROOT, 'src/cli.js')} create ${secretsProject} -y -admin-email test@e2e.local -admin-password testpass1234567 -skip-lockfile`,
         {
           cwd: tempDir,
           encoding: 'utf-8',
@@ -957,7 +957,7 @@ describe('create-carbon8 E2E', () => {
       expect(envLocal).toMatch(new RegExp(`^BETTER_AUTH_SECRET=${BARE}$`, 'm'));
       expect(envLocal).not.toMatch(/^JWT_SECRET=/m);
       expect(envLocal).toMatch(new RegExp(`^DB_PASSWORD=${BARE}$`, 'm'));
-      expect(envLocal).toMatch(/^ADMIN_PASSWORD=testpass123$/m);
+      expect(envLocal).toMatch(/^ADMIN_PASSWORD=testpass1234567$/m);
 
       // Secrets should be unique (not placeholders). Values are read back
       // through parseDotenv, the codebase's one dotenv reader.
@@ -969,7 +969,7 @@ describe('create-carbon8 E2E', () => {
     it('-display-name overrides the derived display name', () => {
       const displayProject = 'test-e2e-display';
       execSync(
-        `node ${join(REPO_ROOT, 'src/cli.js')} create ${displayProject} -y -admin-email test@e2e.local -admin-password testpass123 -skip-lockfile -display-name "Acme Cloud"`,
+        `node ${join(REPO_ROOT, 'src/cli.js')} create ${displayProject} -y -admin-email test@e2e.local -admin-password testpass1234567 -skip-lockfile -display-name "Acme Cloud"`,
         {
           cwd: tempDir,
           encoding: 'utf-8',

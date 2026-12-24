@@ -60,7 +60,7 @@ const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/;
  * Returns undefined on success, error string on failure.
  */
 export function validateAdminPassword(password) {
-  if (!password || password.length < 8) return 'Password must be at least 8 characters';
+  if (!password || password.length < 15) return 'Password must be at least 15 characters';
   if (CONTROL_CHARS_RE.test(password)) return 'Password must not contain control characters';
   if (SHELL_METACHARS_RE.test(password)) {
     return `Password must not contain ', ", backtick, $, or \\`;
