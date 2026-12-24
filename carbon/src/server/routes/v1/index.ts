@@ -832,6 +832,40 @@ v1Routes.delete('/organizations/:orgId/members/:userId', async (c) => {
   return c.json({ success: true });
 });
 
+// Cancel a pending invitation (OWNER or ADMIN). One 404 for a missing invite,
+// another org's invite and a caller who is not an admin, so ids cannot be
+// probed. RLS limits the delete to the caller's admin orgs as well.
+v1Routes.delete('/organizations/:orgId/invitations/:invitationId', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'Unauthorized' }, 401);
+  // biome-ignore lint/style/noNonNullAssertion: orgId is always defined when this route matches
+  const orgId = c.req.param('orgId')!;
+  // biome-ignore lint/style/noNonNullAssertion: invitationId is always defined when this route matches
+  const invitationId = c.req.param('invitationId')!;
+  if (!isUuid(invitationId)) return c.json({ error: noInvitation }, 404);
+
+  try {
+    const removed = await withUserDb(user.id, async (tx) => {
+      const role = await getUserOrgRole(tx, user.id, orgId);
+      if (role !== 'OWNER' && role !== 'ADMIN') return [];
+      return tx
+        .delete(organizationInvitations)
+        .where(
+          and(
+            eq(organizationInvitations.id, invitationId),
+            eq(organizationInvitations.organizationId, orgId)
+          )
+        )
+        .returning({ id: organizationInvitations.id });
+    });
+    if (removed.length === 0) return c.json({ error: noInvitation }, 404);
+    logger.info({ orgId, invitationId, cancelledBy: user.id }, 'Invitation cancelled');
+    return c.body(null, 204);
+  } catch (error) {
+    return c.json({ error: sanitizeError(error, 'Failed to cancel invitation') }, 500);
+  }
+});
+
 // Delete an organization (OWNER only)
 v1Routes.delete('/organizations/:orgId', requireAal2, async (c) => {
   const user = c.get('user');

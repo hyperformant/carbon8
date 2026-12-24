@@ -38,6 +38,7 @@ vi.mock('@/hooks/useOrganizationMembers', () => ({
     addMember: { mutateAsync: vi.fn(), isPending: false },
     updateRole: { mutateAsync: vi.fn(), isPending: false },
     removeMember: { mutateAsync: vi.fn(), isPending: false },
+    cancelInvitation: { mutateAsync: vi.fn(), isPending: false },
   }),
 }));
 

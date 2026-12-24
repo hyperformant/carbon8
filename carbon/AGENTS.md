@@ -78,6 +78,7 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 | `PATCH /api/v1/organizations/:orgId` | Rename an organization (owner or admin) |
 | `GET /api/v1/organizations/:orgId/members` | Members, plus pending invitations for owners and admins |
 | `POST /api/v1/organizations/:orgId/members` | Invite by email: always 202 `{ invited: true }` (no account oracle); 20/hour per user |
+| `DELETE /api/v1/organizations/:orgId/invitations/:invitationId` | Owners and admins cancel a pending invitation: 204, else one 404 for every miss |
 | `GET /api/v1/invitations` | The caller's pending invitations (verified email when SMTP is set up) |
 | `POST /api/v1/invitations/:id/accept` / `decline` | Join with the invited role, or drop the invitation |
 | `PATCH /api/v1/organizations/:orgId/members/:userId` | Update member role |

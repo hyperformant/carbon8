@@ -152,6 +152,40 @@ describe.skipIf(!dbTestsEnabled)('organization invitations (real database)', () 
     expect((await invitationsOf(invitee)).invitations).toEqual([]);
   });
 
+  it('an admin cancels a pending invitation; a member or another org cannot, and it cannot be accepted after', async () => {
+    const admin = await newUser();
+    await addMembership(db, orgId, admin, 'ADMIN');
+    const member = await newUser();
+    await addMembership(db, orgId, member, 'MEMBER');
+    const otherOwner = await newUser();
+    const otherOrg = await createOrgWithOwner(db, otherOwner);
+    orgIds.push(otherOrg);
+    const invitee = await newUser();
+    await invite(invitee.email);
+    const [{ id }] = (await invitationsOf(invitee)).invitations;
+    const cancel = (u: TestUser, org = orgId, inv = id) =>
+      as(u).request(`/api/v1/organizations/${org}/invitations/${inv}`, { method: 'DELETE' });
+
+    // One answer for a member, another org's owner (by either path) and a made-up id.
+    const denied = [
+      await cancel(member),
+      await cancel(otherOwner),
+      await cancel(otherOwner, otherOrg),
+      await cancel(admin, orgId, randomUUID()),
+    ];
+    expect(denied.map((r) => r.status)).toEqual([404, 404, 404, 404]);
+    expect(new Set(await Promise.all(denied.map((r) => r.text()))).size).toBe(1);
+    expect((await invitationsOf(invitee)).invitations).toHaveLength(1);
+
+    mail.sendEmail.mockClear();
+    const res = await cancel(admin);
+    expect(res.status).toBe(204);
+    expect(mail.sendEmail).not.toHaveBeenCalled();
+    expect((await invitationsOf(invitee)).invitations).toEqual([]);
+    expect((await post(invitee, `/api/v1/invitations/${id}/accept`)).status).toBe(404);
+    expect(await isMember(invitee)).toBe(false);
+  });
+
   it('an expired invitation cannot be accepted, and the next invite refreshes it', async () => {
     const invitee = await newUser();
     await invite(invitee.email);
