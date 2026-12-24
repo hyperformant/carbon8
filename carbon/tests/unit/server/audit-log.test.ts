@@ -8,9 +8,14 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@server/db/client', () => ({ adminDb: {} }));
 vi.mock('@server/lib/env', () => ({ env: { TRUSTED_PROXY_HOPS: 1, NODE_ENV: 'test' } }));
 
-const { isNewDevice, recordAuditEvent, recordSignInEvent, requestInfo, scrubMetadata } = await import(
-  '@server/lib/audit-log'
-);
+const {
+  isNewDevice,
+  recordAuditEvent,
+  recordPasswordAccepted,
+  recordSignInEvent,
+  requestInfo,
+  scrubMetadata,
+} = await import('@server/lib/audit-log');
 const { accountAlertEmail } = await import('@server/emails/templates');
 
 const phone = { ip: '203.0.113.1', userAgent: 'Phone' };
@@ -21,6 +26,7 @@ describe('a failed event write', () => {
   it('never reaches the request', async () => {
     await expect(recordAuditEvent({ type: 'sign_in' })).resolves.toBeUndefined();
     await expect(recordSignInEvent('u1', phone, '/sign-in/email')).resolves.toBeUndefined();
+    await expect(recordPasswordAccepted('a@example.test', phone)).resolves.toBeUndefined();
   });
 });
 
@@ -84,6 +90,7 @@ describe('accountAlertEmail', () => {
       'passkey added',
       'passkey removed',
       'new sign-in',
+      'password used',
     ] as const) {
       const { subject, html } = accountAlertEmail(kind, {
         when: new Date('2026-12-23T10:00:00Z'),

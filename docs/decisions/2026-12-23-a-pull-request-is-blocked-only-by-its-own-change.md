@@ -24,7 +24,11 @@ on the nightly issue. No release can.
 
 - **No Actions cache beside credentials.** Any run on main can write that cache,
   so a job with secrets or write access restores none, and says so with
-  `package-manager-cache: false`. Each such job downloads its packages again.
+  `package-manager-cache: false`. The same goes for every job such a job waits
+  for, whose result decides what is published (the version channel's plan and
+  smoke tests). Each of these downloads its packages again.
+- **The live check of the pnpm pins** (`pnpm-overrides.test.ts`) resolves from
+  the registry, so it runs only at night (`REGISTRY_TESTS=true` in `test.yml`).
 - **Dependabot's workflow cannot merge.** Its safe list was empty, so the merge
   step and `contents: write` are gone. The file keeps its name.
 - **The never-built Dockerfiles moved** to `docker/lint-tools` and
@@ -38,4 +42,5 @@ release alone would then trust an old answer.
 
 **Guard:** `tests/unit/scripts/audit-shipped-lockfile.test.ts`,
 `tests/unit/lib/workflow-hardening-census.test.ts`,
+`tests/unit/lib/test-workflow-shards.test.ts`,
 `tests/unit/lib/dependabot-auto-merge-workflow.test.ts`.

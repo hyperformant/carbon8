@@ -214,21 +214,19 @@ export const auth = betterAuth({
             ?.session?.session?.id;
           await rejectOrphanedPasswordSession(created, ctx?.path, source);
           await rejectOrphanedPasskeySession(created, ctx?.path, ctx?.body);
+          // A password sign-in's session may yet turn into a 2FA challenge, so
+          // it is recorded, and its run of failures cleared, by after hooks
+          // that see which it was (auth/audit-log.ts, auth/lockout.ts).
+          if (ctx?.path === '/sign-in/email') return;
           await recordSignIn(created);
-          // A session that replaces one (2FA on or off, a password change)
-          // or an impersonation is not a sign-in.
-          if (!source && !created.impersonatedBy) {
+          if (created.impersonatedBy) return;
+          // A session that replaces one (2FA on or off, a password change) is
+          // not a sign-in.
+          if (!source) {
             void recordSignInEvent(created.userId, requestInfo(ctx?.headers), ctx?.path);
           }
-          // A sign-in by any other method ends the run of failures. Password
-          // sign-in clears in the lockout's after hook instead: its session
-          // may yet turn into a 2FA challenge (auth/lockout.ts).
-          if (
-            ctx?.path !== '/sign-in/email' &&
-            !(created as { impersonatedBy?: string | null }).impersonatedBy
-          ) {
-            await forgetFailedLoginsOf(created.userId);
-          }
+          // Any other sign-in ends the run of failures.
+          await forgetFailedLoginsOf(created.userId);
         },
       },
       update: {
@@ -359,7 +357,7 @@ export const auth = betterAuth({
   //   admin, magicLink, twoFactor, passkeys, sessionAssurance,
   //   impersonationGuard, lockout, passkeyGuard, auditLog, stripSessionToken.
   // lockout must follow twoFactor (a pending 2FA challenge is neither a
-  // failure nor a success); sessionAssurance must follow twoFactor (it marks
+  // failure nor a success), and so must auditLog; sessionAssurance must follow twoFactor (it marks
   // the session a verify endpoint produced); stripSessionToken must be last
   // (it rewrites every body the others produced).
   plugins: [

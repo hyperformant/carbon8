@@ -182,6 +182,9 @@ describe.skipIf(!dbTestsEnabled)('passkeys (real database)', () => {
         "subject_user_id = $1 and type = 'sign_in' and metadata->>'method' = '/passkey/verify-authentication'",
         [id]
       );
+      // Sign-up, the passkey, the password: one finished sign-in each.
+      await expectEvent("subject_user_id = $1 and type = 'sign_in'", [id], 3);
+      await expectEvent("subject_user_id = $1 and type = 'password_accepted'", [id], 0);
     });
 
     it('opens the admin pages for a super admin with no authenticator app; a password does not', async () => {

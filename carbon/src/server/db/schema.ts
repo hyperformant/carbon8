@@ -648,7 +648,7 @@ export const securityEvents = pgTable(
   (t) => [
     check(
       'security_events_type_check',
-      sql`type IN ('sign_in', 'sign_in_failed', 'account_locked', 'sign_out', 'password_changed', 'password_reset_requested', 'password_reset_completed', 'email_changed', 'two_factor_enabled', 'two_factor_disabled', 'backup_codes_regenerated', 'passkey_added', 'passkey_removed', 'session_revoked', 'role_changed', 'user_banned', 'user_unbanned', 'impersonation_started', 'impersonation_stopped', 'org_invitation_created', 'org_invitation_accepted', 'org_invitation_declined', 'org_invitation_cancelled', 'org_member_removed', 'account_deleted')`
+      sql`type IN ('sign_in', 'password_accepted', 'sign_in_failed', 'account_locked', 'sign_out', 'password_changed', 'password_reset_requested', 'password_reset_completed', 'email_changed', 'two_factor_enabled', 'two_factor_disabled', 'backup_codes_regenerated', 'passkey_added', 'passkey_removed', 'session_revoked', 'role_changed', 'user_banned', 'user_unbanned', 'impersonation_started', 'impersonation_stopped', 'org_invitation_created', 'org_invitation_accepted', 'org_invitation_declined', 'org_invitation_cancelled', 'org_member_removed', 'account_deleted')`
     ),
     index('idx_security_events_occurred_at').on(t.occurredAt.desc().nullsFirst()),
     index('idx_security_events_subject').on(t.subjectUserId, t.occurredAt.desc().nullsFirst()),

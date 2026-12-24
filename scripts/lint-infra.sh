@@ -66,12 +66,26 @@ lint_docker() {
 # Only the commits this branch adds. The whole history is scanned on a
 # schedule elsewhere; a PR gate has to answer for the PR alone.
 lint_secrets() {
-  local base="${LINT_SECRETS_BASE:-origin/main}"
+  local base="${LINT_SECRETS_BASE:-origin/main}" mounts=(-v "$PWD:/repo:ro")
+  local commits git_dir output status=0
+  # Commits that add or change a file: gitleaks reads no other.
+  commits="$(git log --no-merges --diff-filter=ACMRT --format=%H "$base..HEAD" --)" || return 1
+  # In a linked worktree .git is a file naming the main checkout's .git by its
+  # absolute path, so that directory has to be at the same path in the container.
+  git_dir="$(git rev-parse --path-format=absolute --git-common-dir)" || return 1
+  [ "$git_dir" = "$PWD/.git" ] || mounts+=(-v "$git_dir:$git_dir:ro")
   # The repo is mounted read-only and owned by another uid inside the image.
-  docker run --rm -v "$PWD:/repo:ro" -w /repo \
+  output="$(docker run --rm "${mounts[@]}" -w /repo \
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
-    "$(image gitleaks)" git /repo --redact --no-banner \
-    --config /repo/.gitleaks.toml --log-opts="$base..HEAD"
+    "$(image gitleaks)" git /repo --redact --no-banner --no-color \
+    --config /repo/.gitleaks.toml --log-opts="$base..HEAD" 2>&1)" || status=1
+  printf '%s\n' "$output"
+  # gitleaks answers "no leaks found" when git gave it nothing to read.
+  if [ -n "$commits" ] && ! grep -qE '(^|[^0-9])[1-9][0-9]* commits scanned' <<<"$output"; then
+    echo "The secret scan read none of the $(wc -l <<<"$commits") commits in $base..HEAD." >&2
+    status=1
+  fi
+  return "$status"
 }
 
 # Manual, not a CI gate: manifests change rarely, the e2e catches a bad one,

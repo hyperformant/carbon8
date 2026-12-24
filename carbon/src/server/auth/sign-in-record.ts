@@ -5,10 +5,11 @@ import { user } from '../db/schema';
 import { logger } from '../lib/logger';
 
 /**
- * Stamp `user.last_sign_in_at` when a session is issued (the admin users
- * list and the active-user counts read it). Impersonation sessions do not
- * count: the user did not sign in. Best effort: a failed write is logged
- * and never fails the sign-in.
+ * Stamp `user.last_sign_in_at` when a sign-in is finished (the admin users
+ * list and the active-user counts read it). A password still waiting for its
+ * two-factor code is not one, and an impersonation session does not count:
+ * the user did not sign in. Best effort: a failed write is logged and never
+ * fails the sign-in.
  */
 export async function recordSignIn(created: {
   userId: string;

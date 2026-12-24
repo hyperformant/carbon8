@@ -268,7 +268,7 @@ The admin overview shows, per minute over the last hour: wrong passwords, rate-l
 
 Every security-relevant action is written to an audit log, the `security_events` table:
 
-- **Sign-in**: success, failure (with the email tried), lockout, sign-out
+- **Sign-in**: success, a right password still waiting for its two-factor code (`password_accepted`), failure (with the email tried), lockout, sign-out
 - **Account**: password changed, reset requested and completed, two-factor turned on or off, a passkey added or removed, backup codes regenerated, a session revoked, account deleted
 - **Organizations**: invitation sent, cancelled, accepted or declined, a member's role changed, a member removed
 - **Admins**: impersonation started and stopped, a user promoted to super admin at startup
@@ -282,7 +282,7 @@ When SMTP is set up, the account owner gets an email when:
 - their password is changed or reset
 - two-factor authentication is turned off
 - a passkey is added or removed
-- someone signs in from a device or network the account has not used recently (the same IP address and browser as one of the last 50 sign-ins counts as known; the very first sign-in sends nothing)
+- someone signs in from a device or network the account has not used recently (the same IP address and browser as one of the last 50 sign-ins counts as known; the very first sign-in sends nothing). With two-factor on, this email goes out as soon as the right password is entered, before the code, so you hear about a stolen password even when the code stops the thief
 
 Each email says what happened, when, from which IP address and device, and what to do if it was not them.
 

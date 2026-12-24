@@ -3,8 +3,8 @@
 # Pre-commit hook: the e2e credential leak check, the no-dash check on user
 # copy, and lint (about 5 s).
 #
-# The unit suite (about 3.5 minutes, 1,200 files) runs in the pre-push hook and
-# in CI, not here: run on every commit by several agents at once, it overloaded
+# The unit suite (about 3.5 minutes, 1,200 files) runs in CI, and the pre-push
+# hook runs the unit tests related to the push. Neither runs here: run on every commit by several agents at once, it overloaded
 # the dev host and failed on load, not on code (2026-12-02).
 # To skip: git commit --no-verify
 
@@ -55,5 +55,5 @@ pnpm lint || {
 }
 
 echo ""
-echo "Lint passed. The unit suite runs on push (pnpm test:unit to run it now)."
+echo "Lint passed. A push runs the unit tests related to your changes, CI runs them all (pnpm test:unit to run them now)."
 exit 0

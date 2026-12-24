@@ -4,12 +4,16 @@
  * src/server/db/schema.ts) lists the same names; tests/db/security-events.test.ts
  * inserts every one, so the two cannot drift apart.
  *
+ * `password_accepted` is the first half of a two-factor sign-in: the password
+ * was right and no code was entered yet. `sign_in` is always a finished one.
+ *
  * Reserved, with no code path today: `email_changed` (Better Auth's
  * change-email is not enabled) and `user_banned` / `user_unbanned` (the ban
  * endpoints are disabled).
  */
 export const AUDIT_EVENT_TYPES = [
   'sign_in',
+  'password_accepted',
   'sign_in_failed',
   'account_locked',
   'sign_out',

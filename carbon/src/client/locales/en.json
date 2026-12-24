@@ -479,6 +479,7 @@
       },
       "types": {
         "sign_in": "Signed in",
+        "password_accepted": "Password accepted, code pending",
         "sign_in_failed": "Sign-in failed",
         "account_locked": "Sign-in locked",
         "sign_out": "Signed out",

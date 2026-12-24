@@ -97,23 +97,66 @@ export function isNewDevice(current: RequestInfo, previous: RequestInfo[]): bool
 /** How many of the account's latest sign-ins a new one is compared with. */
 const RECENT_SIGN_INS = 50;
 
-/** Record a sign-in, and alert the owner when it is from a new device. */
-export async function recordSignInEvent(
-  userId: string,
-  info: RequestInfo,
-  method: string | undefined
-): Promise<void> {
-  let previous: RequestInfo[] = [];
+/**
+ * Whether this device is new to the account. Finished sign-ins only: a
+ * password alone does not make a device known, or a thief's would become so.
+ */
+async function fromNewDevice(userId: string, info: RequestInfo): Promise<boolean> {
   try {
-    previous = await adminDb
+    const previous = await adminDb
       .select({ ip: securityEvents.ip, userAgent: securityEvents.userAgent })
       .from(securityEvents)
       .where(and(eq(securityEvents.subjectUserId, userId), eq(securityEvents.type, 'sign_in')))
       .orderBy(desc(securityEvents.occurredAt))
       .limit(RECENT_SIGN_INS);
+    return isNewDevice(info, previous);
   } catch (err) {
     logger.error({ err: dbErrorForLog(err) }, 'Could not read recent sign-ins');
+    return false;
   }
+}
+
+/** Better Auth's two-factor challenge lifetime: the code comes at most this long after the password. */
+const CHALLENGE_MINUTES = 10;
+
+/**
+ * Whether the owner already got the email for a password step this recent: at
+ * the code, from any device; at another password try, from the same one.
+ */
+async function alertedAtPasswordStep(userId: string, device?: RequestInfo): Promise<boolean> {
+  try {
+    const [step] = await adminDb
+      .select({ metadata: securityEvents.metadata })
+      .from(securityEvents)
+      .where(
+        and(
+          eq(securityEvents.subjectUserId, userId),
+          eq(securityEvents.type, 'password_accepted'),
+          sql`${securityEvents.occurredAt} > now() - make_interval(mins => ${CHALLENGE_MINUTES})`,
+          device
+            ? sql`host(${securityEvents.ip}) is not distinct from host(${device.ip}::inet)
+                and ${securityEvents.userAgent} is not distinct from ${device.userAgent}::text`
+            : undefined
+        )
+      )
+      .orderBy(desc(securityEvents.occurredAt))
+      .limit(1);
+    return (step?.metadata as { newDevice?: unknown } | undefined)?.newDevice === true;
+  } catch (err) {
+    logger.error({ err: dbErrorForLog(err) }, 'Could not read the password step');
+    return false;
+  }
+}
+
+/** Record a finished sign-in, and alert the owner when it is from a new device. */
+export async function recordSignInEvent(
+  userId: string,
+  info: RequestInfo,
+  method: string | undefined
+): Promise<void> {
+  const alert =
+    (await fromNewDevice(userId, info)) &&
+    !(method?.startsWith('/two-factor/') && (await alertedAtPasswordStep(userId)));
   await recordAuditEvent({
     type: 'sign_in',
     actorUserId: userId,
@@ -121,7 +164,36 @@ export async function recordSignInEvent(
     ...info,
     metadata: { method: method ?? null },
   });
-  if (isNewDevice(info, previous)) await sendSecurityAlert('new sign-in', userId, info);
+  if (alert) await sendSecurityAlert('new sign-in', userId, info);
+}
+
+/**
+ * Record a right password on an account whose two-factor code is still to
+ * come. The new-device alert goes out here, not at the code: it is what tells
+ * an owner their password was stolen. No actor: only the password is proven.
+ */
+export async function recordPasswordAccepted(email: string, info: RequestInfo): Promise<void> {
+  let userId: string | undefined;
+  try {
+    const [owner] = await adminDb
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, email.toLowerCase()))
+      .limit(1);
+    userId = owner?.id;
+  } catch (err) {
+    logger.error({ err: dbErrorForLog(err) }, 'Could not read the account of a password step');
+  }
+  const newDevice = userId ? await fromNewDevice(userId, info) : false;
+  const alert = userId && newDevice && !(await alertedAtPasswordStep(userId, info));
+  await recordAuditEvent({
+    type: 'password_accepted',
+    subjectUserId: userId,
+    subjectEmail: email,
+    ...info,
+    metadata: { newDevice },
+  });
+  if (userId && alert) await sendSecurityAlert('password used', userId, info);
 }
 
 /** Email the account owner about a security change. Never throws. */
