@@ -631,7 +631,11 @@ describe('Dependabot can bump every pinned location', () => {
         directories?: string[];
         'multi-ecosystem-group'?: string;
         groups?: Record<string, unknown>;
-        ignore?: Array<{ 'dependency-name': string; 'update-types'?: string[] }>;
+        ignore?: Array<{
+          'dependency-name': string;
+          'update-types'?: string[];
+          versions?: string[];
+        }>;
       }>;
       'multi-ecosystem-groups'?: Record<string, unknown>;
     };
@@ -661,7 +665,7 @@ describe('Dependabot can bump every pinned location', () => {
     const ignoredBy = (eco: string) =>
       new Set(
         (inImages.find((u) => u['package-ecosystem'] === eco)?.ignore ?? [])
-          .filter((i) => !i['update-types'])
+          .filter((i) => !i['update-types'] && !i.versions)
           .map((i) => i['dependency-name']),
       );
     const mirrorNamesIn = (sites: Site[]) =>
@@ -678,6 +682,9 @@ describe('Dependabot can bump every pinned location', () => {
     expect(ignoredBy('docker-compose')).toEqual(
       new Set(mirrorNamesIn(COMPOSE_FILES.flatMap(yamlImageSites))),
     );
+    // One bad release is skipped in compose and k8s alike, or the two split.
+    const [first, second] = inImages.map((u) => u.ignore?.filter((i) => i.versions) ?? []);
+    expect(first).toEqual(second);
   });
 
   it('github-actions is watched (workflow actions are SHA-pinned)', () => {

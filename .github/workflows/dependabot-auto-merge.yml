@@ -11,7 +11,12 @@ permissions: {}
 
 jobs:
   auto-merge:
-    if: github.actor == 'dependabot[bot]' && github.event.pull_request.draft == false
+    # The author and the head repository, never `github.actor`: the actor is
+    # whoever caused the event, which others can arrange to be Dependabot.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -24,15 +29,46 @@ jobs:
     steps:
       - name: Fetch Dependabot metadata
         id: meta
+        # No metadata means no output, which the next step holds.
+        continue-on-error: true
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Approve + enable auto-merge (patch, minor, or security)
-        if: |
-          steps.meta.outputs.update-type == 'version-update:semver-patch' ||
-          steps.meta.outputs.update-type == 'version-update:semver-minor' ||
-          contains(github.event.pull_request.labels.*.name, 'security')
+      # Sets `merge=true`, or `hold` to the reasons a person must merge this.
+      # Anything unread, unknown or missing is a reason to hold.
+      - name: Decide whether this may merge itself
+        id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_API: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+          DEPS_JSON: ${{ steps.meta.outputs.updated-dependencies-json }}
+          # Files whose bumps may merge themselves. Empty, so every bump waits:
+          # each kind can reach a secret or an unscanned image. The record says
+          # what must change before a file is added, carbon/ included:
+          # docs/decisions/2026-12-23-dependabot-bumps-wait-for-a-person.md
+          SAFE_FILES: '[]'
+        run: |
+          hold=''
+          jq -e 'length > 0 and all(.[]; .updateType == "version-update:semver-patch" or .updateType == "version-update:semver-minor")' \
+            <<<"$DEPS_JSON" > /dev/null || hold+='- It has a major version, or an update whose size is unknown.'$'\n'
+          # fetch-metadata reads the first commit only, so a second one is unseen.
+          gh api "$PR_API/commits" | jq -e 'length == 1 and .[0].author.login == "dependabot[bot]" and .[0].commit.verification.verified' \
+            > /dev/null || hold+='- It is not exactly one signed commit by Dependabot.'$'\n'
+          files=$(gh api "$PR_API/files") || files=''
+          jq -e --argjson safe "$SAFE_FILES" 'length > 0 and all(.[]; .status == "modified" and (.filename | IN($safe[])))' \
+            <<<"$files" > /dev/null || hold+='- It changes a file that is not on the safe list. A bump can run beside secrets: cloud keys, the npm publish token, or the cache those jobs restore.'$'\n'
+          if jq -e 'any(.[]; .filename | test("(^|/)Dockerfile|compose[^/]*[.]ya?ml$|/k8s/"))' <<<"$files" > /dev/null; then
+            hold+='- It changes a container image, and the vulnerability scan (image-scan.yml) runs nightly, after the merge. Scan the new image first.'$'\n'
+          fi
+          if [ -z "$hold" ]; then
+            echo 'merge=true' >> "$GITHUB_OUTPUT"
+          else
+            printf 'hold<<EOF\n%sEOF\n' "$hold" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Approve and merge once green
+        if: steps.decide.outputs.merge == 'true'
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -43,10 +79,9 @@ jobs:
           SELF_CHECK: ${{ github.job }}
         run: |
           # Gate on the PR's other checks (Test Suite) before merging. main's
-          # ruleset now requires the core checks too, but this poll predates
-          # it and stays: `gh pr merge` without --auto fails outright while
-          # required checks are pending (the poll waits instead), and it also
-          # covers checks the ruleset doesn't list as required.
+          # ruleset now requires the core checks too, but `gh pr merge` fails
+          # outright while they are pending (the poll waits instead), and the
+          # poll also covers checks the ruleset doesn't list as required.
           deadline=$((SECONDS + 1800))
           grace=$((SECONDS + 180))
           while :; do
@@ -114,7 +149,9 @@ jobs:
           # (PR #146, 2026-07-13 — the approve landed but the merge died,
           # stranding an approved-but-unmerged PR).
           for attempt in 1 2 3 4 5; do
-            if gh pr merge --auto --squash "$PR_URL"; then
+            # Only the commit judged above, and never --auto: it would stay
+            # armed for whatever is pushed next.
+            if gh pr merge --squash --match-head-commit "$HEAD_SHA" "$PR_URL"; then
               exit 0
             fi
             echo "::warning::merge attempt $attempt failed — retrying in $((attempt * 15))s"
@@ -123,23 +160,18 @@ jobs:
           echo "::error::merge failed after 5 attempts"
           exit 1
 
-      - name: Label major updates for human review
-        if: steps.meta.outputs.update-type == 'version-update:semver-major'
+      - name: Hold for a person
+        if: steps.decide.outputs.hold != ''
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DEPS: ${{ steps.meta.outputs.dependency-names }}
-          PREV: ${{ steps.meta.outputs.previous-version }}
-          NEXT: ${{ steps.meta.outputs.new-version }}
+          REPO: ${{ github.repository }}
+          HOLD: ${{ steps.decide.outputs.hold }}
         run: |
-          # Tolerate missing labels — a deleted label shouldn't fail the
-          # whole workflow and block the more important comment below.
-          gh pr edit "$PR_URL" --add-label "deps:major,needs-review" || \
-            echo "::warning::Failed to add labels (likely missing in repo)"
-          # Group updates emit empty PREV/NEXT — only include the range when both are set.
-          if [ -n "$PREV" ] && [ -n "$NEXT" ]; then
-            VERSION_INFO=" $PREV -> $NEXT"
-          else
-            VERSION_INFO=""
-          fi
-          gh pr comment "$PR_URL" --body "Major version bump (\`$DEPS\`$VERSION_INFO). Auto-merge skipped — needs human review for potential breaking changes. CI will still run on this PR."
+          gh label create needs-review --repo "$REPO" --color D93F0B \
+            --description 'A person reads this and merges it' 2> /dev/null || true
+          gh pr edit "$PR_URL" --add-label needs-review || \
+            echo "::warning::could not add the needs-review label"
+          # One comment, rewritten on each push.
+          gh pr comment "$PR_URL" --edit-last --create-if-none \
+            --body "This does not merge itself. A person reads the release and merges it, because:"$'\n\n'"$HOLD"

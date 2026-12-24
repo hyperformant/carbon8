@@ -222,6 +222,7 @@ CI is the full gate. How a change lands:
 4. Do not wait for it, and do not merge pull requests one at a time. A branch need not be up to date with main; update it only on a conflict.
 5. Work that edits the same files goes in one pull request.
 6. Never hand-merge a conflict in a generated file (the migration baseline, snapshots, the catalog fixture). Take main's side and regenerate: `pnpm template:db-baseline`, then `UPDATE_CATALOG_FIXTURE=1 npm run test:db` in `carbon/`.
+7. Dependabot's pull requests wait for a person, security fixes included: read the release, scan a new image, then merge. Why: [docs/decisions/2026-12-23-dependabot-bumps-wait-for-a-person.md](./docs/decisions/2026-12-23-dependabot-bumps-wait-for-a-person.md).
 
 Why: [docs/decisions/2026-12-23-pull-requests-merge-themselves-on-sharded-ci.md](./docs/decisions/2026-12-23-pull-requests-merge-themselves-on-sharded-ci.md).
 

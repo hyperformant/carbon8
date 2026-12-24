@@ -29,13 +29,14 @@ open work, and a new add-on cannot join that list without a reason.
 
 ## How updates are verified
 
-- npm updates come from Dependabot, grouped, and merge only on green: the
+- npm updates come from Dependabot, grouped, after a 7-day cooldown. A person
+  merges them ([why](./2026-12-23-dependabot-bumps-wait-for-a-person.md)), and only on green: the
   Template Tests job installs, typechecks, tests and builds the shipped
   lockfile and audits it at `high` (`scripts/audit-shipped-lockfile.mjs`).
 - Image updates come from Dependabot's docker ecosystems or by hand for the
   ghcr mirrors (publish-images.yml refuses a mirror whose upstream tag moved).
 - A package with a history of auth-path breakage (Better Auth) is bumped by
-  a person reading its changelog, not auto-merged.
+  a person reading its changelog.
 
 ## CI rules
 
