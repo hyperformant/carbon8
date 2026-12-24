@@ -288,7 +288,7 @@
 
 ## Security
 
-- Content Security Policy (production): strict `default-src`, `script-src`, `connect-src`, `object-src: 'none'`, `frame-ancestors: 'none'`
+- Content Security Policy (production): strict `default-src`, `connect-src`, `script-src` without `'unsafe-inline'` (an injected script does not run), `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`
 - Security headers: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Resource-Policy: same-origin`
 - HSTS in production (1 year, includeSubDomains)
 - CORS strict origin allowlist with credentials support
