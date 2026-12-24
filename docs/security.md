@@ -637,7 +637,8 @@ Why: [decisions/2026-12-23-no-inline-scripts-in-the-csp.md](./decisions/2026-12-
 ### Security audit log and owner alerts
 
 OWASP ASVS 5.0 V16 (security logging) and V6 (tell users about changes to
-how they authenticate). Every sign-in, failed sign-in, lockout, sign-out,
+how they authenticate). Every sign-in, right password still waiting for its
+two-factor code (`password_accepted`), failed sign-in, lockout, sign-out,
 password change or reset, two-factor or passkey change, backup-code regeneration,
 session revocation, role change, impersonation, organization invitation or
 removal and account deletion is a row in `security_events`: who acted, on
@@ -657,8 +658,9 @@ agent, and flat metadata whose credential-like keys (`password`, `token`,
   sign-in resolves the account inside the INSERT.
 - **Owner alerts** (not awaited, through SMTP): password changed or reset,
   two-factor turned off, a passkey added or removed, and a sign-in whose IP and user agent match none
-  of the account's last 50 sign-ins (the first sign-in ever sends
-  nothing). They carry no link with a token.
+  of the account's last 50 finished sign-ins (the first sign-in ever sends
+  nothing). With two-factor on, that last one goes out when the password is
+  accepted, says no code was entered yet, and is not repeated at the code. They carry no link with a token.
 - **Read it** at Admin > Security Events or
   `GET /api/v1/admin/audit-log` (requireSuperAdmin).
 

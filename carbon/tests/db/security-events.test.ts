@@ -13,6 +13,7 @@ import type { HonoVariables } from '@server/types';
 import { AUDIT_EVENT_TYPES } from '../../src/shared/audit-log';
 import { appWithUser } from '../_helpers/app';
 import { AAL2_SESSION } from '../_helpers/factories';
+import { totpCode } from '../_helpers/totp';
 import {
   asUser,
   CookieJar,
@@ -397,6 +398,153 @@ describe.skipIf(!dbTestsEnabled)('security_events (real database)', () => {
       expect(failed.pagination.total).toBe(5);
       const future = await list(`user=${userId}&from=2999-01-01`);
       expect(future.events).toEqual([]);
+    });
+
+    describe('an account with two-factor', () => {
+      const HOME = '203.0.113.60';
+      const second = `security-events-2fa-${randomUUID()}@example.test`;
+      emails.push(second);
+      let id = '';
+      let totpURI = '';
+      let backupCodes: string[] = [];
+
+      const password = async (ip: string, browser = new CookieJar()) => {
+        const res = browser.take(
+          await post(
+            '/api/auth/sign-in/email',
+            { email: second, password: PASSWORD },
+            ip,
+            browser.header
+          )
+        );
+        expect(res.status).toBe(200);
+        return { browser, body: (await res.json()) as { twoFactorRedirect?: boolean } };
+      };
+      const finish = async (browser: CookieJar, ip: string, trustDevice = false) => {
+        const path = '/api/auth/two-factor/verify-backup-code';
+        const code = backupCodes.pop();
+        const res = await post(path, { code, trustDevice }, ip, browser.header);
+        expect(browser.take(res).status).toBe(200);
+      };
+      const steps = async () =>
+        (await eventsFor(id))
+          .filter((e) => e.type === 'sign_in' || e.type === 'password_accepted')
+          .map((e) => e.type);
+      const lastSignIn = async () =>
+        (
+          await db.query<{ at: Date }>('select last_sign_in_at as at from public."user" where id = $1', [id])
+        ).rows[0].at.getTime();
+      const reset = async () => {
+        mail.sent = [];
+        await db.query(
+          "delete from public.security_events where subject_user_id = $1 and type = 'password_accepted'",
+          [id]
+        );
+      };
+
+      it('enrolling records no second sign-in', async () => {
+        mail.configured = false;
+        const browser = new CookieJar();
+        browser.take(
+          await post('/api/auth/sign-up/email', { email: second, password: PASSWORD, name: 'S' }, HOME)
+        );
+        const enable = browser.take(
+          await post('/api/auth/two-factor/enable', { password: PASSWORD }, HOME, browser.header)
+        );
+        ({ totpURI, backupCodes } = (await enable.json()) as {
+          totpURI: string;
+          backupCodes: string[];
+        });
+        const confirm = await post(
+          '/api/auth/two-factor/verify-totp',
+          { code: totpCode(totpURI) },
+          HOME,
+          browser.header
+        );
+        expect(confirm.status).toBe(200);
+        const { rows } = await db.query<{ id: string }>('select id from public."user" where email = $1', [
+          second,
+        ]);
+        id = rows[0].id;
+        await until(async () => expect(await eventsFor(id, 'two_factor_enabled')).toHaveLength(1));
+        expect(await steps()).toEqual(['sign_in']);
+        mail.configured = true;
+      });
+
+      it('a password alone is password_accepted: no sign-in, and no new last sign-in time', async () => {
+        await reset();
+        const before = await lastSignIn();
+        const { browser, body } = await password(HOME);
+        expect(body.twoFactorRedirect).toBe(true);
+        await until(async () => expect(await steps()).toEqual(['sign_in', 'password_accepted']));
+        expect((await eventsFor(id, 'password_accepted'))[0]).toMatchObject({
+          actor_user_id: null,
+          ip: HOME,
+          user_agent: UA,
+          metadata: { newDevice: false },
+        });
+        expect(await lastSignIn()).toBe(before);
+
+        await finish(browser, HOME);
+        await until(async () =>
+          expect(await steps()).toEqual(['sign_in', 'password_accepted', 'sign_in'])
+        );
+        expect((await eventsFor(id, 'sign_in'))[1]).toMatchObject({
+          actor_user_id: id,
+          metadata: { method: '/two-factor/verify-backup-code' },
+        });
+        expect(await lastSignIn()).toBeGreaterThan(before);
+        expect(mail.sent).toEqual([]);
+      });
+
+      it('a new device alerts at the password, truthfully, and not again at the code', async () => {
+        await reset();
+        const { browser } = await password('198.51.100.61');
+        await until(() => expect(mail.sent).toHaveLength(1));
+        expect(mail.sent[0]).toMatchObject({
+          to: second,
+          subject: expect.stringMatching(/password was used on a new device/),
+        });
+        expect(mail.sent[0].html).toContain('had not been entered');
+        // The same person starting over is still the same sign-in.
+        await password('198.51.100.61', browser);
+        await until(async () => expect(await eventsFor(id, 'password_accepted')).toHaveLength(2));
+
+        const before = (await eventsFor(id, 'sign_in')).length;
+        await finish(browser, '198.51.100.61');
+        await until(async () => expect(await eventsFor(id, 'sign_in')).toHaveLength(before + 1));
+        await new Promise((r) => setTimeout(r, 200));
+        expect(mail.sent).toHaveLength(1);
+      });
+
+      it('a password alone never makes a device known', async () => {
+        await reset();
+        const thief = '198.51.100.62';
+        await password(thief);
+        await until(() => expect(mail.sent).toHaveLength(1));
+        await db.query(
+          "update public.security_events set occurred_at = now() - interval '1 day' where subject_user_id = $1 and type = 'password_accepted'",
+          [id]
+        );
+        await password(thief);
+        await until(() => expect(mail.sent).toHaveLength(2));
+      });
+
+      it('a code entered from another network than a known password step alerts', async () => {
+        await reset();
+        const { browser } = await password(HOME);
+        await until(async () => expect(await eventsFor(id, 'password_accepted')).toHaveLength(1));
+        await finish(browser, '198.51.100.63', true);
+        await until(() => expect(mail.sent).toHaveLength(1));
+        expect(mail.sent[0].subject).toMatch(/New sign-in/);
+
+        // A trusted browser is asked for no code, so its password finishes the sign-in.
+        await reset();
+        const before = (await eventsFor(id, 'sign_in')).length;
+        expect((await password(HOME, browser)).body.twoFactorRedirect).toBeUndefined();
+        await until(async () => expect(await eventsFor(id, 'sign_in')).toHaveLength(before + 1));
+        expect(await eventsFor(id, 'password_accepted')).toEqual([]);
+      });
     });
 
     it('records sign-out', async () => {

@@ -26,8 +26,17 @@ two-factor off.
 - Recording never fails or slows the request: errors are logged, and the
   auth hooks do not await the write, so existing and unknown emails answer
   in the same time (see 2026-12-22-org-members-join-by-invitation.md).
+- `sign_in` is a finished sign-in. With two-factor on, the right password is
+  its own event, `password_accepted`, and `sign_in` follows when the code is
+  accepted; `user.last_sign_in_at` moves only then. A passkey, a sign-in link,
+  a social sign-in, a trusted browser and an account without two-factor record
+  one `sign_in`.
+- With two-factor on, the new-device email goes out at the password step and
+  says the code had not been entered: it is what tells an owner their password
+  was stolen. The code step sends none if the password step did, and neither
+  does another password from the same device within 10 minutes.
 - New device = the IP and user agent pair matches none of the last 50
-  sign-ins. It errs toward an email when either changes; the first sign-in
+  finished sign-ins. A password alone never makes a device known. It errs toward an email when either changes; the first sign-in
   ever sends nothing.
 
 **Left out:** email change, and ban and unban, have no code path in the
@@ -35,7 +44,7 @@ app today; their type names are reserved in the CHECK list. Cancelling an
 invitation is recorded: its route arrived in #832. The alert emails are English, like every other server email
 (`emails/templates.ts`); only the admin page uses the locale files.
 
-**Do not undo:** do not grant UPDATE or DELETE on `security_events` to any
+**Do not undo:** do not move the new-device email to the code step, do not grant UPDATE or DELETE on `security_events` to any
 app role, do not await an event write in an auth hook, and do not put a
 credential in metadata (`scrubMetadata` drops credential-like keys).
 

@@ -2836,7 +2836,7 @@
       "table": "security_events",
       "name": "security_events_type_check",
       "type": "c",
-      "definition": "CHECK ((type = ANY (ARRAY['sign_in'::text, 'sign_in_failed'::text, 'account_locked'::text, 'sign_out'::text, 'password_changed'::text, 'password_reset_requested'::text, 'password_reset_completed'::text, 'email_changed'::text, 'two_factor_enabled'::text, 'two_factor_disabled'::text, 'backup_codes_regenerated'::text, 'passkey_added'::text, 'passkey_removed'::text, 'session_revoked'::text, 'role_changed'::text, 'user_banned'::text, 'user_unbanned'::text, 'impersonation_started'::text, 'impersonation_stopped'::text, 'org_invitation_created'::text, 'org_invitation_accepted'::text, 'org_invitation_declined'::text, 'org_invitation_cancelled'::text, 'org_member_removed'::text, 'account_deleted'::text])))"
+      "definition": "CHECK ((type = ANY (ARRAY['sign_in'::text, 'password_accepted'::text, 'sign_in_failed'::text, 'account_locked'::text, 'sign_out'::text, 'password_changed'::text, 'password_reset_requested'::text, 'password_reset_completed'::text, 'email_changed'::text, 'two_factor_enabled'::text, 'two_factor_disabled'::text, 'backup_codes_regenerated'::text, 'passkey_added'::text, 'passkey_removed'::text, 'session_revoked'::text, 'role_changed'::text, 'user_banned'::text, 'user_unbanned'::text, 'impersonation_started'::text, 'impersonation_stopped'::text, 'org_invitation_created'::text, 'org_invitation_accepted'::text, 'org_invitation_declined'::text, 'org_invitation_cancelled'::text, 'org_member_removed'::text, 'account_deleted'::text])))"
     },
     {
       "schema": "public",

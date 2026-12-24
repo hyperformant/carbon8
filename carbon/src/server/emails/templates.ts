@@ -193,7 +193,12 @@ export function magicLinkEmail(params: { url: string }): { subject: string; html
 // ---------------------------------------------------------------------------
 
 export type SecurityAlertKind =
-  'password changed' | 'two-factor disabled' | 'passkey added' | 'passkey removed' | 'new sign-in';
+  | 'password changed'
+  | 'two-factor disabled'
+  | 'passkey added'
+  | 'passkey removed'
+  | 'new sign-in'
+  | 'password used';
 
 const SECURITY_ALERTS: Record<
   SecurityAlertKind,
@@ -233,6 +238,13 @@ const SECURITY_ALERTS: Record<
     what: 'Your account was just signed in to from a device or network it has not used recently.',
     ifNotYou:
       "If this wasn't you, change your password now from Settings, Security and sign out your other sessions there. If you can't sign in, use Forgot password on the sign-in page.",
+  },
+  'password used': {
+    subject: `Your ${PROJECT_DISPLAY_NAME} password was used on a new device`,
+    heading: 'Your password was used on a new device',
+    what: 'The correct password for your account was just entered from a device or network it has not used recently. Signing in also needs your two-factor code, which had not been entered when this email was sent.',
+    ifNotYou:
+      "If this wasn't you, someone knows your password. Reset it now with Forgot password on the sign-in page, and never share a two-factor code with anyone.",
   },
 };
 
