@@ -27,7 +27,7 @@ import {
   csiSidecarSetImagePlan,
   csiUpstreamImagePins,
   DIAG_BUSYBOX_IMAGE,
-  DIAG_NETSHOOT_IMAGE,
+  DIAG_NETPROBE_IMAGE,
   dbImageRef,
   k8sMirrorRef,
   MIRRORED_IMAGES,
@@ -76,6 +76,8 @@ const ALLOWLIST: Record<string, string> = {
   // the tag in src/lib/images.js, which must move with any content change.
   '{{CARBON_AUTOSCALER_IMAGE}}': 'carbon-autoscaler, published by this repo after merge',
   [carbonAutoscalerImageRef()]: 'carbon-autoscaler, published by this repo after merge',
+  // The `diagnose egress` probe pod (docker/netprobe), the same way.
+  [DIAG_NETPROBE_IMAGE]: 'netprobe, published by this repo after merge',
   // Filled from the deploy's version set, whose every ref is pinned (bundled:
   // the constants below; channel: src/lib/version-channel.js refuses anything
   // else). tests/unit/deploy/version-channel-census.test.ts holds the tokens to
@@ -238,7 +240,7 @@ const JS_REFS: Record<string, string[]> = {
   'socatImageRef()': [socatImageRef()],
   'registryImageRef()': [registryImageRef()],
   DIAG_BUSYBOX_IMAGE: [DIAG_BUSYBOX_IMAGE],
-  DIAG_NETSHOOT_IMAGE: [DIAG_NETSHOOT_IMAGE],
+  DIAG_NETPROBE_IMAGE: [DIAG_NETPROBE_IMAGE],
   BINFMT_IMAGE: [BINFMT_IMAGE],
   'clusterAutoscalerImageRef()': [clusterAutoscalerImageRef()],
   'carbonAutoscalerImageRef()': [carbonAutoscalerImageRef()],
@@ -346,7 +348,7 @@ const offenders = (sites: Site[]) =>
 
 describe('every shipped image ref is pinned by digest', () => {
   it('found the files it sweeps (a moved directory must not empty the census)', () => {
-    expect(COMPOSE_FILES.length).toBeGreaterThanOrEqual(15);
+    expect(COMPOSE_FILES.length).toBeGreaterThanOrEqual(9);
     expect(K8S_FILES.length).toBeGreaterThanOrEqual(10);
     expect(CLOUD_INIT_FILES.length).toBeGreaterThan(0);
     expect(DOCKERFILES).toEqual(
@@ -514,7 +516,7 @@ describe('every shipped image ref is pinned by digest', () => {
     const compose = tagsOf(COMPOSE_FILES.flatMap(yamlImageSites));
     const k8s = tagsOf(K8S_FILES.flatMap(yamlImageSites));
     const shared = [...compose.keys()].filter((n) => k8s.has(n));
-    expect(shared.length).toBeGreaterThanOrEqual(5);
+    expect(shared.length).toBeGreaterThanOrEqual(4);
     const drift = shared.filter(
       (n) =>
         [...(compose.get(n) as Set<string>)].sort().join() !==
@@ -583,7 +585,7 @@ describe('Dependabot can bump every pinned location', () => {
         K8S_FILES.filter((f) => yamlImageSites(f).some(({ ref }) => PINNED.test(ref))).map(dirname),
       ),
     ];
-    expect(withPins.length).toBeGreaterThan(2);
+    expect(withPins.length).toBeGreaterThanOrEqual(2);
     expect(withPins.filter((d) => !covered(dirs, d))).toEqual([]);
   });
 
@@ -597,12 +599,12 @@ describe('Dependabot can bump every pinned location', () => {
     // dependabot-core docker/lib/dependabot/docker_compose/file_fetcher.rb
     // FILENAME_REGEX (Ruby atomic group; `[\w-]` cannot eat the `.`, so the
     // plain group below is equivalent). It allows ONE dotted segment, so
-    // `docker-compose.n8n.prod.yml` is invisible to Dependabot. Those
+    // `docker-compose.redis.prod.yml` is invisible to Dependabot. Those
     // overlays hold no images today; this fails the day one gains one.
     const DEPENDABOT_COMPOSE = /(docker-)?compose(-[\w]+)?(?:\.[\w-]+)?\.ya?ml/i;
     // Unanchored, like Ruby's `match?`, which is how the fetcher applies it.
-    expect(DEPENDABOT_COMPOSE.test('docker-compose.n8n.yml')).toBe(true);
-    expect(DEPENDABOT_COMPOSE.test('docker-compose.n8n.prod.yml')).toBe(false);
+    expect(DEPENDABOT_COMPOSE.test('docker-compose.redis.yml')).toBe(true);
+    expect(DEPENDABOT_COMPOSE.test('docker-compose.redis.prod.yml')).toBe(false);
     const unseen = COMPOSE_FILES.filter(
       (f) => yamlImageSites(f).length > 0 && !DEPENDABOT_COMPOSE.test(base(f)),
     );
@@ -692,7 +694,7 @@ describe('Dependabot can bump every pinned location', () => {
     // socat, registry and the DO CSI alpine moved onto our ghcr mirror
     // (MirroredImage entries, bumped by hand like the registry.k8s.io set),
     // so only the Docker Hub refs JS still holds remain here.
-    const jsThirdParty = [DIAG_BUSYBOX_IMAGE, DIAG_NETSHOOT_IMAGE, BINFMT_IMAGE];
+    const jsThirdParty = [DIAG_BUSYBOX_IMAGE, BINFMT_IMAGE];
     expect(fromPins).toEqual([...new Set(jsThirdParty)].sort());
     const mirrored = [
       socatImageRef(),

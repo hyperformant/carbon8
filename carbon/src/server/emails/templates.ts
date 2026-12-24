@@ -187,7 +187,7 @@ export function magicLinkEmail(params: { url: string }): { subject: string; html
 }
 
 // ---------------------------------------------------------------------------
-// Security alerts (lib/security-events.ts) to the account owner: what
+// Security alerts (lib/audit-log.ts) to the account owner: what
 // happened, when, from where, and what to do if it was not them. No link
 // with a token: the owner signs in the usual way.
 // ---------------------------------------------------------------------------
@@ -221,7 +221,7 @@ const SECURITY_ALERTS: Record<
   },
 };
 
-export function securityAlertEmail(
+export function accountAlertEmail(
   kind: SecurityAlertKind,
   details: { when: Date; ip?: string | null; userAgent?: string | null }
 ): { subject: string; html: string } {
@@ -272,6 +272,23 @@ export function hostRestartDueEmail(o: {
       <p>Security updates are installed on ${escapeHtml(names)} and take effect after a restart. Nothing restarts on its own. To restart safely, run ${escapeHtml(o.command)} from your project.</p>
       ${lists}
       <p><a href="${escapeHtml(o.docsUrl)}">How updates work</a></p>
+    `),
+  };
+}
+
+export function securityAlertEmail(o: {
+  minute: string;
+  failedLogins: number;
+  rateLimited: number;
+  dashboardUrl: string;
+}): { subject: string; html: string } {
+  return {
+    subject: 'Unusual sign-in activity',
+    html: layout(`
+      <h1>Unusual sign-in activity</h1>
+      <p>In the minute from ${escapeHtml(o.minute)} the app saw ${o.failedLogins} wrong passwords and refused ${o.rateLimited} requests for going over a rate limit. The account lockout and rate limits are holding; this is a heads-up so you can look at the source.</p>
+      <p><a href="${escapeHtml(o.dashboardUrl)}">Open the admin overview</a></p>
+      <p>You get at most one of these an hour. Set SECURITY_ALERT_PER_MINUTE to change the threshold, or to 0 to turn it off.</p>
     `),
   };
 }

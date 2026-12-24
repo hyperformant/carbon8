@@ -2,9 +2,9 @@
 
 The generated app records security events (OWASP ASVS 5.0 V16) in one
 table, `security_events`, written only through
-`carbon/src/server/lib/security-events.ts`, and emails the account owner
+`carbon/src/server/lib/audit-log.ts`, and emails the account owner
 about password, two-factor and new-device changes (ASVS V6). Before this,
-the only trace was `failed_login_attempts`, pruned after 24 hours, and the
+the only trace was `failed_login_attempts`, pruned after 30 days, and the
 Pino log.
 
 **Why:** an owner, or an operator after an incident, has to answer "who
@@ -40,5 +40,5 @@ app role, do not await an event write in an auth hook, and do not put a
 credential in metadata (`scrubMetadata` drops credential-like keys).
 
 **Guard:** `carbon/tests/db/security-events.test.ts`,
-`carbon/tests/unit/server/security-events.test.ts`,
+`carbon/tests/unit/server/audit-log.test.ts`,
 `carbon/tests/db/fixtures/baseline-catalog.json` (the table's ACL).

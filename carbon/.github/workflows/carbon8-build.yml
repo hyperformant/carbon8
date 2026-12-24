@@ -28,6 +28,12 @@ on:
 permissions:
   contents: read
 
+# Every action is pinned by commit, never by a tag its owner can move: the
+# build job can push packages and deploy-branch reads a deploy key, so a
+# moved tag would run someone else's code beside both. Checkouts keep no
+# git credentials, except deploy-branch's, which fetches main with them.
+# `carbon8 upgrade` brings newer pins.
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
@@ -39,12 +45,14 @@ jobs:
       group: test-${{ github.ref }}
       cancel-in-progress: ${{ github.run_attempt == '1' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       # Node comes from this project's .nvmrc — the same file your local nvm /
       # fnm / asdf reads, so CI and your machine can't drift. `carbon8
       # create` writes it, and `carbon8 deploy`/`configure` re-installs it
       # alongside this workflow if it's missing.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: "npm"
@@ -75,7 +83,9 @@ jobs:
       # The pushed image's digest: what deploy-branch pins.
       digest: ${{ steps.push.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # Native amd64 build on the GitHub runner — no QEMU. This is not a
       # convenience pin, it is the architecture standard: carbon8 targets
@@ -94,16 +104,16 @@ jobs:
       # Do NOT "restore" arm64 here — there is no arm64 consumer, and the
       # pin is guarded by tests/unit/deploy/workflow-platforms.test.ts in the
       # carbon8 CLI repo.
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -113,7 +123,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           platforms: linux/amd64
@@ -178,7 +188,7 @@ jobs:
       group: carbon8-deploy-branch
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - name: Pin the app image and move carbon8/deploy

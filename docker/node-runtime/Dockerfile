@@ -16,7 +16,7 @@
 # alpine or the binary hits a musl/libstdc++ mismatch at runtime. The tag in
 # NODE_RUNTIME_IMAGE names both (<node major>-alpine<alpine minor>-r<N>), and
 # the pins test holds all three to one minor.
-ARG NODE_IMAGE=node:24-alpine3.25@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+ARG NODE_IMAGE=node:24-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
 # BuildKit REJECTS `COPY --from=${NODE_IMAGE}` ("variable expansion is not
 # supported for --from"); a stage built FROM the global ARG is the workaround.
@@ -24,7 +24,9 @@ FROM ${NODE_IMAGE} AS node
 
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
-RUN apk add --no-cache libstdc++ && \
+# `apk upgrade` takes Alpine's package fixes before the base image is rebuilt.
+RUN apk upgrade --no-cache && \
+    apk add --no-cache libstdc++ && \
     addgroup -g 1001 -S hono && \
     adduser -S hono -u 1001 -G hono
 

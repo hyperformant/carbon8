@@ -234,7 +234,13 @@ describe('main moves Traefik to a new minor', () => {
     expect(out.channel.schema).toBe(1);
     const { traefik: _moved, ...rest } = out.channel.images;
     const { traefik: _bundled, ...bundledRest } = bundled0552().images;
-    expect(rest).toEqual(bundledRest);
+    // The same repo on the same major.minor line; only the patch may move.
+    const line = (ref: string) => ref.replace(/^([^:]+:v?\d+\.\d+)[^@]*@.*$/, '$1');
+    expect(
+      Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, line(v as string)])),
+    ).toEqual(
+      Object.fromEntries(Object.entries(bundledRest).map(([k, v]) => [k, line(v as string)])),
+    );
     expect(out.lines.sets).toHaveLength(2);
   });
 

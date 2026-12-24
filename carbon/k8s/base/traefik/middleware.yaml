@@ -65,28 +65,6 @@ spec:
     scheme: https
     permanent: true
 ---
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: strip-admin-n8n-prefix
-  labels:
-    app: carbon8
-spec:
-  stripPrefix:
-    prefixes:
-      - /admin/n8n
----
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: strip-admin-metabase-prefix
-  labels:
-    app: carbon8
-spec:
-  stripPrefix:
-    prefixes:
-      - /admin/metabase
----
 # ForwardAuth middleware for admin routes
 # Verifies user is authenticated and has admin role via app's verify-role endpoint
 apiVersion: traefik.io/v1alpha1
@@ -113,3 +91,36 @@ spec:
     # verify-role answers with a few bytes; a bound keeps a bad answer
     # from filling memory (forward-auth-trust-census.test.ts says why 4 KiB).
     maxResponseBodySize: 4096
+---
+# Edge limits on the app's catch-all route, the same as compose
+# (volumes/traefik/middlewares.yml): at most 50 requests in flight and 50 a
+# second (bursts to 100) per client. Traefik takes connections on hostPort, so
+# the remote address is the client (no depth: X-Forwarded-For from outside is
+# not trusted); IPv6 counts per /64. inFlightReq would otherwise group by Host,
+# one shared cap for everyone.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: edge-in-flight
+  labels:
+    app: carbon8
+spec:
+  inFlightReq:
+    amount: 50
+    sourceCriterion:
+      ipStrategy:
+        ipv6Subnet: 64
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: edge-rate-limit
+  labels:
+    app: carbon8
+spec:
+  rateLimit:
+    average: 50
+    burst: 100
+    sourceCriterion:
+      ipStrategy:
+        ipv6Subnet: 64

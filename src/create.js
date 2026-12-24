@@ -177,7 +177,8 @@ const SPEC = {
   examples: [
     { command: 'carbon8 create my-saas', description: 'create a project interactively' },
     {
-      command: 'carbon8 create my-saas -y -admin-email admin@example.com -admin-password secret123',
+      command:
+        'carbon8 create my-saas -y -admin-email admin@example.com -admin-password correct-horse-battery',
       description: 'non-interactive (CI/CD)',
     },
     {
@@ -378,14 +379,10 @@ function makeBiomeConfigRoot(biomeJsonPath) {
  * Template tests that must not reach a generated project. The migrations
  * census pins carbon/db/migrations to its one baseline set; a project's
  * history grows normally, so the census would fail on its first
- * `drizzle-kit generate`. The add-on init-grants test reads the add-on
- * bundles in this repo's services/, which a project does not have.
+ * `drizzle-kit generate`.
  * Pinned by tests/unit/create/template-only-tests.test.ts.
  */
-export const TEMPLATE_ONLY_TESTS = [
-  'template-migrations-census.test.ts',
-  'addon-init-grants.test.ts',
-];
+export const TEMPLATE_ONLY_TESTS = ['template-migrations-census.test.ts'];
 
 function copyTemplateDir(templateSubdir, destDir, variables, exclude = []) {
   const fullTemplatePath = join(TEMPLATE_DIR, templateSubdir);
@@ -584,7 +581,7 @@ async function bootstrap(cliArgs) {
         adminPassword: () => {
           if (adminPassword) return Promise.resolve(adminPassword);
           return p.password({
-            message: 'Admin password (min 8 characters):',
+            message: 'Admin password (min 15 characters):',
             validate: (value) => {
               const err = validateAdminPassword(value);
               if (err) return err;

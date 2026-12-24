@@ -43,12 +43,9 @@ vi.mock('../../../src/lib/deploy/acme-role.js', async (orig) => ({
   disarmComposeAcme: acme.disarm,
 }));
 
-const {
-  APP_TIER_RESTART_SERVICES,
-  composeFailoverBackend,
-  composeStartPrimaryOnlyCmd,
-  failoverFenceServices,
-} = await import('../../../src/lib/deploy/compose/ha.js');
+const { APP_TIER_RESTART_SERVICES, composeFailoverBackend } = await import(
+  '../../../src/lib/deploy/compose/ha.js'
+);
 
 const PRIMARY_IP = '10.0.0.1';
 const STANDBY_IP = '10.0.0.2';
@@ -138,40 +135,24 @@ describe('the restart list names only containers the stack runs', () => {
   });
 });
 
-describe('primary-only add-ons on the promoted node', () => {
-  it('composeStartPrimaryOnlyCmd starts the declared services with --no-deps through vc-compose', () => {
-    const cmd = composeStartPrimaryOnlyCmd('p', ['n8n', 'metabase']) as string;
-    // vc-compose is the node's own -f set and adds the replication overlay;
-    // no guessed set of its own (one would recreate db).
-    expect(cmd).toBe('cd /opt/p && sh vc-compose up -d --no-deps n8n metabase');
-  });
-
-  it('composeStartPrimaryOnlyCmd is null with nothing to start', () => {
-    expect(composeStartPrimaryOnlyCmd('p', [])).toBeNull();
-  });
-
-  it('failoverFenceServices is the app plus the enabled primary-only add-ons', () => {
-    expect(failoverFenceServices({ n8n: true })).toEqual(['app', 'n8n']);
-    expect(failoverFenceServices({})).toEqual(['app']);
-  });
-
+describe("compose's failover hooks", () => {
   // The phase order (the old primary's writers stopped before the add-ons
   // start, the ACME arm after the flip) is run in
   // tests/unit/failover/one-flow-phases.test.ts. Here: what compose's hooks do.
-  it("compose's hooks: the TLS restore with the app, the add-ons through vc-compose, disarm and demote on retire, the arm last", async () => {
+  it("compose's hooks: the TLS restore with the app, the add-on job, disarm and demote on retire, the arm last", async () => {
     acme.arm.mockClear();
     acme.disarm.mockClear();
-    const backend = backendFor(envConfig({ n8n: true }));
+    const backend = backendFor(envConfig());
     sshCalls.length = 0;
     roleWrites.length = 0;
 
     await backend.startPromotedApp(spinner());
     expect(tls.restore).toHaveBeenCalledWith(expect.objectContaining({ ip: STANDBY_IP }));
 
-    await backend.startAddons(spinner(), { oldPrimaryStillWriting: false });
+    await backend.startAddons(spinner());
     expect(sshCalls).toContainEqual({
       ip: STANDBY_IP,
-      command: expect.stringMatching(/^cd \/opt\/myapp && sh vc-compose up -d --no-deps .*\bn8n\b/),
+      command: expect.stringContaining('addons-start.sh promoted'),
     });
 
     await backend.retireOldPrimary(spinner());

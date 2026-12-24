@@ -5,6 +5,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryChain } from '../../../_helpers/drizzle-mock';
+import { AAL2_SESSION } from '../../../_helpers/factories';
 
 /**
  * src/server/routes/v1/auth.ts: the account-lockout admin tools
@@ -76,6 +77,7 @@ function appAs(user: Partial<User> | null) {
   app.use('*', async (c, next) => {
     // biome-ignore lint/suspicious/noExplicitAny: minimal injected user
     if (user) c.set('user', user as any);
+    c.set('session', AAL2_SESSION);
     await next();
   });
   app.route('/api/v1/auth', authRoutes);

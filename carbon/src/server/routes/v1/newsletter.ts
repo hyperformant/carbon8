@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { allowEmailTo } from '../../auth/recipient-limit';
 import { adminDb } from '../../db/client';
 import { dbErrorForLog } from '../../db/errors';
 import { newsletterSubscribers } from '../../db/schema';
@@ -31,6 +32,10 @@ newsletterRoutes.post('/subscribe', async (c) => {
   const parsed = await parseJsonBody(c, subscribeSchema);
   if ('response' in parsed) return parsed.response;
   const body = parsed.data;
+  // SECURITY: per-recipient cap (5 an hour) on top of the per-IP one above.
+  if (!(await allowEmailTo(body.email))) {
+    return c.json({ error: 'Too many requests' }, 429);
+  }
 
   try {
     // Check if already subscribed

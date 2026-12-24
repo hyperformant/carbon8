@@ -52,8 +52,8 @@ describe('replicasPatchArgv', () => {
   });
 
   it('replicasCommand is the same write as one line to paste', () => {
-    expect(replicasCommand({ name: 'n8n', replicas: 1 })).toBe(
-      `kubectl -n carbon8 patch deployment/n8n --type=merge -p '{"spec":{"replicas":1}}' --field-manager=flux-client-side-apply`,
+    expect(replicasCommand({ name: 'redis', replicas: 1 })).toBe(
+      `kubectl -n carbon8 patch deployment/redis --type=merge -p '{"spec":{"replicas":1}}' --field-manager=flux-client-side-apply`,
     );
   });
 
@@ -83,7 +83,7 @@ describe('raiseReplicasTo', () => {
 
   it('raises each workload below its floor, leaves the rest and skips one not there', async () => {
     const { calls, kubectl } = cluster({
-      carbon8: { app: 1, redis: 0, n8n: 1, db: 1 },
+      carbon8: { app: 1, redis: 0, worker: 1, db: 1 },
       'carbon8-observability': { grafana: 0 },
     });
     const raised = await raiseReplicasTo({
@@ -92,8 +92,8 @@ describe('raiseReplicasTo', () => {
       workloads: [
         { name: 'app', replicas: 2 },
         { name: 'redis', replicas: 1 },
-        { name: 'n8n', replicas: 1 },
-        { name: 'metabase', replicas: 1 },
+        { name: 'worker', replicas: 1 },
+        { name: 'jobs', replicas: 1 },
         { namespace: 'carbon8-observability', name: 'grafana', replicas: 1 },
       ],
     });
@@ -120,14 +120,12 @@ describe('raiseReplicasTo', () => {
 });
 
 describe('the Deployments Flux applies declare no count', () => {
-  it.each([
-    'carbon/k8s/base/app/deployment.yaml',
-    'carbon/k8s/base/redis/deployment.yaml',
-    'services/metabase/k8s/deployment.yaml',
-    'services/n8n/k8s/deployment.yaml',
-  ])('%s', (file) => {
-    const doc = load(readRepoFile(file)) as { kind: string; spec: Record<string, unknown> };
-    expect(doc.kind).toBe('Deployment');
-    expect(doc.spec).not.toHaveProperty('replicas');
-  });
+  it.each(['carbon/k8s/base/app/deployment.yaml', 'carbon/k8s/base/redis/deployment.yaml'])(
+    '%s',
+    (file) => {
+      const doc = load(readRepoFile(file)) as { kind: string; spec: Record<string, unknown> };
+      expect(doc.kind).toBe('Deployment');
+      expect(doc.spec).not.toHaveProperty('replicas');
+    },
+  );
 });

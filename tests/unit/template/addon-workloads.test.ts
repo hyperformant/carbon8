@@ -67,7 +67,7 @@ const baseDocs = docsUnder(join(REPO_ROOT, 'carbon', 'k8s'));
 
 describe('add-on k8s workload declarations', () => {
   it('finds the add-ons that ship k8s files (never vacuously green)', () => {
-    expect(k8sAddons.map((a) => a.name)).toEqual(expect.arrayContaining(['observability', 'n8n']));
+    expect(k8sAddons.map((a) => a.name)).toEqual(['observability']);
   });
 
   describe.each(k8sAddons)('$name', ({ name, k8s, standbyK8s }) => {

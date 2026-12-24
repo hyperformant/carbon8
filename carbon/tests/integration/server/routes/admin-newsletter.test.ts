@@ -2,6 +2,7 @@ import type { AuthUser as User } from '@server/auth';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HonoVariables } from '@server/types';
+import { AAL2_SESSION } from '../../../_helpers/factories';
 
 const { orderMock } = vi.hoisted(() => ({ orderMock: vi.fn() }));
 
@@ -25,6 +26,7 @@ function appWithUser(user: Partial<User> | null) {
   app.use('*', async (c, next) => {
     // biome-ignore lint/suspicious/noExplicitAny: minimal injected user
     c.set('user', (user as any) ?? null);
+    c.set('session', AAL2_SESSION);
     await next();
   });
   app.route('/api/v1/admin/newsletter', adminNewsletterRoutes);

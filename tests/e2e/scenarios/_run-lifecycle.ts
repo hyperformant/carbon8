@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { resolvePair } from '../../../src/lib/cli/resolve-primary.js';
-import { failoverFenceServices } from '../../../src/lib/deploy/compose/ha.js';
+import { APP_TIER_RESTART_SERVICES } from '../../../src/lib/deploy/compose/ha.js';
 import { DB_CONTAINER, DB_POD } from '../../../src/lib/deploy/db-workload.js';
 import { isComposeTier, isHATier, isK8sTier } from '../../../src/lib/deploy/tier-registry.js';
 import { parseDotenv } from '../../../src/lib/dotenv.js';
@@ -102,12 +102,7 @@ import {
   runHaFirewallChecks,
   runScaleHaChecks,
 } from '../checks/scale-ha.js';
-import {
-  checkN8nKeyShared,
-  checkPromotedAddonsReady,
-  checkPromotedPrimaryOnlyRunning,
-  checkStandbyPrimaryOnlyAbsent,
-} from '../checks/standby-addons.js';
+import { checkPromotedAddonsReady } from '../checks/standby-addons.js';
 import { checkStateCopy } from '../checks/state-copy.js';
 import {
   checkStatusHealth,
@@ -425,15 +420,6 @@ function haRoleKubeconfig(projectDir: string, env: string, role: 'primary' | 'st
 function readRecordedTlsState(projectDir: string, env: string): string | null {
   const tls = readEnvConfig(projectDir, env).tls as { state?: string } | undefined;
   return tls?.state ?? null;
-}
-
-/**
- * The compose writers a failover stops on the retired node: the app plus the
- * env's enabled primary-only add-ons, from the persisted config (the same
- * declaration-driven list the failover itself fences).
- */
-function retiredNodeWriters(projectDir: string, env: string): string[] {
-  return failoverFenceServices(readEnvConfig(projectDir, env));
 }
 
 /**
@@ -1928,20 +1914,9 @@ export async function runLifecycle(
                 markerId: failoverContinuityMarkerId,
               }),
             );
-            // Primary-only add-ons follow the promotion: up on the promoted
-            // node (compose: containers running and the db untouched; k8s:
-            // Deployments ready). Each skips when no such add-on is enabled.
-            if (config.mode === 'compose-ha') {
-              replResults.push(
-                await checkPromotedPrimaryOnlyRunning({
-                  mode: config.mode,
-                  projectName: config.projectName,
-                  sshKeyPath,
-                  features: config.features,
-                  primaryIp,
-                }),
-              );
-            } else {
+            // k8s add-ons follow the promotion: their Deployments ready on
+            // the promoted cluster. Skips when no such add-on is enabled.
+            if (config.mode !== 'compose-ha') {
               replResults.push(
                 await checkPromotedAddonsReady({
                   mode: config.mode,
@@ -2092,30 +2067,6 @@ export async function runLifecycle(
               );
             }
             if (stepName === 'verify-deploy') {
-              replResults.push(
-                await checkN8nKeyShared({
-                  mode: config.mode,
-                  projectName: config.projectName,
-                  sshKeyPath,
-                  features: config.features,
-                  primaryIp,
-                  standbyIp,
-                }),
-              );
-              // Primary-only add-ons write to the primary database: none may
-              // exist on the compose-ha standby (k8s-ha is covered by
-              // pilot_light_deployments_zero above).
-              if (config.mode === 'compose-ha') {
-                replResults.push(
-                  await checkStandbyPrimaryOnlyAbsent({
-                    mode: config.mode,
-                    projectName: config.projectName,
-                    sshKeyPath,
-                    features: config.features,
-                    standbyIp,
-                  }),
-                );
-              }
               replResults.push(
                 await checkSlotCapped({
                   mode: config.mode,
@@ -3690,8 +3641,7 @@ EOF`;
   if (options.includeFailover) {
     // compose-ha: the retired node (the one that is no longer the primary
     // after the role flip) keeps its app tier `docker stop`ped by design
-    // (failoverComposeHA's pre-promote fence, failoverFenceServices: the app and
-    // the n8n/metabase add-ons when deployed) until a redeploy
+    // (failoverComposeHA's pre-promote fence: the app tier) until a redeploy
     // converges it. `status` reports that truthfully as `exited`, so those
     // rows are excused on that node only; its db (recreated by the wal-g
     // demote) and everything else must still be healthy. k8s-ha scales the
@@ -3702,7 +3652,7 @@ EOF`;
       if (standbyIp)
         return {
           ip: standbyIp,
-          allowedExited: retiredNodeWriters(config.projectDir, config.envPrefix),
+          allowedExited: APP_TIER_RESTART_SERVICES,
         };
       console.log(
         `${tag} [${step}] no retired-node IP in .carbon8/state.json — the old ` +
@@ -4148,19 +4098,7 @@ EOF`;
               sshKeyPath,
               markerId: reconvergeMarkerId,
             });
-            const reconverged = resolveHaDbIps(config.projectDir, config.envPrefix);
-            const n8nKey = await checkN8nKeyShared({
-              mode: config.mode,
-              projectName: config.projectName,
-              sshKeyPath,
-              features: config.features,
-              primaryIp: reconverged.primaryIp,
-              standbyIp: reconverged.standbyIp,
-            });
-            collector.recordVerifications(stepId, [survival, n8nKey]);
-            if (n8nKey.status === 'fail') {
-              throw new Error(`reconverge-deploy: ${n8nKey.checkName}: ${n8nKey.errorMessage}`);
-            }
+            collector.recordVerifications(stepId, [survival]);
             if (survival.status !== 'pass') {
               throw new Error(
                 `reconverge-deploy: survival marker ${reconvergeMarkerId} written just ` +

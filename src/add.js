@@ -62,11 +62,10 @@ const LOCAL_SERVICES_DIR = join(__dirname, '..', SERVICES_PATH);
 const PLACEHOLDERS = {
   PROJECT_NAME: '{{PROJECT_NAME}}',
   DB_PASSWORD: '{{DB_PASSWORD}}',
-  N8N_PASSWORD: '{{N8N_PASSWORD}}',
   DOMAIN: '{{DOMAIN}}',
 };
-// M3 Task 4: k8s manifests (observability's loki/grafana/prometheus PVCs,
-// n8n's PVC) ship a `{{K8S_STORAGE_CLASS}}` placeholder instead of
+// M3 Task 4: k8s manifests (observability's loki/grafana/prometheus PVCs)
+// ship a `{{K8S_STORAGE_CLASS}}` placeholder instead of
 // hardcoding Hetzner's `hcloud-volumes`. It is DELIBERATELY left out of
 // PLACEHOLDERS/`variables` above: `add` has no reliable per-environment
 // provider signal (provider is resolved and persisted per-ENVIRONMENT at
@@ -83,8 +82,6 @@ const PLACEHOLDERS = {
 // (carbon/src/server/routes/_internal/services-status.ts). Never a build-time
 // value: one app image serves every environment of a project.
 const ADDON_ENABLED_KEYS = {
-  n8n: 'N8N_ENABLED',
-  metabase: 'METABASE_ENABLED',
   observability: 'OBSERVABILITY_ENABLED',
   redis: 'REDIS_ENABLED',
 };
@@ -193,7 +190,7 @@ function applyVariables(content, variables) {
     }
   }
   // Also replace any {{VARIABLE_NAME}} patterns from dynamic variables
-  // This handles service-specific vars like METABASE_PASSWORD, REDIS_PASSWORD, etc.
+  // This handles service-specific vars like REDIS_PASSWORD, etc.
   for (const [key, value] of Object.entries(variables)) {
     if (value !== undefined) {
       result = result.replaceAll(`{{${key}}}`, value);
@@ -362,21 +359,10 @@ async function addService(serviceName, options) {
     return false;
   }
 
-  // n8n requires Redis for queue mode — add it automatically if not already present
-  if (serviceName === 'n8n' && !projectManifest.services?.redis) {
-    p.log.info('n8n requires Redis for queue mode, adding Redis automatically');
-    const redisAdded = await addService('redis', { ...options, asDependency: true });
-    if (!redisAdded) {
-      p.log.error('Failed to add Redis (required by n8n)');
-      return false;
-    }
-  }
-
   // Informed consent for a standalone Redis add: k8s deploys run Redis already
   // (k8s/base/redis/), so this add only reaches compose and local dev, where
-  // one app copy counts its rate limits exactly in memory. Skipped for
-  // dependency installs and under -y.
-  if (serviceName === 'redis' && !options.asDependency && !options.yes) {
+  // one app copy counts its rate limits exactly in memory. Skipped under -y.
+  if (serviceName === 'redis' && !options.yes) {
     p.note(
       [
         'k8s deploys already run Redis, and every copy of the app shares',
@@ -514,17 +500,14 @@ async function addService(serviceName, options) {
 // add-on discovery will move to a marketplace later — this list is not the
 // permanent catalog.
 const LOCAL_FEATURES = [
-  // The three panel add-ons stay parked until the gate in
+  // The panel add-on stays parked until the gate in
   // docs/decisions/2026-12-10-every-mode-serves-the-admin-panels-at-the-same-paths.md
-  // holds: no app session cookie at the panel, Origin checks through ForwardAuth,
-  // and n8n's hooks not trusting X-User-Email on the dev router.
+  // holds: no app session cookie at the panel, Origin checks through ForwardAuth.
   {
     name: 'observability',
     description: 'Prometheus, Grafana, Loki monitoring stack',
     status: 'parked',
   },
-  { name: 'n8n', description: 'Workflow automation platform', status: 'parked' },
-  { name: 'metabase', description: 'Business intelligence and analytics', status: 'parked' },
   { name: 'redis', description: 'Redis for compose and local dev (built in on k8s)' },
 ];
 

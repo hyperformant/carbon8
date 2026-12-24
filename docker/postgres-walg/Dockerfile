@@ -52,7 +52,7 @@ FROM ghcr.io/hyperformant/wal-g:3.0.9@sha256:a27a541caffb2cfd3bd26898a44c6c1cab2
 # also emit JIT bitcode and need clang + llvm (hundreds of MB) in the builder.
 # The bitcode only lets the JIT inline pg_cron's C functions, which no query
 # path of ours benefits from.
-FROM postgres:17.12-alpine3.24@sha256:b1a82bbd00d3a590fa07ae000cf6043af30b41589fe4d1bfc758239d5ea610d7 AS pg_cron
+FROM postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 AS pg_cron
 ARG PG_CRON_VERSION=1.6.8
 ADD --checksum=sha256:c19ab9bb35406c60fb51ecda993737c083850abe424acb6c1030439d00a1f8e4 \
     https://github.com/citusdata/pg_cron/archive/refs/tags/v${PG_CRON_VERSION}.tar.gz /tmp/pg_cron.tar.gz
@@ -63,7 +63,7 @@ RUN apk add --no-cache build-base \
  && make -C /tmp/pg_cron with_llvm=no install DESTDIR=/out
 
 # --- db: the official image plus our additions, LLVM still present ----------
-FROM postgres:17.12-alpine3.24@sha256:b1a82bbd00d3a590fa07ae000cf6043af30b41589fe4d1bfc758239d5ea610d7 AS db
+FROM postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 AS db
 
 # pg_cron: the shared library and the extension's control + SQL scripts. Only
 # those two directories come across; no compiler, headers or build output.
@@ -72,6 +72,9 @@ COPY --from=pg_cron /out/usr/local/share/postgresql/extension/ /usr/local/share/
 COPY --from=walg /usr/local/bin/wal-g /usr/local/bin/wal-g
 COPY postgresql.conf /etc/postgresql/postgresql.conf
 COPY --chmod=0755 db-entrypoint.sh /usr/local/bin/db-entrypoint.sh
+
+# Alpine's package fixes, before the base image is rebuilt with them.
+RUN apk upgrade --no-cache
 
 # The load-bearing execs: deploy only asserts archive_mode=on, never that wal-g
 # runs, so this is the only place a broken binary fails loudly. The pg_cron

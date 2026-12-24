@@ -15,7 +15,7 @@ vi.mock('@server/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-const { getClientIp, lockoutIp } = await import('@server/lib/client-ip');
+const { getClientIp, ipBucket, lockoutIp } = await import('@server/lib/client-ip');
 
 // Minimal context double: only needs req.header(name).
 function ctx(headers: Record<string, string>) {
@@ -88,5 +88,19 @@ describe('lockoutIp (login lockout takes a Postgres inet)', () => {
   it("maps the 'unknown' sentinel and hex-looking junk to the shared address", () => {
     expect(lockoutIp('unknown')).toBe('0.0.0.0');
     expect(lockoutIp('deadbeef')).toBe('0.0.0.0');
+  });
+});
+
+describe('ipBucket (rate-limit key per address)', () => {
+  it('groups IPv6 by its /64, compressed or not', () => {
+    expect(ipBucket('2001:db8:1:2::1')).toBe('2001:db8:1:2::/64');
+    expect(ipBucket('2001:0DB8:0001:0002:ffff:1:2:3')).toBe('2001:db8:1:2::/64');
+    expect(ipBucket('2001:db8::5')).toBe('2001:db8:0:0::/64');
+    expect(ipBucket('::1')).toBe('0:0:0:0::/64');
+  });
+
+  it('leaves IPv4 and the sentinels alone', () => {
+    expect(ipBucket('203.0.113.7')).toBe('203.0.113.7');
+    expect(ipBucket('unknown')).toBe('unknown');
   });
 });

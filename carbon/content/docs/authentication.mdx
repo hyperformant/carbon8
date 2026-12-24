@@ -113,7 +113,7 @@ With SMTP set up, sign-up, password reset and sign-in answer the same whether or
 
 ## Organization Invitations
 
-Owners and admins invite people to an organization by email (`POST /api/v1/organizations/:orgId/members`). The answer is always `202 { invited: true }`, whether or not the email has an account, and nobody joins until they accept: the invitee sees the invitation on their dashboard once signed in with that email (verified, when SMTP is set up) and accepts or declines it there. An invitation expires after 7 days; inviting the same email again while one is pending sends nothing new. Each user may send 20 invitations an hour per organization and own at most 10 organizations.
+Owners and admins invite people to an organization by email (`POST /api/v1/organizations/:orgId/members`). The answer is always `202 { invited: true }`, whether or not the email has an account, and nobody joins until they accept: the invitee sees the invitation on their dashboard once signed in with that email (verified, when SMTP is set up) and accepts or declines it there. Owners and admins can cancel a pending invitation from the members page (`DELETE /api/v1/organizations/:orgId/invitations/:invitationId`); no email is sent. An invitation expires after 7 days; inviting the same email again while one is pending sends nothing new. Each user may send 20 invitations an hour per organization and own at most 10 organizations.
 
 ## Route Protection
 
@@ -202,14 +202,54 @@ Super admins can require MFA for all users from the admin dashboard. This sets t
 
 Your users can still turn their own two-factor off from **Settings → Security** while it is required. They confirm a code from their authenticator first (step-up), and then the requirement sends them back to enrollment.
 
+### Super Admins Always Need Two-Factor
+
+Admin access needs two-factor sign-in, whether or not you require MFA for everyone. A super admin without it can sign in and use their own account, but every admin page sends them to **Settings → Security** to set it up first. The same goes for the admin tools behind `/admin/*` and for impersonating a user.
+
+This includes the first admin, the account `carbon8 create` makes from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Your first steps after the first deploy:
+
+1. Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+2. Open **Settings → Security**, turn on two-factor, scan the QR code and enter the first code. Keep the backup codes somewhere safe.
+3. The admin pages open from then on. Later sign-ins ask for a code from your authenticator app.
+
+Why: a password alone can be phished or reused from another site, and an admin account reaches every user's data.
+
 ## Account Lockout
 
-Brute force protection is built in. After **5 failed login attempts** from the same email and IP address within a **15-minute window**, the account is locked.
+Brute force protection is built in, in two layers (NIST SP 800-63B-4 section 3.2.2):
 
-- Locked accounts receive an HTTP `429 Too Many Requests` response with `remaining_minutes`
-- Failed attempts are tracked in the `failed_login_attempts` table
-- Successful login clears all failed attempts for that email/IP pair
-- Super admins can unlock accounts via the `admin_unlock_account(email)` database function
+- **Per email and IP:** 5 failed sign-ins from the same email and IP address within 15 minutes lock that pair for the rest of the window.
+- **Per account, every IP together:** the failures since the account's last successful sign-in are counted. From the 10th on, each attempt waits 30 seconds after the last failure, doubling with every further failure up to one hour. At 100 consecutive failures, password sign-in for that account stops until the owner resets the password or signs in with a sign-in link or a social provider.
+
+The account-wide rule is a wait, not a lock: a stranger guessing at someone's email can slow password sign-in for that account but cannot keep the owner out, because reset, sign-in links and social sign-in are never throttled by it.
+
+- A refused attempt gets `429 Too Many Requests` with code `ACCOUNT_LOCKED` (and a `Retry-After` header), or `PASSWORD_SIGN_IN_DISABLED` once the 100-failure stop is reached. The right password is refused too while it holds.
+- Failed attempts are kept in the `failed_login_attempts` table for 30 days, for unknown emails too, so the answer never reveals whether an account exists.
+- Any new session for the account, and a password reset, clear its failures.
+- Super admins see held accounts in **Admin, Settings** and can unlock them (`admin_unlock_account(email)`).
+
+## Passwords
+
+New passwords (sign-up, change, reset) follow NIST SP 800-63B-4 section 3.1.1.2:
+
+- **At least 15 characters**, because a password can be the only factor here. Up to 128. No rules about digits, symbols or case, and no forced rotation. A few unrelated words make a good one.
+- **Breached passwords are refused** (`PASSWORD_COMPROMISED`). The server checks Have I Been Pwned's Pwned Passwords range API: only the first 5 characters of the password's SHA-1 hash leave the server, with response padding on, and nothing is sent for sign-in. If the service does not answer within 2 seconds the password is accepted and a warning is logged, so an outage never blocks sign-up. Set `PASSWORD_BREACH_CHECK=false` to turn the check off (for an app that may not call outside services).
+
+The `ADMIN_PASSWORD` the CLI sets is created server-side and is not held to the 15-character rule; turn on two-factor for the admin account.
+
+## Sessions
+
+- A session ends after **7 days without use** and **30 days after sign-in** whatever happens (NIST SP 800-63B-4 section 2.1.3). Using the app slides the idle limit forward once a day; nothing extends the 30 days.
+- **Deleting the account** (`DELETE /api/v1/me`) and Better Auth's own sensitive endpoints need a session signed in within the last **10 minutes**; an older one gets `403 reauth_required`, and the app sends the user to sign in again. Changing the password asks for the current one.
+
+## Sign-Up and Bots
+
+- **Close sign-up:** `SIGNUP_ENABLED=false` stops every way to create an account yourself (email and password, sign-in links, social). Existing accounts still sign in, and the `ADMIN_EMAIL` super admin is still created at startup. Invitations to people without an account cannot be accepted while it is off.
+- **Bot challenge (opt-in):** set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (Cloudflare dashboard, Turnstile) and every sign-up, password sign-in, sign-in link request and password reset request carries a Cloudflare Turnstile token, checked on the server for your own hostname. Turnstile was chosen because it reads the fewest signals of the common providers and sets no tracking cookie for the basic widget; most visitors never see a puzzle. While it is on the server refuses those requests when Cloudflare cannot be reached. The CSP allows `https://challenges.cloudflare.com` only while the keys are set.
+
+## Security Signals
+
+The admin overview shows, per minute over the last hour: wrong passwords, rate-limited requests (429), 401s and 403s. With Redis (`carbon8 add redis`, built in on k8s) every app copy adds to the same counts; without it each copy counts its own. When wrong passwords plus 429s in one minute reach `SECURITY_ALERT_PER_MINUTE` (100 by default; 0 turns it off), the verified super admins get one email, at most once an hour (needs SMTP).
 
 ## Security Events and Alerts
 
@@ -217,7 +257,7 @@ Every security-relevant action is written to an audit log, the `security_events`
 
 - **Sign-in**: success, failure (with the email tried), lockout, sign-out
 - **Account**: password changed, reset requested and completed, two-factor turned on or off, backup codes regenerated, a session revoked, account deleted
-- **Organizations**: invitation sent, accepted or declined, a member's role changed, a member removed
+- **Organizations**: invitation sent, cancelled, accepted or declined, a member's role changed, a member removed
 - **Admins**: impersonation started and stopped, a user promoted to super admin at startup
 
 Each event records who did it, who it was done to, the organization when there is one, the IP address and the browser's user agent. Passwords, tokens, two-factor secrets and codes are never stored. Super admins read the log at **Admin > Security Events**, filtered by account (id or email), event type and dates. Events are deleted after 365 days by the `cleanup-security-events` job; to keep them longer, reschedule that job with a different interval in a new migration.

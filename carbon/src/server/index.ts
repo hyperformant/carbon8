@@ -6,9 +6,11 @@ import { secureHeaders } from 'hono/secure-headers';
 import { timeout } from 'hono/timeout';
 import { sessionCookieName } from '../shared/session-cookie';
 import { auth } from './auth';
+import { turnstileSiteKey } from './auth/turnstile';
 import { pool } from './db/client';
 import { startDatabase } from './db/startup';
 import { startHostMaintenanceEmails } from './jobs/host-maintenance-email';
+import { startSecurityAlerts } from './jobs/security-alert-email';
 import { clientSettingsFromEnv } from './lib/client-settings';
 import { buildConnectSrc } from './lib/csp';
 import { isApiDocsEnabled } from './lib/docs-settings';
@@ -23,17 +25,19 @@ import { apiCors } from './middleware/cors';
 import { crawlerTracking } from './middleware/crawler-tracking';
 import { csrfProtection } from './middleware/csrf';
 import { migrationsGate } from './middleware/migrations-gate';
+import { securityEvents } from './middleware/security-events';
 import { sessionMiddleware } from './middleware/session';
 import { servicesStatusRoutes } from './routes/_internal/services-status';
 import { verifyRoleRoutes } from './routes/_internal/verify-role';
 import { healthRoutes } from './routes/health';
 import { v1Routes } from './routes/v1';
+import { adminAuditLogRoutes } from './routes/v1/admin/audit-log';
 import { adminContactRoutes } from './routes/v1/admin/contact';
 import { crawlerRoutes } from './routes/v1/admin/crawlers';
 import { hostMaintenanceRoutes } from './routes/v1/admin/host-maintenance';
 import { jobsRoutes } from './routes/v1/admin/jobs';
 import { adminNewsletterRoutes } from './routes/v1/admin/newsletter';
-import { adminSecurityEventsRoutes } from './routes/v1/admin/security-events';
+import { securityEventsRoutes } from './routes/v1/admin/security-events';
 import { authRoutes } from './routes/v1/auth';
 import { billingRoutes } from './routes/v1/billing';
 import { contactRoutes } from './routes/v1/contact';
@@ -67,6 +71,9 @@ app.onError(handleAppError);
 // (carbon8.dev, 2026-08-23: 0 visitors under a perfectly rendered tag).
 const plausibleOrigin = clientSettingsFromEnv(process.env).plausible?.origin ?? null;
 
+// Cloudflare Turnstile's script and widget frame, only while it is set up.
+const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
+
 // Security headers (X-Content-Type-Options, X-Frame-Options, etc.)
 app.use(
   '*',
@@ -80,6 +87,7 @@ app.use(
               "'unsafe-inline'",
               'https://static.cloudflareinsights.com',
               ...(plausibleOrigin ? [plausibleOrigin] : []),
+              ...(turnstileSiteKey ? [TURNSTILE_ORIGIN] : []),
             ],
             styleSrc: ["'self'", "'unsafe-inline'"],
             imgSrc: ["'self'", 'data:', 'https:'],
@@ -92,6 +100,8 @@ app.use(
             }),
             fontSrc: ["'self'", 'data:'],
             objectSrc: ["'none'"],
+            // The Turnstile widget is an iframe (default-src 'self' otherwise).
+            ...(turnstileSiteKey ? { frameSrc: ["'self'", TURNSTILE_ORIGIN] } : {}),
             frameAncestors: ["'none'"],
           }
         : undefined,
@@ -112,6 +122,9 @@ app.use('*', timeout(30000));
 // Request logging
 app.use('*', accessLog());
 
+// 401/403/429 per minute for the admin dashboard and the spike alert.
+app.use('*', securityEvents());
+
 // Nothing but /api/health is served until the database migrations are
 // applied (db/startup.ts verifyMigrationsAtStartup). Before every middleware that
 // touches the database (crawler tracking, sessions).
@@ -123,8 +136,9 @@ app.use('*', migrationsGate());
 // mirrors, never the API. The middleware itself filters out API/asset paths.
 app.use('*', crawlerTracking);
 
-// Rate limiting for API routes (100 requests per minute per IP)
-app.use('/api/v1/*', createRateLimiter({ windowMs: 60 * 1000, max: 100 }));
+// Rate limiting for API routes: 100 requests per minute per IP across all of
+// /api/v1 (scoped, so walking many paths or ids buys no fresh budget).
+app.use('/api/v1/*', createRateLimiter({ windowMs: 60 * 1000, max: 100, scope: 'api-v1' }));
 // Both the exact liveness path AND the sub-paths: `/api/health` is an EXACT
 // Hono match, so a bare `/api/health` rule would leave `/api/health/ready`
 // (which does a DB round-trip) unlimited: an unauthenticated DB-amplification
@@ -172,6 +186,11 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
 // Session middleware: put the signed-in user (or null) on the context.
 app.use('/api/*', sessionMiddleware);
 
+// Per-account budget on /api/v1 (300 per minute per signed-in user), so one
+// account spread over many IPs is still bounded. After the session middleware,
+// which the limiter needs to key by user id.
+app.use('/api/v1/*', createRateLimiter({ windowMs: 60 * 1000, max: 300, scope: 'api-v1-user' }));
+
 // ============================================================================
 // ROUTES
 // ============================================================================
@@ -194,10 +213,11 @@ app.route('/api/v1/admin/performance', performanceRoutes);
 
 app.route('/api/v1/admin/jobs', jobsRoutes);
 app.route('/api/v1/admin/host-maintenance', hostMaintenanceRoutes);
+app.route('/api/v1/admin/security-events', securityEventsRoutes);
 app.route('/api/v1/admin/crawlers', crawlerRoutes);
 app.route('/api/v1/admin/contact', adminContactRoutes);
 app.route('/api/v1/admin/newsletter', adminNewsletterRoutes);
-app.route('/api/v1/admin/security-events', adminSecurityEventsRoutes);
+app.route('/api/v1/admin/audit-log', adminAuditLogRoutes);
 app.route('/api/v1/contact', contactRoutes);
 app.route('/api/v1/newsletter', newsletterRoutes);
 app.route('/api/v1/files', filesRoutes);
@@ -439,7 +459,7 @@ const openApiSpec = {
         },
       },
     },
-    '/api/v1/admin/security-events': {
+    '/api/v1/admin/audit-log': {
       get: {
         summary: 'List security audit events',
         description:
@@ -622,6 +642,7 @@ void startDatabase();
 
 // Daily 09:00 UTC email to the super admins when servers need a restart.
 const stopHostMaintenanceEmails = startHostMaintenanceEmails();
+const stopSecurityAlerts = startSecurityAlerts();
 
 // Graceful shutdown handler - drain in-flight requests before exiting
 let isShuttingDown = false;
@@ -633,6 +654,7 @@ const shutdown = (signal: string) => {
 
   logger.info({ signal }, 'Shutting down gracefully...');
   stopHostMaintenanceEmails();
+  stopSecurityAlerts();
 
   // Stop accepting new connections and wait for in-flight requests to finish
   server.close(() => {

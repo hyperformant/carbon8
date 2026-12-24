@@ -65,7 +65,7 @@ describe('carbon8 create from the packed tarball', () => {
         '-admin-email',
         'smoke@example.com',
         '-admin-password',
-        'smokepass123',
+        'smokepass123456',
         '-skip-lockfile',
       ],
       {

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { jsonPost } from '../../../_helpers/app';
 import { queryChain } from '../../../_helpers/drizzle-mock';
 import type { HonoVariables } from '@server/types';
+import { AAL2_SESSION } from '../../../_helpers/factories';
 
 // adminDb.insert(appSettings).values(...).onConflictDoUpdate(...)
 vi.mock('@server/db/client', () => ({
@@ -22,6 +23,7 @@ function adminApp() {
   app.use('*', async (c, next) => {
     // biome-ignore lint/suspicious/noExplicitAny: minimal injected super admin
     c.set('user', { id: 'admin1', role: 'super_admin' } as Partial<User> as any);
+    c.set('session', AAL2_SESSION);
     await next();
   });
   app.route('/api/v1/admin/theme', themeRoutes);

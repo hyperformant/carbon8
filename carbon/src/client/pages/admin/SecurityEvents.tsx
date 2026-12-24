@@ -1,8 +1,4 @@
-import {
-  SECURITY_EVENT_TYPES,
-  type SecurityEventRow,
-  type SecurityEventType,
-} from '@shared/security-events';
+import { AUDIT_EVENT_TYPES, type AuditEventRow, type AuditEventType } from '@shared/audit-log';
 import { IconLoader2 as Loader2 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -24,10 +20,10 @@ import {
 import { apiJson } from '@/lib/api';
 import { ContentPanel } from '../../components/ContentPanel';
 
-type Filters = { user: string; type: SecurityEventType | ''; from: string; to: string };
+type Filters = { user: string; type: AuditEventType | ''; from: string; to: string };
 
 type EventsPage = {
-  events: SecurityEventRow[];
+  events: AuditEventRow[];
   pagination: { total: number; totalPages: number };
 };
 
@@ -39,7 +35,7 @@ export async function fetchSecurityEvents(filters: Filters, page: number): Promi
     if (filters[key]) params.set(key, filters[key]);
   }
   return apiJson<EventsPage>(
-    `/api/v1/admin/security-events?${params}`,
+    `/api/v1/admin/audit-log?${params}`,
     {},
     'Failed to load security events'
   );
@@ -96,7 +92,7 @@ export default function AdminSecurityEvents() {
               <Select
                 value={filters.type || 'all'}
                 onValueChange={(v) =>
-                  update({ type: !v || v === 'all' ? '' : (v as SecurityEventType) })
+                  update({ type: !v || v === 'all' ? '' : (v as AuditEventType) })
                 }
               >
                 <SelectTrigger
@@ -109,7 +105,7 @@ export default function AdminSecurityEvents() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t('admin.securityEvents.allTypes')}</SelectItem>
-                  {SECURITY_EVENT_TYPES.map((type) => (
+                  {AUDIT_EVENT_TYPES.map((type) => (
                     <SelectItem key={type} value={type}>
                       {typeLabel(type)}
                     </SelectItem>

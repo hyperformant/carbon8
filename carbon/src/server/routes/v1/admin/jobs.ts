@@ -14,7 +14,7 @@ import {
 import { isoTimestamp } from '../../../db/values';
 import { sanitizeError } from '../../../lib/errors';
 import { logger } from '../../../lib/logger';
-import { parseJsonBody } from '../../../lib/validation';
+import { parseJsonBody, queryInt } from '../../../lib/validation';
 import { requireSuperAdmin } from '../../../middleware/requireSuperAdmin';
 import type { HonoVariables } from '../../../types';
 
@@ -102,7 +102,7 @@ jobsRoutes.get('/', async (c) => {
  */
 jobsRoutes.get('/history', async (c) => {
   const jobName = c.req.query('jobName');
-  const limit = Math.min(Number(c.req.query('limit') || '50'), 200);
+  const limit = queryInt(c.req.query('limit'), 50, 1, 100);
 
   try {
     const rows = await adminDb
@@ -110,7 +110,7 @@ jobsRoutes.get('/history', async (c) => {
       .from(cronJobHistory)
       .where(jobName ? eq(cronJobHistory.jobName, jobName) : undefined)
       .orderBy(desc(cronJobHistory.startedAt))
-      .limit(Number.isFinite(limit) && limit > 0 ? limit : 50);
+      .limit(limit);
 
     return c.json({ history: rows.map(historyJson) });
   } catch (error) {
@@ -152,7 +152,7 @@ jobsRoutes.post('/trigger', async (c) => {
 
     try {
       if (body.jobName === 'cleanup-login-attempts') {
-        await adminDb.execute(sql`select public.cleanup_old_login_attempts(${24}::integer)`);
+        await adminDb.execute(sql`select public.cleanup_old_login_attempts(${720}::integer)`);
       } else if (body.jobName === 'cleanup-expired-notifications') {
         await adminDb
           .delete(notifications)

@@ -24,6 +24,7 @@ export {
   invitationsQueryKey,
   useInvitations,
 } from './useInvitations';
+export { securityEventsQueryKey, useSecurityEvents } from './useSecurityEvents';
 export {
   type Subscription,
   type SubscriptionResponse,

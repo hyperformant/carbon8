@@ -1,7 +1,7 @@
 import type { Context, Next } from 'hono';
 import Redis from 'ioredis';
 import { redactPath } from '../middleware/access-log';
-import { getClientIp } from './client-ip';
+import { getClientIp, ipBucket } from './client-ip';
 import { env } from './env';
 import { logger } from './logger';
 
@@ -66,6 +66,11 @@ class InMemoryStore implements RateLimitStore {
 // REDIS STORE (for distributed rate limiting)
 // =============================================================================
 
+/** Reconnect forever, backing off to 5 s, so the shared count returns with Redis. */
+export function redisRetryDelay(times: number): number {
+  return Math.min(times * 200, 5000);
+}
+
 class RedisStore implements RateLimitStore {
   private client: Redis;
   private healthy = false;
@@ -73,13 +78,7 @@ class RedisStore implements RateLimitStore {
   constructor(redisUrl: string) {
     this.client = new Redis(redisUrl, {
       maxRetriesPerRequest: 1,
-      retryStrategy: (times) => {
-        if (times > 3) {
-          logger.warn('Redis connection failed, rate limiting will use in-memory fallback');
-          return null; // Stop retrying
-        }
-        return Math.min(times * 100, 1000);
-      },
+      retryStrategy: redisRetryDelay,
       lazyConnect: true,
     });
 
@@ -88,9 +87,11 @@ class RedisStore implements RateLimitStore {
       logger.info('Redis connected for rate limiting');
     });
 
+    // Error level: while Redis is down each app copy counts alone, so a
+    // limit is effectively multiplied by the number of copies.
     this.client.on('error', (err) => {
       this.healthy = false;
-      logger.warn({ err: err.message }, 'Redis error');
+      logger.error({ err: err.message }, 'Redis error: rate limits counted in memory per app copy');
     });
 
     this.client.on('close', () => {
@@ -136,6 +137,11 @@ class RedisStore implements RateLimitStore {
   isHealthy(): boolean {
     return this.healthy;
   }
+
+  /** The connection itself, for other short-lived shared counters. */
+  get redis(): Redis {
+    return this.client;
+  }
 }
 
 // =============================================================================
@@ -145,7 +151,6 @@ class RedisStore implements RateLimitStore {
 class HybridStore implements RateLimitStore {
   private redisStore: RedisStore | null = null;
   private memoryStore: InMemoryStore;
-  private warnedAboutFallback = false;
 
   constructor(redisUrl?: string) {
     this.memoryStore = new InMemoryStore();
@@ -165,12 +170,11 @@ class HybridStore implements RateLimitStore {
     if (this.redisStore?.isHealthy()) {
       try {
         return await this.redisStore.increment(key, windowMs, max);
-      } catch {
-        // Fall through to memory store
-        if (!this.warnedAboutFallback) {
-          this.warnedAboutFallback = true;
-          logger.warn('Redis unavailable, falling back to in-memory rate limiting');
-        }
+      } catch (err) {
+        logger.error(
+          { err: (err as Error).message },
+          'Redis unavailable, falling back to in-memory rate limiting'
+        );
       }
     }
 
@@ -180,6 +184,11 @@ class HybridStore implements RateLimitStore {
 
   isHealthy(): boolean {
     return this.redisStore?.isHealthy() || this.memoryStore.isHealthy();
+  }
+
+  /** The Redis connection while it is up, else null. */
+  healthyRedis(): Redis | null {
+    return this.redisStore?.isHealthy() ? this.redisStore.redis : null;
   }
 }
 
@@ -196,23 +205,47 @@ function getStore(): HybridStore {
   return store;
 }
 
+/** The rate limiter's Redis connection while it is up, else null (lib/security-events.ts). */
+export function sharedRedis(): Redis | null {
+  return getStore().healthyRedis();
+}
+
 // =============================================================================
 // RATE LIMITER MIDDLEWARE
 // =============================================================================
 
-export function createRateLimiter(options: { windowMs: number; max: number }) {
+/**
+ * Count one hit on `key` in its own bucket; false once the window's cap is
+ * passed. For limits keyed by something other than the caller, such as the
+ * recipient of an email.
+ */
+export async function consumeRateLimit(
+  key: string,
+  windowMs: number,
+  max: number
+): Promise<boolean> {
+  const result = await getStore().increment(`${key}:${windowMs}:${max}`, windowMs, max);
+  return result.allowed;
+}
+
+/**
+ * `scope` gives the limiter one bucket per caller across every path it
+ * covers (an app-wide budget); without it each path counts on its own (a
+ * per-endpoint cap).
+ */
+export function createRateLimiter(options: { windowMs: number; max: number; scope?: string }) {
   return async (c: Context, next: Next) => {
     // SECURITY: prefer a per-user bucket for authenticated requests so a single
     // account behind a shared/NAT'd IP can't exhaust everyone else's budget (and
     // can't dodge its own limit by rotating IPs). Falls back to the trusted
     // client IP, resolved via getClientIp, which ignores attacker-supplied
-    // X-Forwarded-For entries. Note: the app-wide limiters in index.ts run
-    // before the auth middleware sets `user`, so those key by IP.
+    // X-Forwarded-For entries; IPv6 counts per /64 (ipBucket). The limiters in
+    // index.ts that run before the session middleware key by IP.
     const user = c.get('user');
-    const identifier = user?.id ? `user:${user.id}` : `ip:${getClientIp(c)}`;
+    const identifier = user?.id ? `user:${user.id}` : `ip:${ipBucket(getClientIp(c))}`;
     // The window and cap are part of the key: two limiters on one path (a
     // general budget and a strict cap) must each keep their own count.
-    const key = `${identifier}:${c.req.path}:${options.windowMs}:${options.max}`;
+    const key = `${identifier}:${options.scope ?? c.req.path}:${options.windowMs}:${options.max}`;
     const now = Date.now();
 
     const result = await getStore().increment(key, options.windowMs, options.max);

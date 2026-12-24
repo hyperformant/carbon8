@@ -164,7 +164,7 @@ describeDocker('Traefik on the rendered file routes, on the Docker under test', 
       join(dynamic, TRAEFIK_ROUTES_FILE),
       renderTraefikRoutes({
         domain: APEX,
-        features: { observability: true, n8n: true, metabase: true },
+        features: { observability: true },
       }),
     );
     writeFileSync(join(dir, 'stub.js'), STUB);
@@ -214,8 +214,6 @@ describeDocker('Traefik on the rendered file routes, on the Docker under test', 
             [
               ['app', 3000],
               ['grafana', 3000],
-              ['n8n', 5678],
-              ['metabase', 3000],
             ] as const
           ).map(([name, port]) => [
             name,
@@ -240,17 +238,7 @@ describeDocker('Traefik on the rendered file routes, on the Docker under test', 
       networks: { 'carbon8-network': {} },
     };
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live, null, 2));
-    compose([
-      'up',
-      '-d',
-      '--quiet-pull',
-      'traefik',
-      'backend',
-      'app',
-      'grafana',
-      'n8n',
-      'metabase',
-    ]);
+    compose(['up', '-d', '--quiet-pull', 'traefik', 'backend', 'app', 'grafana']);
   });
 
   afterAll(() => {
@@ -323,15 +311,10 @@ describeDocker('Traefik on the rendered file routes, on the Docker under test', 
     expect(env).not.toContain('spoof');
   });
 
-  it.each(['%2F', '%5C', '%00', '%25'])('refuses %s in the path with a 400', (encoded) => {
-    expect(status(`/a${encoded}b`)).toMatch(/HTTP\/1\.1 400/);
-  });
-
-  it.each(['%3B', '%3F', '%23'])(
-    'passes %s in the path on to the backend (Metabase filter search)',
+  it.each(['%2F', '%5C', '%00', '%25', '%3B', '%3F', '%23'])(
+    'refuses %s in the path with a 400',
     (encoded) => {
-      // busybox httpd has no such file: its 404 means Traefik let the request through.
-      expect(status(`/a${encoded}b`)).toMatch(/HTTP\/1\.1 404/);
+      expect(status(`/a${encoded}b`)).toMatch(/HTTP\/1\.1 400/);
     },
   );
 
@@ -381,7 +364,7 @@ describeDocker('Traefik on the rendered file routes, on the Docker under test', 
     expect(echo(answer)).toMatchObject({ name: 'app', url: '/api/health' });
   });
 
-  it.each(['/admin/traefik/dashboard/', '/admin/grafana/', '/admin/n8n/', '/admin/metabase/'])(
+  it.each(['/admin/traefik/dashboard/', '/admin/grafana/'])(
     'SECURITY: %s without the admin cookie never reaches the panel',
     (path) => {
       const browser = https(path, { Accept: 'text/html' });
@@ -410,15 +393,6 @@ describeDocker('Traefik on the rendered file routes, on the Docker under test', 
       url: '/admin/grafana/d/vctest-logs/logs',
       user: 'admin@example.com',
     });
-    expect(answer.headers['x-robots-tag']).toContain('noindex');
-  });
-
-  it.each([
-    ['n8n', '/admin/n8n/rest/settings', '/rest/settings'],
-    ['metabase', '/admin/metabase/api/session/properties', '/api/session/properties'],
-  ])('%s gets the path with /admin/<name> stripped', (name, path, url) => {
-    const answer = https(path, admin);
-    expect(echo(answer)).toMatchObject({ name, url });
     expect(answer.headers['x-robots-tag']).toContain('noindex');
   });
 

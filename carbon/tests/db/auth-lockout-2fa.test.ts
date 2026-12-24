@@ -29,7 +29,9 @@ describe('auth plugin order', () => {
       'session-assurance',
       'impersonation-guard',
       'account-lockout',
-      'security-events',
+      'audit-log',
+      'password-policy',
+      'recipient-email-limit',
       'strip-session-token',
     ]);
   });

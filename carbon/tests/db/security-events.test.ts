@@ -4,14 +4,15 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { auth } from '@server/auth';
 import { adminDb } from '@server/db/client';
-import { recordSecurityEvent } from '@server/lib/security-events';
+import { recordAuditEvent } from '@server/lib/audit-log';
 import { csrfProtection } from '@server/middleware/csrf';
 import { sessionMiddleware } from '@server/middleware/session';
-import { adminSecurityEventsRoutes } from '@server/routes/v1/admin/security-events';
+import { adminAuditLogRoutes } from '@server/routes/v1/admin/audit-log';
 import { v1Routes } from '@server/routes/v1/index';
 import type { HonoVariables } from '@server/types';
-import { SECURITY_EVENT_TYPES } from '../../src/shared/security-events';
+import { AUDIT_EVENT_TYPES } from '../../src/shared/audit-log';
 import { appWithUser } from '../_helpers/app';
+import { AAL2_SESSION } from '../_helpers/factories';
 import {
   asUser,
   CookieJar,
@@ -35,6 +36,7 @@ import {
 const mail = vi.hoisted(() => ({
   configured: false,
   sent: [] as { to: string; subject: string; html: string }[],
+  authUrls: [] as string[],
 }));
 vi.mock('@server/lib/email', () => ({
   isEmailConfigured: () => mail.configured,
@@ -44,11 +46,15 @@ vi.mock('@server/lib/email', () => ({
   },
 }));
 vi.mock('@server/auth/email', () => ({
-  sendAuthEmail: async () => undefined,
+  sendAuthEmail: async (_kind: string, _to: string, url: string) => {
+    mail.authUrls.push(url);
+  },
   magicLinkAvailable: () => false,
 }));
 vi.mock('@server/lib/mfa-settings', () => ({ isMfaGloballyEnabled: async () => false }));
 
+// DELETE /me needs a session under 10 minutes old.
+const FRESH_SESSION = { createdAt: new Date() } as unknown as HonoVariables['session'];
 const ORIGIN = 'http://app.test';
 const PASSWORD = 'correct-horse-battery';
 const NEW_PASSWORD = 'correct-horse-battery-staple';
@@ -59,7 +65,7 @@ function buildApp() {
   app.use('/api/*', csrfProtection());
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
   app.use('/api/*', sessionMiddleware);
-  app.route('/api/v1/admin/security-events', adminSecurityEventsRoutes);
+  app.route('/api/v1/admin/audit-log', adminAuditLogRoutes);
   return app;
 }
 
@@ -114,11 +120,11 @@ describe.skipIf(!dbTestsEnabled)('security_events (real database)', () => {
   });
 
   it('takes every event type the shared list names, through the app role', async () => {
-    for (const type of SECURITY_EVENT_TYPES) {
-      await recordSecurityEvent({ type, actorUserId: admin.id, subjectUserId: member.id });
+    for (const type of AUDIT_EVENT_TYPES) {
+      await recordAuditEvent({ type, actorUserId: admin.id, subjectUserId: member.id });
     }
     const types = (await eventsFor(member.id)).map((r) => r.type);
-    expect(new Set(types)).toEqual(new Set(SECURITY_EVENT_TYPES));
+    expect(new Set(types)).toEqual(new Set(AUDIT_EVENT_TYPES));
     await expect(
       db.query("insert into public.security_events (type) values ('made_up')")
     ).rejects.toMatchObject({ code: '23514' });
@@ -163,7 +169,7 @@ describe.skipIf(!dbTestsEnabled)('security_events (real database)', () => {
     // No foreign key: any id will do, and this one has no other events.
     const subject = randomUUID();
     userIds.push(subject);
-    await recordSecurityEvent({
+    await recordAuditEvent({
       type: 'password_changed',
       subjectUserId: subject,
       metadata: {
@@ -203,10 +209,11 @@ describe.skipIf(!dbTestsEnabled)('security_events (real database)', () => {
     const owner = await createTestUser(db);
     const joiner = await createTestUser(db);
     const decliner = await createTestUser(db);
-    userIds.push(owner.id, joiner.id, decliner.id);
+    const cancelled = await createTestUser(db);
+    userIds.push(owner.id, joiner.id, decliner.id, cancelled.id);
     const orgId = await createOrgWithOwner(db, owner);
     const as = (u: TestUser) =>
-      appWithUser({ name: 'T', emailVerified: true, ...u }, '/api/v1', v1Routes);
+      appWithUser({ name: 'T', emailVerified: true, ...u }, '/api/v1', v1Routes, FRESH_SESSION);
     const send = (u: TestUser, method: string, path: string, body?: unknown) =>
       as(u).request(path, {
         method,
@@ -217,7 +224,7 @@ describe.skipIf(!dbTestsEnabled)('security_events (real database)', () => {
       ((await (await as(u).request('/api/v1/invitations')).json()) as { invitations: { id: string }[] })
         .invitations[0].id;
 
-    for (const u of [joiner, decliner]) {
+    for (const u of [joiner, decliner, cancelled]) {
       expect(
         (await send(owner, 'POST', `/api/v1/organizations/${orgId}/members`, { email: u.email })).status
       ).toBe(202);
@@ -229,6 +236,9 @@ describe.skipIf(!dbTestsEnabled)('security_events (real database)', () => {
         .status
     ).toBe(200);
     expect((await send(owner, 'DELETE', `/api/v1/organizations/${orgId}/members/${joiner.id}`)).status).toBe(200);
+    const cancelPath = `/api/v1/organizations/${orgId}/invitations/${await pendingId(cancelled)}`;
+    expect((await send(decliner, 'DELETE', cancelPath)).status).toBe(404);
+    expect((await send(owner, 'DELETE', cancelPath)).status).toBe(204);
     expect((await send(joiner, 'DELETE', '/api/v1/me')).status).toBe(200);
 
     const types = async (u: TestUser) => {
@@ -245,6 +255,14 @@ describe.skipIf(!dbTestsEnabled)('security_events (real database)', () => {
       ])
     );
     expect(await types(decliner)).toEqual(['org_invitation_created', 'org_invitation_declined']);
+    await vi.waitFor(async () =>
+      expect(await types(cancelled)).toEqual(['org_invitation_created', 'org_invitation_cancelled'])
+    );
+    const [cancel] = await eventsFor(cancelled.id, 'org_invitation_cancelled');
+    expect(cancel).toMatchObject({
+      actor_user_id: owner.id,
+      metadata: { email: cancelled.email, role: 'MEMBER' },
+    });
     const [role] = await eventsFor(joiner.id, 'role_changed');
     expect(role).toMatchObject({
       actor_user_id: owner.id,
@@ -314,6 +332,11 @@ describe.skipIf(!dbTestsEnabled)('security_events (real database)', () => {
       await until(async () => expect(await eventsFor(userId, 'account_locked')).toHaveLength(1));
       const failed = await eventsFor(userId, 'sign_in_failed');
       expect(failed).toHaveLength(5);
+      expect((await eventsFor(userId, 'account_locked'))[0].metadata).toEqual({
+        email,
+        reason: 'pair',
+        remainingMinutes: 15,
+      });
       expect(failed[0].metadata).toEqual({ email });
       expect(JSON.stringify(failed)).not.toContain('wrong-password');
     });
@@ -351,15 +374,14 @@ describe.skipIf(!dbTestsEnabled)('security_events (real database)', () => {
     });
 
     it('the admin route finds the account by email, failed sign-ins included', async () => {
-      const admins = new Hono<{ Variables: HonoVariables }>();
-      admins.use('*', async (c, next) => {
-        // biome-ignore lint/suspicious/noExplicitAny: minimal injected user
-        c.set('user', { id: admin.id, role: 'super_admin' } as any);
-        await next();
-      });
-      admins.route('/api/v1/admin/security-events', adminSecurityEventsRoutes);
+      const admins = appWithUser(
+        { id: admin.id, role: 'super_admin' },
+        '/api/v1/admin/audit-log',
+        adminAuditLogRoutes,
+        AAL2_SESSION
+      );
       const list = async (query: string) => {
-        const res = await admins.request(`/api/v1/admin/security-events?${query}`);
+        const res = await admins.request(`/api/v1/admin/audit-log?${query}`);
         expect(res.status).toBe(200);
         return (await res.json()) as {
           events: { type: string; subjectEmail: string | null }[];
@@ -381,6 +403,40 @@ describe.skipIf(!dbTestsEnabled)('security_events (real database)', () => {
       const res = await post('/api/auth/sign-out', {}, '198.51.100.7', jar.header);
       expect(res.status).toBe(200);
       await until(async () => expect(await eventsFor(userId, 'sign_out')).toHaveLength(1));
+    });
+
+    it('a password reset records both steps, alerts the owner and forgets the failures', async () => {
+      const failures = async () =>
+        (await db.query('select 1 from public.failed_login_attempts where email = $1', [email]))
+          .rowCount;
+      await post('/api/auth/sign-in/email', { email, password: 'wrong-password' }, '192.0.2.79');
+      expect(await failures()).toBeGreaterThan(0);
+
+      mail.sent = [];
+      mail.authUrls = [];
+      const ask = (to: string) =>
+        post('/api/auth/request-password-reset', { email: to }, '198.51.100.7');
+      const known = await ask(email);
+      const unknown = await ask(`nobody-${randomUUID()}@example.test`);
+      expect(known.status).toBe(200);
+      expect([unknown.status, await unknown.json()]).toEqual([200, await known.json()]);
+      await until(async () =>
+        expect(await eventsFor(userId, 'password_reset_requested')).toHaveLength(1)
+      );
+
+      const token = new URL(mail.authUrls[0]).pathname.split('/').pop() as string;
+      const newPassword = 'another-correct-horse-battery';
+      const res = await post('/api/auth/reset-password', { token, newPassword }, '198.51.100.7');
+      expect(res.status).toBe(200);
+      expect(await failures()).toBe(0);
+      await until(async () =>
+        expect(await eventsFor(userId, 'password_reset_completed')).toHaveLength(1)
+      );
+      await until(() => expect(mail.sent).toHaveLength(1));
+      expect(mail.sent[0].subject).toMatch(/password was changed/);
+      const all = JSON.stringify(await eventsFor(userId));
+      expect(all).not.toContain(token);
+      expect(all).not.toContain(newPassword);
     });
   });
 });

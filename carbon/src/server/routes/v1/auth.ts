@@ -3,10 +3,13 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { magicLinkAvailable } from '../../auth/email';
 import { socialProviders } from '../../auth/providers';
+import { turnstileSiteKey } from '../../auth/turnstile';
 import { adminDb } from '../../db/client';
 import { dbErrorForLog } from '../../db/errors';
 import { appSettings } from '../../db/schema';
 import { isoTimestamp } from '../../db/values';
+import { apiDocsDefault } from '../../lib/docs-settings';
+import { env } from '../../lib/env';
 import { sanitizeError } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { parseJsonBody } from '../../lib/validation';
@@ -144,7 +147,10 @@ authRoutes.get('/settings', async (c) => {
         userDocsEnabled:
           (settings.user_docs_enabled as { enabled?: boolean } | undefined)?.enabled ?? true,
         apiDocsEnabled:
-          (settings.api_docs_enabled as { enabled?: boolean } | undefined)?.enabled ?? true,
+          (settings.api_docs_enabled as { enabled?: boolean } | undefined)?.enabled ??
+          apiDocsDefault(),
+        signUpEnabled: env.SIGNUP_ENABLED,
+        turnstileSiteKey,
         providers: {
           google: socialProviders.google,
           microsoft: socialProviders.microsoft,
@@ -159,7 +165,9 @@ authRoutes.get('/settings', async (c) => {
       settings: {
         mfaEnabled: false,
         userDocsEnabled: true,
-        apiDocsEnabled: true,
+        apiDocsEnabled: false,
+        signUpEnabled: env.SIGNUP_ENABLED,
+        turnstileSiteKey,
         providers: {
           google: socialProviders.google,
           microsoft: socialProviders.microsoft,

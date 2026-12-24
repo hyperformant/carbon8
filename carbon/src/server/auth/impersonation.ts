@@ -4,10 +4,11 @@ import { eq } from 'drizzle-orm';
 import { adminDb } from '../db/client';
 import { session as sessionTable, user as userTable } from '../db/schema';
 import { isUuid } from '../db/values';
+import { recordAuditEvent, requestInfo } from '../lib/audit-log';
 import { isSuperAdmin } from '../lib/auth';
 import { logger } from '../lib/logger';
-import { recordSecurityEvent, requestInfo } from '../lib/security-events';
 import { liveSession } from './assurance';
+import { SESSION_MAX_AGE_MS } from './session-policy';
 
 /**
  * Impersonation rules on top of the admin plugin's impersonate-user and
@@ -18,7 +19,7 @@ import { liveSession } from './assurance';
  * `impersonate-admins`), never nested. The session acts as the user for at
  * most an hour; it may not change sign-in methods or read provider tokens
  * (IMPERSONATION_REFUSED_PATHS, 403 IMPERSONATION_NOT_ALLOWED) or touch 2FA,
- * and every re-issue path is closed: capImpersonationExpiry caps the
+ * and every re-issue path is closed: capSessionExpiry caps the
  * sliding refresh, change-password and 2FA confirm are refused,
  * /update-session is not served. Starts and stops log both ids and go in
  * the security audit log.
@@ -102,7 +103,7 @@ const after = createAuthMiddleware(async (ctx) => {
       { adminId: body.session?.impersonatedBy, targetUserId: body.session?.userId },
       'Admin impersonation started'
     );
-    void recordSecurityEvent({
+    void recordAuditEvent({
       type: 'impersonation_started',
       actorUserId: body.session?.impersonatedBy,
       subjectUserId: body.session?.userId,
@@ -114,7 +115,7 @@ const after = createAuthMiddleware(async (ctx) => {
       { adminId: body.session?.userId, endedSessionOf: ctx.context.session?.user?.id },
       'Admin impersonation stopped'
     );
-    void recordSecurityEvent({
+    void recordAuditEvent({
       type: 'impersonation_stopped',
       actorUserId: body.session?.userId,
       subjectUserId: ctx.context.session?.user?.id,
@@ -123,7 +124,11 @@ const after = createAuthMiddleware(async (ctx) => {
   }
 });
 
-type CappedSession = { impersonatedBy?: string | null; expiresAt?: Date | string | null };
+type CappedSession = {
+  impersonatedBy?: string | null;
+  expiresAt?: Date | string | null;
+  createdAt?: Date | string | null;
+};
 
 /**
  * The session an update is for, when the endpoint context does not carry it:
@@ -139,7 +144,11 @@ async function sessionOfRequest(ctx: any): Promise<CappedSession | null> {
   );
   if (typeof token !== 'string' || !token) return null;
   const [row] = await adminDb
-    .select({ impersonatedBy: sessionTable.impersonatedBy, expiresAt: sessionTable.expiresAt })
+    .select({
+      impersonatedBy: sessionTable.impersonatedBy,
+      expiresAt: sessionTable.expiresAt,
+      createdAt: sessionTable.createdAt,
+    })
     .from(sessionTable)
     .where(eq(sessionTable.token, token))
     .limit(1);
@@ -147,15 +156,16 @@ async function sessionOfRequest(ctx: any): Promise<CappedSession | null> {
 }
 
 /**
- * Session update hook (databaseHooks.session.update.before): an
- * impersonation session's expiry never moves later. get-session slides a
- * session's expiry forward (to the full session lifetime) when the browser
- * drops the plugin's "don't remember me" cookie, which a client controls.
- * The session being refreshed is the endpoint's `ctx.context.session`; when
- * that is absent, the request's session cookie names it (read from the
- * database), so a refresh path that does not set it is capped too.
+ * Session update hook (databaseHooks.session.update.before): a refresh never
+ * moves a session's expiry past 30 days after sign-in, and an impersonation
+ * session's expiry never moves later at all. get-session slides expiry
+ * forward on use (and when the browser drops the "don't remember me"
+ * cookie, which a client controls). The session being refreshed is the
+ * endpoint's `ctx.context.session`; when that is absent, the request's
+ * session cookie names it (read from the database), so a refresh path that
+ * does not set it is capped too.
  */
-export async function capImpersonationExpiry(
+export async function capSessionExpiry(
   update: { expiresAt?: Date | string | null },
   // biome-ignore lint/suspicious/noExplicitAny: Better Auth's endpoint context
   ctx: any
@@ -163,9 +173,12 @@ export async function capImpersonationExpiry(
   if (!update.expiresAt) return;
   const current: CappedSession | null =
     (ctx?.context?.session?.session as CappedSession | undefined) ?? (await sessionOfRequest(ctx));
-  if (!current?.impersonatedBy || !current.expiresAt) return;
-  const cap = new Date(current.expiresAt);
-  if (new Date(update.expiresAt).getTime() <= cap.getTime()) return;
+  if (!current) return;
+  let cap: Date | null = null;
+  if (current.impersonatedBy && current.expiresAt) cap = new Date(current.expiresAt);
+  else if (current.createdAt)
+    cap = new Date(new Date(current.createdAt).getTime() + SESSION_MAX_AGE_MS);
+  if (!cap || new Date(update.expiresAt).getTime() <= cap.getTime()) return;
   return { data: { expiresAt: cap } };
 }
 

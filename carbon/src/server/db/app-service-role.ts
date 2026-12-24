@@ -26,7 +26,6 @@ export const APP_SERVICE_ROLE = 'app_service';
 export const APP_SERVICE_FUNCTIONS = [
   'public.check_account_lockout(text, inet, integer, integer)',
   'public.record_failed_login(text, inet)',
-  'public.clear_failed_logins(text, inet)',
   'public.admin_unlock_account(text)',
   'public.cleanup_old_login_attempts(integer)',
   'public.get_locked_accounts(integer, integer)',

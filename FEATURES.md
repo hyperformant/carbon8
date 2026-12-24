@@ -20,7 +20,7 @@
   - Redirects unenrolled users to setup when MFA is required
 - Account lockout after 5 failed attempts (15-minute window, per email+IP)
   - Admin manual unlock capability
-  - Automatic cleanup of old attempts (every 6 hours, 24-hour retention)
+  - Automatic cleanup of old attempts (every 6 hours, 30-day retention)
 - Password reset via email with anti-enumeration (always shows success)
 - Database-backed sessions (Better Auth, in the API server): every API request reads the session from the database, so sign-out, revocation and bans take effect at once
 - HttpOnly session cookie (`SameSite=Lax`) on the app's own origin; page JS never holds a token
@@ -204,7 +204,7 @@
 - Scheduled background jobs via PostgreSQL's built-in `pg_cron` extension
 - Zero additional infrastructure: no Redis, no worker process, no external queue
 - Seven default jobs:
-  - `cleanup-login-attempts`: every 6 hours, removes attempts older than 24 hours
+  - `cleanup-login-attempts`: every 6 hours, removes attempts older than 30 days
   - `rollup-crawler-hits`: daily at 2:15 AM, rolls yesterday's crawler hits into the daily table
   - `cleanup-expired-notifications`: daily at 3 AM, deletes past-expiry notifications
   - `cleanup-security-events`: daily at 3:15 AM, deletes security audit events older than 365 days

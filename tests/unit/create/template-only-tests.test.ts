@@ -28,17 +28,6 @@ describe('template-only tests', () => {
     }
   });
 
-  // It reads services/<addon>/db/init.sh, which exists only in this repo. In a
-  // project it failed on a missing file for every add-on not installed.
-  it("lists the add-on init-grants test, which reads this repo's add-on bundles", () => {
-    expect(TEMPLATE_ONLY_TESTS).toContain('addon-init-grants.test.ts');
-    const test = join(REPO_ROOT, 'carbon', 'tests', 'db', 'addon-init-grants.test.ts');
-    expect(existsSync(test)).toBe(true);
-    for (const addon of ['metabase', 'n8n']) {
-      expect(existsSync(join(REPO_ROOT, 'services', addon, 'db', 'init.sh')), addon).toBe(true);
-    }
-  });
-
   it('the drift check (valid for any history) does ship', () => {
     expect(TEMPLATE_ONLY_TESTS).not.toContain('migrations-drift.test.ts');
   });

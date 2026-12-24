@@ -109,7 +109,7 @@ describe('an unreadable MFA setting fails closed', () => {
   });
 });
 
-describe('MFA known to be off is unchanged', () => {
+describe('MFA known to be off: only super admin surfaces still need aal2', () => {
   beforeEach(async () => {
     selectMock.mockResolvedValueOnce([{ value: { enabled: false } }]);
     expect(await isMfaGloballyEnabled()).toBe(false); // warms the cache
@@ -121,16 +121,18 @@ describe('MFA known to be off is unchanged', () => {
     expect(res.status).toBe(200);
   });
 
-  it('an aal1 super admin passes verify-role', async () => {
+  it('an aal1 super admin is still refused by verify-role', async () => {
     resolve.mockResolvedValue({ user: superAdmin, session: aal1 });
     const res = await verifyRoleRoutes.request('/?role=super_admin', {
       headers: { Cookie: 'vc-admin-token=t' },
     });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(401);
   });
 
-  it('the admin guard lets an aal1 session through', async () => {
+  it('the admin guard still denies an aal1 session', async () => {
     liveSessionMock.mockResolvedValue({ user: superAdmin, session: aal1 });
-    await expect(adminGuard()(adminCtx)).resolves.toBeUndefined();
+    await expect(adminGuard()(adminCtx)).rejects.toMatchObject({
+      body: { code: 'MFA_REQUIRED' },
+    });
   });
 });

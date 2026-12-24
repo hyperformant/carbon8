@@ -347,8 +347,7 @@ owner. The migration runner calls it after every run (every app start and
 deploy), and the init scripts call it in the same transaction as their
 grants, so the order they run in does not matter, and a no-policy table a
 later migration adds is covered with nothing to write. Proven against a real
-database by `carbon/tests/db/addon-init-grants.test.ts` and
-`carbon/tests/db/server-only-tables.test.ts`.
+database by `carbon/tests/db/server-only-tables.test.ts`.
 
 **No public database port.** No firewall rule in any mode or provider opens
 5432 or 6543 to the internet or to the operator CIDRs; `deploy` and `access`
@@ -411,6 +410,23 @@ Details and what tightening it would take: `docker/postgres-walg/README.md`.
 - [ ] Review access logs for anomalies.
 - [ ] Update dependencies for security patches.
 
+### Verifying published images
+
+Every image this repo builds and publishes to `ghcr.io/hyperformant` (`postgres`, `postgres-dev`, `wal-g`, `node-runtime`, `carbon-autoscaler`) carries two attestations, signed keyless through Sigstore by the GitHub Actions run that built it and stored beside the image: build provenance (which workflow, commit and run made it) and an SPDX SBOM (what is inside). Multi-arch images are attested on their index digest, the digest every pinned ref in `src/lib/images.js` carries.
+
+Check an image before you trust it:
+
+```sh
+gh attestation verify oci://ghcr.io/hyperformant/<image>@<digest> --owner hyperformant
+# The SBOM attestation, printed as JSON:
+gh attestation verify oci://ghcr.io/hyperformant/<image>@<digest> --owner hyperformant \
+  --predicate-type https://spdx.dev/Document/v2.3 --format json
+```
+
+A pass means the digest was built by a workflow in a `hyperformant` repository. Add `--repo hyperformant/carbon8` to pin the exact repository.
+
+Mirrored third-party images (traefik, alpine, the Kubernetes sidecars and the rest) are digest-preserving copies of the upstream image, not builds, so they carry no attestation from us: their upstream publisher's signature, where one exists, still applies to the same digest.
+
 ---
 
 ## Part 3: Application security controls (generated app)
@@ -426,10 +442,19 @@ Destructive and financial API endpoints in the generated app require an `aal2`
   member to `OWNER` (ownership transfer)
 - `POST /api/v1/billing/checkout`, `/portal`, `/setup`
 
-**Inert by default.** The gate activates only when `app_settings.mfa_enabled` is
-`{ "enabled": true }` (seeded to `false`). While MFA is globally disabled the
-gate is a no-op, so existing deployments are unaffected until an operator turns
-MFA on.
+**Inert by default for regular users.** The gate activates only when
+`app_settings.mfa_enabled` is `{ "enabled": true }` (seeded to `false`). While
+MFA is globally disabled the gate is a no-op for these routes.
+
+**Super admins always.** Every super-admin route (`requireSuperAdmin` /
+`checkSuperAdmin`), the ForwardAuth cookie and verify-role, and Better Auth's
+`/admin/*` endpoints (impersonation) need aal2 whatever `mfa_enabled` says
+(OWASP ASVS 5.0 V6, NIST SP 800-63B-4 AAL2 for privileged accounts). A super
+admin without two-factor, the first-boot `ADMIN_EMAIL` account included, can
+sign in, read its own session and profile, and enroll, but gets `403
+mfa_required` with `mfa_enrolled: false` on every admin route until it does.
+Without this, a stolen password alone was a full admin session on a deploy
+that never turned MFA on.
 
 **Client contract.** An `aal1` request to a gated endpoint receives:
 
@@ -514,8 +539,8 @@ Enrolling and managing a factor:
   password account passwordless, and so enrollable without the password.
 - an impersonation session may not touch two-factor at all.
 
-Better Auth's admin endpoints (/admin/*) need aal2 while MFA is globally
-on, the same rule `requireAal2` applies to the app's own routes.
+Better Auth's admin endpoints (/admin/*) always need aal2, whatever the
+global MFA setting, the same rule as the app's own super-admin routes.
 stop-impersonating is exempt: an impersonation session is always aal1 and
 must be able to end itself. Server-side calls with no request headers
 (the startup admin bootstrap) carry no session and are not gated.
@@ -547,7 +572,7 @@ agent, and flat metadata whose credential-like keys (`password`, `token`,
   blanket grants on every migrate run. Only the owner deletes, in the
   pg_cron job `cleanup-security-events` (365 days). No foreign keys: the
   trail outlives the account.
-- **Never in the way.** `recordSecurityEvent` catches and logs its own
+- **Never in the way.** `recordAuditEvent` catches and logs its own
   failure. Auth hooks call it without awaiting, so it adds no time and no
   timing difference between existing and unknown accounts; a failed
   sign-in resolves the account inside the INSERT.
@@ -556,13 +581,13 @@ agent, and flat metadata whose credential-like keys (`password`, `token`,
   of the account's last 50 sign-ins (the first sign-in ever sends
   nothing). They carry no link with a token.
 - **Read it** at Admin > Security Events or
-  `GET /api/v1/admin/security-events` (requireSuperAdmin).
+  `GET /api/v1/admin/audit-log` (requireSuperAdmin).
 
 Not recorded today, because the app has no path for them: email change
 (Better Auth's change-email is off), ban and unban (endpoints disabled),
 invitation cancel (no route). Their type names are reserved in the CHECK
-list. Implementation: `carbon/src/server/lib/security-events.ts`,
-`carbon/src/server/auth/security-events.ts`; decision record
+list. Implementation: `carbon/src/server/lib/audit-log.ts`,
+`carbon/src/server/auth/audit-log.ts`; decision record
 `docs/decisions/2026-12-23-security-audit-log.md`.
 
 ---

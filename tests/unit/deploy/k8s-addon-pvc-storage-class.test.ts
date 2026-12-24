@@ -45,7 +45,7 @@ function pvcFiles(): string[] {
 
 describe('every shipped PVC pins its StorageClass', () => {
   it('finds the PVCs (sanity: the walk is not vacuous)', () => {
-    expect(pvcFiles().length).toBeGreaterThan(3);
+    expect(pvcFiles().length).toBeGreaterThanOrEqual(3);
   });
 
   it('no PVC omits storageClassName — two default classes make the binding a race', () => {
@@ -106,16 +106,16 @@ describe('renderK8sBase renders the whole tree k8s/base apply reads', () => {
 
   it('resolves an add-on PVC nested under k8s/base/<addon>/ together with the db', () => {
     const root = baseWithDb();
-    mkdirSync(join(root, 'n8n'), { recursive: true });
-    writeFileSync(join(root, 'n8n', 'pvc.yaml'), `storageClassName: ${PLACEHOLDER}\n`);
+    mkdirSync(join(root, 'worker'), { recursive: true });
+    writeFileSync(join(root, 'worker', 'pvc.yaml'), `storageClassName: ${PLACEHOLDER}\n`);
     const out = adoptTempDir(renderK8sBase(root, values(), undefined, TEST_TLS));
     expect(out).not.toBe(root);
-    expect(readFileSync(join(out, 'n8n', 'pvc.yaml'), 'utf-8')).toContain('provider-csi');
+    expect(readFileSync(join(out, 'worker', 'pvc.yaml'), 'utf-8')).toContain('provider-csi');
     expect(readFileSync(join(out, 'db', 'statefulset.yaml'), 'utf-8')).toContain(
       'storageClassName: "provider-csi"',
     );
     // The project's own files stay untouched.
-    expect(readFileSync(join(root, 'n8n', 'pvc.yaml'), 'utf-8')).toContain(PLACEHOLDER);
+    expect(readFileSync(join(root, 'worker', 'pvc.yaml'), 'utf-8')).toContain(PLACEHOLDER);
   });
 
   it('refuses a db StatefulSet that still carries a placeholder after rendering', () => {

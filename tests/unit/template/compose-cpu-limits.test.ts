@@ -78,7 +78,7 @@ describe('compose CPU limits fit a 1-vCPU server', () => {
       expect.arrayContaining([
         'carbon/docker-compose.yml',
         'carbon/docker-compose.prod.yml',
-        'services/metabase/compose/docker-compose.prod.yml',
+        'services/observability/compose/docker-compose.prod.yml',
       ]),
     );
   });

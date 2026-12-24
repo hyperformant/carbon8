@@ -73,7 +73,7 @@ function ensureCached(): string {
       '-admin-email',
       'test@example.com',
       '-admin-password',
-      'testpass123',
+      'testpass1234567',
     ],
     {
       cwd: parent,

@@ -597,13 +597,13 @@ export const failedLoginAttempts = pgTable(
 
 /**
  * The security audit log (OWASP ASVS V16), written by
- * src/server/lib/security-events.ts. Append-only for the app: app_service
+ * src/server/lib/audit-log.ts. Append-only for the app: app_service
  * may INSERT and SELECT, never UPDATE or DELETE (ensureAppServiceRole revokes
  * them), and app_user may only SELECT, as a super admin. Rows age out after
  * 365 days (pg_cron `cleanup-security-events`, 0002_baseline_post.sql). The
  * user and org ids carry no foreign key on purpose: the trail must outlive
  * the account or org it describes. The type list is
- * src/shared/security-events.ts.
+ * src/shared/audit-log.ts.
  */
 export const securityEvents = pgTable(
   'security_events',

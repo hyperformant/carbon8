@@ -205,24 +205,26 @@ describe('carbon8 remove', () => {
   });
 
   describe('a parked add-on installed earlier loses its own files', () => {
-    it('removes the files n8n mapped into shared directories, and leaves the template ones', () => {
-      // The template ships none of n8n's files, so every one `add` wrote goes,
+    it('removes the files observability mapped into shared directories, and leaves the template ones', () => {
+      // The template ships none of observability's files, so every one `add` wrote goes,
       // including those under volumes/db/, which the template's db scripts share.
       const mapped: Record<string, string> = {
-        'volumes/db/n8n-init.sh': 'db/init.sh',
-        'volumes/n8n/hooks.js': 'hooks/hooks.js',
-        'docker-compose.n8n.prod.yml': 'compose/docker-compose.prod.yml',
+        'volumes/db/observability-init.sh': 'db/init.sh',
+        'docker-compose.observability.prod.yml': 'compose/docker-compose.prod.yml',
       };
       for (const [rel, src] of Object.entries(mapped)) {
         expect(existsSync(join(REPO_ROOT, 'carbon', rel)), rel).toBe(false);
         mkdirSync(dirname(join(project, rel)), { recursive: true });
-        writeFileSync(join(project, rel), readFileSync(join(REPO_ROOT, 'services', 'n8n', src)));
+        writeFileSync(
+          join(project, rel),
+          readFileSync(join(REPO_ROOT, 'services', 'observability', src)),
+        );
       }
       const manifestPath = join(project, '.carbon8.json');
       const seeded = JSON.parse(readFileSync(manifestPath, 'utf-8'));
-      seeded.services = { ...(seeded.services ?? {}), n8n: { version: '1.0.0' } };
+      seeded.services = { ...(seeded.services ?? {}), observability: { version: '1.0.0' } };
       writeFileSync(manifestPath, JSON.stringify(seeded, null, 2));
-      assertSuccess(runCli('remove', ['n8n', '-y'], { cwd: project, timeoutMs: 30_000 }));
+      assertSuccess(runCli('remove', ['observability', '-y'], { cwd: project, timeoutMs: 30_000 }));
       for (const rel of Object.keys(mapped))
         expect(existsSync(join(project, rel)), rel).toBe(false);
       expect(existsSync(join(project, 'volumes/db/db-guard.sh'))).toBe(true);
@@ -231,20 +233,20 @@ describe('carbon8 remove', () => {
 
   describe('parked features can still be removed (add blocks, remove allows)', () => {
     it('removes a parked-but-installed service from the manifest', () => {
-      // `add n8n` is refused now, but a project that installed n8n before the
+      // `add observability` is refused now, but a project that installed it before the
       // freeze must still be able to remove it. Seed the manifest directly to
       // simulate that pre-existing install, then confirm remove clears it.
       const manifestPath = join(project, '.carbon8.json');
       const seeded = JSON.parse(readFileSync(manifestPath, 'utf-8'));
       seeded.services = {
         ...(seeded.services ?? {}),
-        n8n: { addedAt: new Date().toISOString(), version: '1.0.0' },
+        observability: { addedAt: new Date().toISOString(), version: '1.0.0' },
       };
       writeFileSync(manifestPath, JSON.stringify(seeded, null, 2));
 
-      const rm = runCli('remove', ['n8n', '-y'], { cwd: project, timeoutMs: 30_000 });
+      const rm = runCli('remove', ['observability', '-y'], { cwd: project, timeoutMs: 30_000 });
       assertSuccess(rm);
-      expect(readManifest(project).services?.n8n).toBeUndefined();
+      expect(readManifest(project).services?.observability).toBeUndefined();
     });
   });
 

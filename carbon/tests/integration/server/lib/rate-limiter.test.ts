@@ -12,7 +12,9 @@ vi.mock('@server/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-const { createRateLimiter } = await import('@server/lib/rate-limiter');
+const { consumeRateLimit, createRateLimiter, redisRetryDelay } = await import(
+  '@server/lib/rate-limiter'
+);
 
 const WINDOW_MS = 60_000;
 const START = new Date('2026-01-01T00:00:00.000Z').getTime();
@@ -143,5 +145,63 @@ describe('rate limiter: what the client sees', () => {
     vi.setSystemTime(START + 14_500);
     const res = await from(app, '198.51.100.13');
     expect(((await res.json()) as { retryAfter: number }).retryAfter).toBe(46);
+  });
+});
+
+describe('rate limiter: buckets', () => {
+  function twoPaths(scope?: string) {
+    const app = new Hono();
+    app.use('*', createRateLimiter({ windowMs: WINDOW_MS, max: 2, scope }));
+    app.get('*', (c) => c.text('ok'));
+    return (path: string, ip: string) =>
+      app.request(new Request(`http://local.test${path}`, { headers: { 'x-forwarded-for': ip } }));
+  }
+
+  it('a scoped limiter counts every path in one bucket', async () => {
+    const get = twoPaths('app-wide');
+    await get('/a/1', '198.51.100.20');
+    await get('/a/2', '198.51.100.20');
+    expect((await get('/a/3', '198.51.100.20')).status).toBe(429);
+  });
+
+  it('an unscoped limiter counts each path on its own', async () => {
+    const get = twoPaths();
+    await get('/a/1', '198.51.100.21');
+    await get('/a/1', '198.51.100.21');
+    expect((await get('/a/2', '198.51.100.21')).status).toBe(200);
+  });
+
+  it('IPv6 clients in one /64 share a bucket', async () => {
+    const get = twoPaths('v6');
+    await get('/x', '2001:db8:7:7::1');
+    await get('/x', '2001:db8:7:7::2');
+    expect((await get('/x', '2001:db8:7:7::3')).status).toBe(429);
+    expect((await get('/x', '2001:db8:7:8::1')).status).toBe(200);
+  });
+
+  it('a signed-in caller is counted by user id, whatever the IP', async () => {
+    const app = new Hono<{ Variables: { user: { id: string } } }>();
+    app.use('*', async (c, next) => {
+      c.set('user', { id: 'u-1' });
+      await next();
+    });
+    app.use('*', createRateLimiter({ windowMs: WINDOW_MS, max: 1, scope: 'per-user' }));
+    app.get('*', (c) => c.text('ok'));
+    const get = (ip: string) =>
+      app.request(new Request('http://local.test/x', { headers: { 'x-forwarded-for': ip } }));
+    expect((await get('198.51.100.22')).status).toBe(200);
+    expect((await get('198.51.100.23')).status).toBe(429);
+  });
+
+  it('consumeRateLimit counts a key of its own choosing', async () => {
+    const results = [];
+    for (let i = 0; i < 3; i++) results.push(await consumeRateLimit('recipient:t@x.test', WINDOW_MS, 2));
+    expect(results).toEqual([true, true, false]);
+  });
+});
+
+describe('redis reconnect delay', () => {
+  it('backs off by 200 ms a try and never gives up, capped at 5 s', () => {
+    expect([1, 2, 10, 25, 1000].map(redisRetryDelay)).toEqual([200, 400, 2000, 5000, 5000]);
   });
 });

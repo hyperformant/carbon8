@@ -29,3 +29,5 @@ use a `grpc` probe: its gRPC port has no authentication.
 compose file and Dockerfile), `tests/unit/template/addon-first-boot.test.ts`,
 `tests/unit/autoscaler/manifest.test.ts` and
 `tests/unit/autoscaler/service-roundtrip.test.ts` (the health port).
+
+Superseded in part 2026-12-22: the n8n and Metabase add-ons are removed; Grafana keeps the 300 s budget.

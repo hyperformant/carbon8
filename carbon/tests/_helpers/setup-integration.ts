@@ -16,6 +16,8 @@ const defaults: Record<string, string> = {
   // the database mock @server/db/client.
   DB_HOST: 'db.test',
   DB_PASSWORD: 'test-db-password',
+  // Never ask Have I Been Pwned from a test run (auth/password-policy.ts).
+  PASSWORD_BREACH_CHECK: 'false',
 };
 
 for (const [key, value] of Object.entries(defaults)) {

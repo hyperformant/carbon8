@@ -3,13 +3,9 @@ import { join } from 'node:path';
 import { loadAll, load as loadYaml } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import {
-  composePromotionServices,
-  composeStandbyScaledServices,
-  composeWriterServices,
   enabledAddonNames,
   enabledK8sAddonNames,
   k8sFailoverAddonWorkloads,
-  k8sPrimaryOnlyWorkloads,
   k8sStandbyZeroedWorkloads,
   loadAddonStandby,
 } from '../../../src/lib/services/standby-policy.js';
@@ -18,7 +14,7 @@ import { createTempDir } from '../../_shared/temp-dir.js';
 
 /**
  * Add-on standby-declaration census. Every add-on under services/ declares
- * how it behaves on an HA standby (`standby` in its manifest), and the
+ * what it runs on an HA standby (`standby` in its manifest), and the
  * declaration must match what the add-on actually ships, so consumers read
  * the declaration instead of hand lists.
  */
@@ -70,15 +66,11 @@ const key = (w: { kind: string; name: string; namespace: string }) =>
 
 describe('add-on standby declaration', () => {
   it('finds the add-ons', () => {
-    expect(addons).toEqual(['metabase', 'n8n', 'observability', 'redis']);
+    expect(addons).toEqual(['observability', 'redis']);
   });
 
   for (const name of addons) {
     describe(name, () => {
-      it('declares a valid policy', () => {
-        expect(['primary-only', 'with-app-tier']).toContain(loadAddonStandby(name).policy);
-      });
-
       it('composeServices + composeSetup equal the compose services it ships', () => {
         const s = loadAddonStandby(name);
         const declared = [...s.composeServices, ...s.composeSetup];
@@ -102,47 +94,22 @@ describe('loadAddonStandby', () => {
 });
 
 describe('standby-policy helpers', () => {
-  it('composeStandbyScaledServices lists primary-only services and setups in order', () => {
-    expect(composeStandbyScaledServices(['n8n', 'redis', 'metabase'])).toEqual([
-      'n8n',
-      'n8n-setup',
-      'metabase',
-      'metabase-setup',
-    ]);
-  });
-
-  it('composePromotionServices omits the one-shot setup services', () => {
-    expect(composePromotionServices(['n8n', 'redis', 'metabase'])).toEqual(['n8n', 'metabase']);
-  });
-
-  it('composeWriterServices is app plus the promotion services', () => {
-    expect(composeWriterServices(['n8n', 'redis', 'metabase'])).toEqual(['app', 'n8n', 'metabase']);
-    expect(composeWriterServices([])).toEqual(['app']);
-  });
-
   it('k8sFailoverAddonWorkloads keeps only carbon8-namespace entries', () => {
     expect(k8sFailoverAddonWorkloads(['observability', 'redis'])).toEqual([
       { kind: 'Deployment', name: 'redis', namespace: 'carbon8' },
     ]);
   });
 
-  it('k8sPrimaryOnlyWorkloads lists only primary-only add-on workloads', () => {
-    expect(k8sPrimaryOnlyWorkloads(['observability', 'redis', 'n8n', 'metabase'])).toEqual([
-      { kind: 'Deployment', name: 'n8n', namespace: 'carbon8' },
-      { kind: 'Deployment', name: 'metabase', namespace: 'carbon8' },
-    ]);
-  });
-
-  it('k8sStandbyZeroedWorkloads covers both policies', () => {
-    const names = k8sStandbyZeroedWorkloads(['observability', 'redis', 'n8n']).map((w) => w.name);
-    expect(names).toEqual(['grafana', 'prometheus', 'loki', 'redis', 'n8n']);
+  it('k8sStandbyZeroedWorkloads covers every add-on', () => {
+    const names = k8sStandbyZeroedWorkloads(['observability', 'redis']).map((w) => w.name);
+    expect(names).toEqual(['grafana', 'prometheus', 'loki', 'redis']);
   });
 
   it('enabledAddonNames follows services/index.json order and both config shapes', () => {
-    expect(enabledAddonNames({ n8n: true, services: { redis: true, metabase: false } })).toEqual([
-      'n8n',
-      'redis',
-    ]);
+    expect(
+      enabledAddonNames({ redis: true, services: { observability: true, bogus: true } }),
+    ).toEqual(['observability', 'redis']);
+    expect(enabledAddonNames({ services: { redis: false } })).toEqual([]);
     expect(enabledAddonNames({})).toEqual([]);
   });
 
@@ -150,7 +117,7 @@ describe('standby-policy helpers', () => {
     const dir = createTempDir('vc-standby-');
     mkdirSync(join(dir, 'k8s', 'base', 'redis'), { recursive: true });
     writeFileSync(join(dir, 'k8s', 'base', 'redis', 'kustomization.yaml'), 'kind: Kustomization\n');
-    mkdirSync(join(dir, 'k8s', 'base', 'n8n'), { recursive: true });
+    mkdirSync(join(dir, 'k8s', 'base', 'observability'), { recursive: true });
     expect(enabledK8sAddonNames(dir)).toEqual(['redis']);
   });
 });
@@ -160,11 +127,6 @@ describe('standby-policy helpers', () => {
  * and scale code. Entries name the file, a line fragment and the reason.
  */
 const SOURCE_ALLOWLIST: { file: string; contains: string; reason: string }[] = [
-  {
-    file: 'src/lib/deploy/bundle.js',
-    contains: "{ feature: '",
-    reason: 'ADDON_ROUTES: the public host and port per enabled feature, not a standby list',
-  },
   {
     file: 'src/lib/deploy/k8s/k3s.js',
     contains: 'REDIS_URL (the built-in `redis` Service',
@@ -180,7 +142,7 @@ function censusFiles(): string[] {
   ].filter((f) => existsSync(join(REPO_ROOT, f)));
 }
 
-const LITERAL = /['"`](n8n|metabase|redis)(-setup)?['"`]/;
+const LITERAL = /['"`]redis(-setup)?['"`]/;
 
 describe('no hand-written add-on lists in deploy/failover/scale', () => {
   const hits: { file: string; line: string }[] = [];

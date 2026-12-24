@@ -283,14 +283,14 @@ const MATRIX: Entry[] = [
     label: 'auth_admin_login (get-session)',
     covers: ['app-functional.ts:adminSignIn'],
     isTarget: (u) => u.endsWith('/api/auth/get-session'),
-    real: authDeploy({ email: EMAIL, role: 'super_admin' }),
+    real: authDeploy({ email: EMAIL, role: 'super_admin', twoFactorEnabled: true }),
     run: async (f) => (await adminSignIn(D, EMAIL, PASSWORD, f)).result,
   },
   {
     label: 'auth_admin_login (sign-in)',
     covers: ['app-functional.ts:adminSignIn'],
     isTarget: (u) => u.endsWith('/api/auth/sign-in/email'),
-    real: authDeploy({ email: EMAIL, role: 'super_admin' }),
+    real: authDeploy({ email: EMAIL, role: 'super_admin', twoFactorEnabled: true }),
     run: async (f) => (await adminSignIn(D, EMAIL, PASSWORD, f)).result,
   },
   {
@@ -374,6 +374,8 @@ const EXEMPT: Record<string, string> = {
   'app-functional.ts:checkFileUploadRoundtrip':
     'asserts the uploaded bytes come back byte-for-byte; every leg (presign JSON shape, CSP, CORS, 302, bytes) is pinned in file-upload-roundtrip.test.ts',
   'feature-observability.ts:defaultFetcher': 'transport wrapper around dnsSafeFetch',
+  'app-functional.ts:authPost':
+    "returns status and body, no verdict; adminSignIn's two-factor legs are pinned in auth-session-checks.test.ts",
 };
 
 /** A call through the pinned transport or an injected fetcher. */
@@ -674,57 +676,13 @@ describe('HA INTEGRITY: every check fails without its handle', () => {
 // Standby add-ons: a missing handle fails, only "no add-on enabled" skips
 // ---------------------------------------------------------------------------
 
-const ADDON_FEATURES = ['n8n', 'metabase'];
+const ADDON_FEATURES = ['redis'];
 const addonBase = { ...sshless, features: ADDON_FEATURES };
 
 const ADDON_HANDLELESS: Record<
   string,
   Array<() => Promise<VerificationResult> | VerificationResult>
 > = {
-  checkStandbyPrimaryOnlyAbsent: [
-    () =>
-      standbyAddons.checkStandbyPrimaryOnlyAbsent({
-        ...addonBase,
-        standbyIp: NODE,
-        sshKeyPath: null,
-      }),
-    () =>
-      standbyAddons.checkStandbyPrimaryOnlyAbsent({
-        ...addonBase,
-        standbyIp: null,
-        sshKeyPath: KEY,
-      }),
-  ],
-  checkPromotedPrimaryOnlyRunning: [
-    () =>
-      standbyAddons.checkPromotedPrimaryOnlyRunning({
-        ...addonBase,
-        primaryIp: NODE,
-        sshKeyPath: null,
-      }),
-    () =>
-      standbyAddons.checkPromotedPrimaryOnlyRunning({
-        ...addonBase,
-        primaryIp: null,
-        sshKeyPath: KEY,
-      }),
-  ],
-  checkN8nKeyShared: [
-    () =>
-      standbyAddons.checkN8nKeyShared({
-        ...addonBase,
-        primaryIp: NODE,
-        standbyIp: NODE,
-        sshKeyPath: null,
-      }),
-    () =>
-      standbyAddons.checkN8nKeyShared({
-        ...addonBase,
-        primaryIp: NODE,
-        standbyIp: null,
-        sshKeyPath: KEY,
-      }),
-  ],
   checkPromotedAddonsReady: [
     () =>
       standbyAddons.checkPromotedAddonsReady({

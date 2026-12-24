@@ -38,11 +38,14 @@ vi.mock('@server/lib/email', () => ({ sendEmail: vi.fn() }));
 
 const { v1Routes } = await import('@server/routes/v1/index');
 
-function app() {
+function app(sessionCreatedAt = new Date()) {
   const hono = new Hono<{ Variables: HonoVariables }>();
   hono.use('*', async (c, next) => {
     // biome-ignore lint/suspicious/noExplicitAny: minimal injected user
     c.set('user', { id: 'u1', email: 'u@example.test', role: null } as any);
+    // A session signed in just now: deleting needs a fresh one.
+    // biome-ignore lint/suspicious/noExplicitAny: minimal injected session
+    c.set('session', { createdAt: sessionCreatedAt } as any);
     await next();
   });
   hono.route('/api/v1', v1Routes);
@@ -105,5 +108,18 @@ describe('DELETE /api/v1/me cancels billing through the active provider', () => 
 
     expect(res.status).toBe(200);
     expect(deleteMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('DELETE /api/v1/me needs a fresh session', () => {
+  it('answers 403 reauth_required to a session older than 10 minutes, and deletes nothing', async () => {
+    seedCustomer(null);
+    deleteMock.mockClear();
+    const res = await app(new Date(Date.now() - 11 * 60_000)).request('/api/v1/me', {
+      method: 'DELETE',
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'reauth_required' });
+    expect(deleteMock).not.toHaveBeenCalled();
   });
 });

@@ -39,9 +39,11 @@ const ADMIN_DB_ALLOWLIST: Record<string, string> = {
   'billing/records.ts': 'billing webhooks write customer and subscription rows (no user session)',
   'jobs/host-maintenance-email.ts':
     'server-only job: lists super admins and keeps its own record; takes a try-lock on a dedicated client',
+  'jobs/security-alert-email.ts':
+    'server-only job: keeps its own last-sent record in app_settings (no user session)',
   'lib/docs-settings.ts': 'reads app_settings.api_docs_enabled for the public API-docs gate',
   'lib/mfa-settings.ts': 'reads app_settings.mfa_enabled for the MFA gate',
-  'lib/security-events.ts':
+  'lib/audit-log.ts':
     'writes the security audit log and reads recent sign-ins and the owner email (any user, before or without a session)',
   'middleware/crawler-tracking.ts': 'records anonymous crawler hits',
   'middleware/requirePlan.ts': "reads the caller's subscription for plan gating",
@@ -49,7 +51,7 @@ const ADMIN_DB_ALLOWLIST: Record<string, string> = {
   'routes/v1/admin/crawlers.ts': 'super-admin crawler analytics',
   'routes/v1/admin/jobs.ts': 'super-admin job list and manual job runs',
   'routes/v1/admin/newsletter.ts': 'super-admin newsletter export and send',
-  'routes/v1/admin/security-events.ts': 'super-admin security audit log, with actor and subject emails',
+  'routes/v1/admin/audit-log.ts': 'super-admin security audit log, with actor and subject emails',
   'routes/v1/auth.ts': 'login lockout functions, called before the user is authenticated',
   'routes/v1/billing.ts': 'customer rows around billing-provider calls, after requireOrgRole',
   'routes/v1/contact.ts': 'anonymous contact form insert',

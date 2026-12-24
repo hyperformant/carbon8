@@ -15,7 +15,7 @@ import { getTableName } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HonoVariables } from '@server/types';
-import { SUPER_ADMIN } from '../../../_helpers/factories';
+import { AAL2_SESSION, SUPER_ADMIN } from '../../../_helpers/factories';
 
 const { rawMock, dailyMock } = vi.hoisted(() => ({
   rawMock: vi.fn(),
@@ -82,6 +82,7 @@ function appWithUser(user: Partial<User> | null) {
   app.use('*', async (c, next) => {
     // biome-ignore lint/suspicious/noExplicitAny: minimal injected user
     c.set('user', (user as any) ?? null);
+    c.set('session', AAL2_SESSION);
     await next();
   });
   app.route(BASE, crawlerRoutes);

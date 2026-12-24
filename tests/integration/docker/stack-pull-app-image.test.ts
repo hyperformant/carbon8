@@ -65,7 +65,7 @@ services:
     image: ${DEFERRED_IMAGE}
     depends_on:
       - db
-  n8n:
+  worker:
     image: ${DEFERRED_IMAGE}
     depends_on:
       - db
@@ -80,7 +80,10 @@ describeDocker('the stack pull against real compose skips the app image', () => 
     writeFileSync(join(dir, 'docker-compose.yml'), COMPOSE);
     // The server's Compose command, as the bundle renders it for this -f set.
     writeFileSync(join(dir, VC_COMPOSE_SCRIPT), renderComposeCommand('-f docker-compose.yml'));
-    writeFileSync(join(dir, ADDON_SERVICES_SCRIPT), renderAddonServicesScript(['grafana', 'n8n']));
+    writeFileSync(
+      join(dir, ADDON_SERVICES_SCRIPT),
+      renderAddonServicesScript(['grafana', 'worker']),
+    );
     // A primary node (its wal-g role file), so addon-services.sh defers both.
     execFileSync('mkdir', ['-p', join(dir, '.carbon8-role')]);
     writeFileSync(join(dir, '.carbon8-role', 'walg-role'), 'primary\n');
@@ -122,7 +125,7 @@ describeDocker('the stack pull against real compose skips the app image', () => 
   it('nonAppImageServicesShell prints every service not on the app image', () => {
     const r = run(`cd ${dir} && ${nonAppImageServicesShell(VC_COMPOSE)}`);
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout.trim().split('\n').sort()).toEqual(['db', 'grafana', 'n8n', 'traefik']);
+    expect(r.stdout.trim().split('\n').sort()).toEqual(['db', 'grafana', 'traefik', 'worker']);
   });
 
   it('pulls db and traefik only: never the app image, never a deferred add-on', () => {

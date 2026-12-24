@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - 'docker/carbon-autoscaler/**'
+      - 'docker/netprobe/**'
       - 'src/autoscaler/**'
       - 'src/lib/providers/**'
       - 'src/lib/images.js'
@@ -34,15 +35,20 @@ jobs:
     environment: e2e-infra
     permissions:
       contents: read
-      packages: write   # push to ghcr
+      packages: write       # push to ghcr
+      id-token: write       # keyless signing of the attestations (Sigstore)
+      attestations: write   # record provenance and SBOM attestations
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - id: ref
         name: Resolve ref from src/lib/images.js
         run: |
           set -euo pipefail
           IMG=$(node .github/scripts/image-const.mjs CARBON_AUTOSCALER_IMAGE)
           TAG=$(node .github/scripts/image-const.mjs CARBON_AUTOSCALER_TAG)
+          echo "name=$IMG" >> "$GITHUB_OUTPUT"
           echo "image=$IMG:$TAG" >> "$GITHUB_OUTPUT"
       # amd64-only, deliberately. This image has exactly ONE consumer: the
       # `carbon-autoscaler` sidecar in carbon/k8s/base/cluster-autoscaler/
@@ -67,13 +73,32 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: docker/carbon-autoscaler/Dockerfile
           platforms: linux/amd64
           push: true
           tags: ${{ steps.ref.outputs.image }}
+      # Signed keyless, stored beside the image: `gh attestation verify` (docs/security.md).
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.ref.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ steps.ref.outputs.name }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: ${{ runner.temp }}/sbom.spdx.json
+          upload-artifact: false
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ steps.ref.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: ${{ runner.temp }}/sbom.spdx.json
+          push-to-registry: true
       - name: Smoke-test the full server import graph on the published amd64 image
         # Imports server.js (superset of proto.js) — catches any runtime dep
         # missing from the image's npm-install line. Field-proven 2026-07-27:
@@ -82,6 +107,38 @@ jobs:
         run: |
           docker run --rm --entrypoint node ${{ steps.ref.outputs.image }} \
             -e "import('/app/src/autoscaler/server.js').then(()=>console.log('server import ok')).catch(e=>{console.error(e.message);process.exit(1)})"
+
+  # The `carbon8 diagnose <env> egress` probe pod (docker/netprobe), amd64
+  # only for the reason above: it runs on carbon8's x86-64 cluster nodes.
+  publish-netprobe:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   # push to ghcr
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: ref
+        name: Resolve ref from src/lib/images.js
+        run: echo "image=$(node .github/scripts/image-const.mjs DIAG_NETPROBE_IMAGE)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: docker/netprobe
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.ref.outputs.image }}
+      - name: Smoke-test the battery's tools on the published image
+        run: |
+          docker run --rm ${{ steps.ref.outputs.image }} sh -c \
+            'dig -v && curl --version && ip -V && ping -M do -s 1372 -c1 -W2 127.0.0.1'
 
   # Resolve the mirror set ONCE, into a matrix. The list lives in
   # src/lib/images.js and is read by importing it, not by grepping it: #222
@@ -99,6 +156,8 @@ jobs:
       include: ${{ steps.gen.outputs.include }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - id: gen
         name: Build the mirror matrix from src/lib/images.js
         run: |
@@ -143,6 +202,8 @@ jobs:
       issues: write   # open, update or close the one drift issue
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: List newer upstream tags per mirrored repo
         run: |
           set -euo pipefail

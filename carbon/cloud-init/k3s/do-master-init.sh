@@ -107,7 +107,7 @@ _m x
 # (M3 dossier SS1), and the CCM waits for that Secret; the kubelet starts it
 # on its own retry once deployK3s applies it.
 
-# Install the DigitalOcean Cloud Controller Manager, pinned to v0.1.72. The URL
+# Install the DigitalOcean Cloud Controller Manager, pinned to v0.1.73. The URL
 # is the git tag, so neither the version nor the path can move underneath us.
 #
 # Retry up to 3 times -- kubectl apply can fail if the API server is briefly
@@ -118,26 +118,26 @@ _m x
 # @include _csi-image-mirror.sh
 CCM_IMAGE_REWRITES="${ccm_image_rewrites}"
 for i in 1 2 3; do
-  csi_fetch_mirrored https://raw.githubusercontent.com/digitalocean/digitalocean-cloud-controller-manager/v0.1.72/releases/digitalocean-cloud-controller-manager/v0.1.72.yml /root/ccm.yaml "$CCM_IMAGE_REWRITES" \
+  csi_fetch_mirrored https://raw.githubusercontent.com/digitalocean/digitalocean-cloud-controller-manager/v0.1.73/releases/digitalocean-cloud-controller-manager/v0.1.73.yml /root/ccm.yaml "$CCM_IMAGE_REWRITES" \
     && kubectl apply -f /root/ccm.yaml && break
   echo "CCM install attempt $i failed, retrying in 10s..."
   sleep 10
 done
 
-# Install the DigitalOcean CSI driver (pinned v4.19.0): CRDs first, then
+# Install the DigitalOcean CSI driver (pinned v4.22.0): CRDs first, then
 # the driver -- crds.yaml must land before driver.yaml since the driver's
 # resources depend on those CRDs existing. Deliberately no
 # snapshot-controller.yaml: we don't wire VolumeSnapshots here, matching
 # how the equivalent provider's path leaves snapshots unwired too. The
 # driver goes on our mirrors (csi_fetch_mirrored); the CRDs name no image.
 for i in 1 2 3; do
-  kubectl apply -f https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.19.0/deploy/kubernetes/releases/csi-digitalocean-v4.19.0/crds.yaml && break
+  kubectl apply -f https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.22.0/deploy/kubernetes/releases/csi-digitalocean-v4.22.0/crds.yaml && break
   echo "CSI crds install attempt $i failed, retrying in 10s..."
   sleep 10
 done
 
 # csi-do-node (the CSI NODE plugin, a DaemonSet) ships from upstream with
-# NO tolerations at all (confirmed against the v4.19.0 driver.yaml itself
+# NO tolerations at all (confirmed against the v4.22.0 driver.yaml itself
 # -- its spec.template.spec has no tolerations key), so it never schedules
 # onto the tainted dedicated=db node (its k3s agent taints it
 # dedicated=db:NoSchedule). That node's CSINode object then never
@@ -170,7 +170,7 @@ CSI_PATCHES='- patch: |
     spec: {template: {spec: {tolerations: [{operator: Exists}]}}}'
 CSI_INSTALL_OK=false
 for i in 1 2 3; do
-  if csi_fetch_mirrored https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.19.0/deploy/kubernetes/releases/csi-digitalocean-v4.19.0/driver.yaml /root/csi-driver.yaml \
+  if csi_fetch_mirrored https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.22.0/deploy/kubernetes/releases/csi-digitalocean-v4.22.0/driver.yaml /root/csi-driver.yaml \
     && csi_patch /root/csi-driver.yaml "$CSI_PATCHES" \
     && kubectl apply -f /root/csi-driver.yaml; then
     CSI_INSTALL_OK=true

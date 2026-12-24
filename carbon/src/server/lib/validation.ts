@@ -26,3 +26,14 @@ export async function parseJsonBody<T extends z.ZodType>(
     return { response: c.json({ error: 'Invalid JSON body' }, 400) };
   }
 }
+
+/** An integer query param clamped to [min, max]; `fallback` when absent or not a number. */
+export function queryInt(
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max: number
+): number {
+  const n = Number.parseInt(raw ?? '', 10);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}

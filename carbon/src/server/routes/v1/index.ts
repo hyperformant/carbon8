@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
+import { FRESH_AGE_SECONDS } from '../../auth/session-policy';
 import { adminDb, type UserDb, withUserDb } from '../../db/client';
 import {
   customers,
@@ -13,12 +14,12 @@ import {
 } from '../../db/schema';
 import { containsPattern, isoTimestamp, isUuid, pgErrorCode } from '../../db/values';
 import { orgInviteEmail } from '../../emails/templates';
+import { recordAuditEvent, requestInfo } from '../../lib/audit-log';
 import { isSuperAdmin } from '../../lib/auth';
 import { isEmailConfigured, sendEmail } from '../../lib/email';
 import { sanitizeError } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { createRateLimiter } from '../../lib/rate-limiter';
-import { recordSecurityEvent, requestInfo } from '../../lib/security-events';
 import { parseJsonBody } from '../../lib/validation';
 import { assertAal2, requireAal2 } from '../../middleware/requireAal2';
 import { checkSuperAdmin } from '../../middleware/requireSuperAdmin';
@@ -280,6 +281,14 @@ v1Routes.delete('/me', requireAal2, async (c) => {
     return c.json({ error: 'Unauthorized' }, 401);
   }
 
+  // SECURITY: deleting the account needs a session signed in within the last
+  // 10 minutes (OWASP ASVS 7.5.1). The client's step-up handler sends the
+  // user to sign in again on reauth_required.
+  const createdAt = c.get('session')?.createdAt;
+  if (!createdAt || Date.now() - new Date(createdAt).getTime() > FRESH_AGE_SECONDS * 1000) {
+    return c.json({ error: 'reauth_required' }, 403);
+  }
+
   // Super admins cannot delete themselves
   if (isSuperAdmin(user)) {
     return c.json(
@@ -353,7 +362,7 @@ v1Routes.delete('/me', requireAal2, async (c) => {
   }
 
   logger.info({ userId: user.id, email: user.email }, 'User account deleted');
-  void recordSecurityEvent({
+  void recordAuditEvent({
     type: 'account_deleted',
     actorUserId: user.id,
     subjectUserId: user.id,
@@ -593,9 +602,9 @@ v1Routes.get('/organizations/:orgId/members', async (c) => {
 // or already has a pending invite, so the route is no account oracle; both
 // branches do the same database work. The invitee joins only by accepting
 // (POST /invitations/:id/accept).
-// SECURITY: per-user (and per-org path) cap on invites; createRateLimiter keys
-// by user id once the session middleware has run.
-const inviteLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20 });
+// SECURITY: 20 invites an hour per user across every org (fixed scope, so
+// creating orgs buys no fresh budget); keyed by user id after the session.
+const inviteLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20, scope: 'org-invite' });
 
 v1Routes.post('/organizations/:orgId/members', inviteLimiter, async (c) => {
   const user = c.get('user');
@@ -649,7 +658,7 @@ v1Routes.post('/organizations/:orgId/members', inviteLimiter, async (c) => {
 
     if (invitation) {
       logger.info({ orgId, invitationId: invitation.id, invitedBy: user.id }, 'Invitation created');
-      void recordSecurityEvent({
+      void recordAuditEvent({
         type: 'org_invitation_created',
         actorUserId: user.id,
         subjectUserId: target?.id,
@@ -766,7 +775,7 @@ v1Routes.patch('/organizations/:orgId/members/:userId', async (c) => {
     { orgId, targetUserId, oldRole: targetUserRole, newRole: body.role, changedBy: user.id },
     'Member role updated'
   );
-  void recordSecurityEvent({
+  void recordAuditEvent({
     type: 'role_changed',
     actorUserId: user.id,
     subjectUserId: targetUserId,
@@ -852,7 +861,7 @@ v1Routes.delete('/organizations/:orgId/members/:userId', async (c) => {
     { orgId, targetUserId, removedBy: user.id, wasSelf: isSelf },
     'Member removed from organization'
   );
-  void recordSecurityEvent({
+  void recordAuditEvent({
     type: 'org_member_removed',
     actorUserId: user.id,
     subjectUserId: targetUserId,
@@ -862,6 +871,52 @@ v1Routes.delete('/organizations/:orgId/members/:userId', async (c) => {
   });
 
   return c.json({ success: true });
+});
+
+// Cancel a pending invitation (OWNER or ADMIN). One 404 for a missing invite,
+// another org's invite and a caller who is not an admin, so ids cannot be
+// probed. RLS limits the delete to the caller's admin orgs as well.
+v1Routes.delete('/organizations/:orgId/invitations/:invitationId', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'Unauthorized' }, 401);
+  // biome-ignore lint/style/noNonNullAssertion: orgId is always defined when this route matches
+  const orgId = c.req.param('orgId')!;
+  // biome-ignore lint/style/noNonNullAssertion: invitationId is always defined when this route matches
+  const invitationId = c.req.param('invitationId')!;
+  if (!isUuid(invitationId)) return c.json({ error: noInvitation }, 404);
+
+  try {
+    const removed = await withUserDb(user.id, async (tx) => {
+      const role = await getUserOrgRole(tx, user.id, orgId);
+      if (role !== 'OWNER' && role !== 'ADMIN') return [];
+      return tx
+        .delete(organizationInvitations)
+        .where(
+          and(
+            eq(organizationInvitations.id, invitationId),
+            eq(organizationInvitations.organizationId, orgId)
+          )
+        )
+        .returning({
+          id: organizationInvitations.id,
+          email: organizationInvitations.email,
+          role: organizationInvitations.role,
+        });
+    });
+    if (removed.length === 0) return c.json({ error: noInvitation }, 404);
+    logger.info({ orgId, invitationId, cancelledBy: user.id }, 'Invitation cancelled');
+    void recordAuditEvent({
+      type: 'org_invitation_cancelled',
+      actorUserId: user.id,
+      subjectEmail: removed[0].email,
+      organizationId: orgId,
+      ...requestInfo(c.req.raw.headers),
+      metadata: { invitationId, email: removed[0].email, role: removed[0].role },
+    });
+    return c.body(null, 204);
+  } catch (error) {
+    return c.json({ error: sanitizeError(error, 'Failed to cancel invitation') }, 500);
+  }
 });
 
 // Delete an organization (OWNER only)
@@ -998,7 +1053,7 @@ v1Routes.post('/invitations/:id/accept', async (c) => {
     });
     if (!organizationId) return c.json({ error: noInvitation }, 404);
     logger.info({ orgId: organizationId, userId: user.id }, 'Invitation accepted');
-    void recordSecurityEvent({
+    void recordAuditEvent({
       type: 'org_invitation_accepted',
       actorUserId: user.id,
       subjectUserId: user.id,
@@ -1030,7 +1085,7 @@ v1Routes.post('/invitations/:id/decline', async (c) => {
         organizationId: organizationInvitations.organizationId,
       });
     if (removed.length === 0) return c.json({ error: noInvitation }, 404);
-    void recordSecurityEvent({
+    void recordAuditEvent({
       type: 'org_invitation_declined',
       actorUserId: user.id,
       subjectUserId: user.id,

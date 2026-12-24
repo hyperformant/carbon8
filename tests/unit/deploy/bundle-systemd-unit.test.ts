@@ -5,9 +5,7 @@
  * recreated db without the 5433 publish and --remove-orphans deleted
  * repl-gateway (defined only in the overlay), silently breaking replication
  * transport until the next deploy. The unit runs vc-compose, like
- * reconcile.sh, which adds the overlay when the node has it; the standby-scale
- * fragment is escaped for systemd ($$ → literal $, verified on systemd 255,
- * the Ubuntu 24.04 node version; nodes now run 259).
+ * reconcile.sh, which adds the overlay when the node has it.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -58,9 +56,7 @@ describe('renderSystemdUnit', () => {
   const unit = renderSystemdUnit('myproj');
 
   it('ExecStart and ExecStop run vc-compose', () => {
-    expect(execLine(unit, 'ExecStart')).toMatch(
-      new RegExp(`^${VC_COMPOSE} up -d --remove-orphans \\$\\(\\[ -f standby-scale\\.sh \\]`),
-    );
+    expect(execLine(unit, 'ExecStart')).toBe(`${VC_COMPOSE} up -d --remove-orphans`);
     expect(execLine(unit, 'ExecStop')).toBe(`${VC_COMPOSE} down`);
   });
 

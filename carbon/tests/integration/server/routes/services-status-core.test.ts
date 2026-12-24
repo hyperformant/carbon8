@@ -17,7 +17,7 @@
 import type { HonoVariables } from '@server/types';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SUPER_ADMIN } from '../../../_helpers/factories';
+import { AAL2_SESSION, SUPER_ADMIN } from '../../../_helpers/factories';
 
 // These routes sit behind the aal2 gate; the MFA setting is not under test here.
 vi.mock('@server/lib/mfa-settings', () => ({ isMfaGloballyEnabled: async () => false }));
@@ -73,6 +73,7 @@ async function appWith(env: Record<string, string>) {
   app.use('*', async (c, next) => {
     // biome-ignore lint/suspicious/noExplicitAny: minimal injected user
     c.set('user', SUPER_ADMIN as any);
+    c.set('session', AAL2_SESSION);
     await next();
   });
   app.route('/status', servicesStatusRoutes);
@@ -165,9 +166,8 @@ describe('services status: discovered containers', () => {
 
   it('does not list env-flagged add-ons whose containers Docker says are absent', async () => {
     listProjectContainers.mockResolvedValue(DEV_STACK);
-    expect(await containers({ PROJECT_NAME: 'litetest', N8N_ENABLED: 'true' })).not.toContain(
-      'n8n',
-    );
+    const flagged = { PROJECT_NAME: 'litetest', OBSERVABILITY_ENABLED: 'true' };
+    expect(await containers(flagged)).not.toContain('grafana');
   });
 });
 
@@ -187,7 +187,7 @@ describe('services status: enabled add-ons', () => {
 
   it('names none while no add-on is on', async () => {
     expect((await status({})).enabledAddons).toEqual([]);
-    const off = { OBSERVABILITY_ENABLED: 'false', REDIS_ENABLED: '', N8N_ENABLED: 'TRUE' };
+    const off = { OBSERVABILITY_ENABLED: 'false', REDIS_ENABLED: 'TRUE' };
     expect((await status(off)).enabledAddons).toEqual([]);
   });
 
@@ -219,16 +219,9 @@ describe('services status: enabled add-ons', () => {
   it('names each add-on by the name `carbon8 add` knows it by', async () => {
     const all = {
       REDIS_ENABLED: 'true',
-      N8N_ENABLED: 'true',
-      METABASE_ENABLED: 'true',
       OBSERVABILITY_ENABLED: 'true',
     };
-    expect((await status(all)).enabledAddons.sort()).toEqual([
-      'metabase',
-      'n8n',
-      'observability',
-      'redis',
-    ]);
+    expect((await status(all)).enabledAddons.sort()).toEqual(['observability', 'redis']);
   });
 });
 

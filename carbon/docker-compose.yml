@@ -10,7 +10,7 @@ services:
     # included). Servers never pull this: docker-compose.prod.yml swaps in our
     # amd64 ghcr mirror of the SAME tag, so a cloud IP's anonymous Docker Hub
     # quota cannot stall a deploy (tests/unit/deploy/core-images-from-mirror-census.test.ts).
-    image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+    image: traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
     container_name: ${PROJECT_NAME}-traefik
     restart: unless-stopped
     security_opt:
@@ -45,13 +45,16 @@ services:
       # Delete drops a request header whose name aliases another, such as
       # X_User_Id for X-User-Id, which CGI and PHP style backends read as one.
       - "--global.aliasHeadersStrategy=delete"
-      # A path with an encoded / \ NUL or % gets a 400: no route we serve
-      # needs one. %3B, %3F and %23 stay allowed because Metabase sends the
-      # text typed into a filter search in the path. The query is not checked.
+      # A path with an encoded / \ NUL % ; ? or # gets a 400: no route we
+      # serve needs one. Traefik allows all seven unless told. The query is
+      # not checked.
       - "--entrypoints.web.http.encodedCharacters.allowEncodedSlash=false"
       - "--entrypoints.web.http.encodedCharacters.allowEncodedBackSlash=false"
       - "--entrypoints.web.http.encodedCharacters.allowEncodedNullCharacter=false"
       - "--entrypoints.web.http.encodedCharacters.allowEncodedPercent=false"
+      - "--entrypoints.web.http.encodedCharacters.allowEncodedSemicolon=false"
+      - "--entrypoints.web.http.encodedCharacters.allowEncodedQuestionMark=false"
+      - "--entrypoints.web.http.encodedCharacters.allowEncodedHash=false"
       - "--log.level=INFO"
     ports:
       - "${DEV_TRAEFIK_PORT:-80}:80"
@@ -115,9 +118,6 @@ services:
       # no database password but its own.
       - POSTGRES_PASSWORD=
       - REPL_PASSWORD=
-      - N8N_DB_PASSWORD=
-      - N8N_ENCRYPTION_KEY=
-      - METABASE_DB_PASSWORD=
       - OBSERVABILITY_DB_PASSWORD=
     depends_on:
       # Data and auth both live in Postgres. The app starts once the db is
@@ -286,7 +286,7 @@ services:
       - max_wal_senders=10
     environment:
       # The official image's superuser. Named explicitly so `docker compose
-      # exec db` scripts (metabase-init.sh, n8n-init.sh) get it as their user.
+      # exec db` scripts (observability-init.sh) get it as their user.
       POSTGRES_USER: postgres
       POSTGRES_HOST: /var/run/postgresql
       PGPORT: 5432

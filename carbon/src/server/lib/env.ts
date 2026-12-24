@@ -68,11 +68,25 @@ const envSchema = z.object({
   MICROSOFT_CLIENT_SECRET: z.string().optional(),
   MICROSOFT_TENANT_ID: z.string().optional(),
   MAGIC_LINK_ENABLED: envBool(true),
+  // Account and API protection (docs: content/docs/authentication.mdx).
+  // SIGNUP_ENABLED=false closes email + password sign-up (invite or admin only).
+  SIGNUP_ENABLED: envBool(true),
+  // New passwords are checked against Have I Been Pwned's breached-password
+  // list: only the first 5 characters of the password's SHA-1 leave the
+  // server. Fails open (logged) when the service is unreachable.
+  PASSWORD_BREACH_CHECK: envBool(true),
+  // Bot challenge on sign-up, sign-in, sign-in links and password reset.
+  // Off unless both Cloudflare Turnstile keys are set.
+  TURNSTILE_SITE_KEY: z.string().optional(),
+  TURNSTILE_SECRET_KEY: z.string().optional(),
+  // Email the super admins when wrong passwords plus 429s in one minute reach
+  // this many (0 turns it off).
+  SECURITY_ALERT_PER_MINUTE: z.coerce.number().int().min(0).default(100),
 
   // Super admin ensured at startup (see auth/bootstrap-admin.ts). Both unset:
   // no bootstrap. An existing account is promoted, never re-passworded.
   ADMIN_EMAIL: z.string().email().optional(),
-  ADMIN_PASSWORD: z.string().min(8).optional(),
+  ADMIN_PASSWORD: z.string().min(15).optional(),
 
   // SMTP (auth emails and transactional emails). Without it, email
   // verification is not required and auth emails are logged, not sent.

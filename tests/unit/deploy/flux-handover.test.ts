@@ -82,9 +82,9 @@ const ghcrPull = { mode: 'public' as const };
 /** The cluster the handover reads first (readFluxHandoverBlockers), and its reads. */
 let live: FakeHandoverCluster = readyHandoverCluster();
 const reads: Array<{ argv: string[]; env?: NodeJS.ProcessEnv }> = [];
-/** A project with the redis and n8n add-ons in k8s/base. */
+/** A project with the redis add-on in k8s/base. */
 const projectDir = createTempDir('vc-flux-handover-');
-for (const addon of ['redis', 'n8n']) {
+for (const addon of ['redis']) {
   mkdirSync(join(projectDir, 'k8s', 'base', addon), { recursive: true });
   writeFileSync(join(projectDir, 'k8s', 'base', addon, 'kustomization.yaml'), 'resources: []\n');
 }
@@ -177,7 +177,6 @@ describe('handOverCluster puts the counts back after flux first applies the bran
     expect(countsOf(live)).toEqual([
       'app=0@flux-client-side-apply',
       'redis=0@flux-client-side-apply',
-      'n8n=0@flux-client-side-apply',
       // Stripped from Flux's build: the cli's, untouched.
       'traefik=2@kubectl-client-side-apply',
     ]);
@@ -186,10 +185,9 @@ describe('handOverCluster puts the counts back after flux first applies the bran
     expect(at.indexOf('count')).toBeGreaterThan(at.indexOf('sync'));
     // Flux leaves every one from now on.
     fluxAppliesTheBranch(live);
-    expect(countsOf(live).slice(0, 3)).toEqual([
+    expect(countsOf(live).slice(0, 2)).toEqual([
       'app=0@flux-client-side-apply',
       'redis=0@flux-client-side-apply',
-      'n8n=0@flux-client-side-apply',
     ]);
   });
 
@@ -200,7 +198,6 @@ describe('handOverCluster puts the counts back after flux first applies the bran
     expect(countsOf(live)).toEqual([
       'app=2@flux-client-side-apply',
       'redis=1@default',
-      'n8n=1@default',
       'traefik=2@kubectl-client-side-apply',
     ]);
     fluxAppliesTheBranch(live);

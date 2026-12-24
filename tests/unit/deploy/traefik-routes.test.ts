@@ -14,23 +14,26 @@ const config = (text: string) => JSON.parse(text.replace(/^#.*$/gm, '')).http;
 
 describe('renderTraefikRoutes', () => {
   it('routes only the enabled add-ons, each to its compose service', () => {
-    const text = renderTraefikRoutes({ domain: 'example.com', features: { n8n: true } });
+    const text = renderTraefikRoutes({ domain: 'example.com', features: { observability: true } });
     const r = routers(text);
     expect(Object.keys(r).sort()).toEqual(
-      ['app', 'app-http', 'app-internal-deny', 'dashboard', 'n8n'].sort(),
+      ['app', 'app-http', 'app-internal-deny', 'dashboard', 'grafana'].sort(),
     );
-    expect(config(text).services.n8n.loadBalancer.servers).toEqual([{ url: 'http://n8n:5678' }]);
+    expect(config(text).services.grafana.loadBalancer.servers).toEqual([
+      { url: 'http://grafana:3000' },
+    ]);
+    expect(Object.keys(routers(renderTraefikRoutes({ domain: 'example.com' }))).sort()).toEqual(
+      ['app', 'app-http', 'app-internal-deny', 'dashboard'].sort(),
+    );
   });
 
   it('serves every panel at the path k8s does, on the apex, with its middleware order', () => {
-    const all = { observability: true, n8n: true, metabase: true };
+    const all = { observability: true };
     const http = config(renderTraefikRoutes({ domain: 'example.com', features: all }));
     const auth = ['super-admin-auth', 'security-headers'];
     const expected: Record<string, [string, string[]]> = {
       dashboard: ['/admin/traefik', auth],
       grafana: ['/admin/grafana', auth],
-      n8n: ['/admin/n8n', [...auth, 'strip-admin-n8n-prefix']],
-      metabase: ['/admin/metabase', [...auth, 'strip-admin-metabase-prefix']],
     };
     for (const [name, [path, middlewares]] of Object.entries(expected)) {
       const router = http.routers[name];
@@ -40,9 +43,6 @@ describe('renderTraefikRoutes', () => {
       expect(router.priority).toBeGreaterThan(http.routers.app.priority);
       expect(router.priority).toBeLessThan(http.routers['app-internal-deny'].priority);
     }
-    expect(http.middlewares['strip-admin-n8n-prefix']).toEqual({
-      stripPrefix: { prefixes: ['/admin/n8n'] },
-    });
     // The Traefik API lives under --api.basePath, never beside the app's /api.
     expect(JSON.stringify(http.routers)).not.toMatch(/PathPrefix\(`\/api\/(?!_internal)/);
     expect(
