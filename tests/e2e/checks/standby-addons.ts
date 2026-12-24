@@ -1,21 +1,13 @@
 /**
- * Primary-only add-on checks for HA: add-ons that write to the database (n8n,
- * metabase) stay off the standby and come up on promotion.
- *   - standby_primary_only_absent: the compose-ha standby has no container for one.
- *   - promoted_primary_only_running: the compose-ha promoted node runs each one.
- *   - n8n_key_shared: both sides hold the same N8N_ENCRYPTION_KEY (SHA-256
- *     fingerprints computed remotely).
+ * Add-on checks for HA:
  *   - promoted_addons_ready: on k8s-ha, each add-on Deployment reaches
  *     readyReplicas >= 1 within 600 s (failover does not wait on add-ons).
- * Lists come from src/lib/services/standby-policy.js. With no such add-on a
- * check skips (every stock e2e run); with add-ons but no SSH handle it fails
+ * Lists come from src/lib/services/standby-policy.js. With no such add-on the
+ * check skips; with add-ons but no SSH handle it fails
  * (hollow-pass-census.test.ts). Remote commands are fixed text.
  */
 
-import { isComposeTier } from '../../../src/lib/deploy/tier-registry.js';
 import {
-  composePromotionServices,
-  composeStandbyScaledServices,
   enabledAddonNames,
   k8sFailoverAddonWorkloads,
 } from '../../../src/lib/services/standby-policy.js';
@@ -24,7 +16,6 @@ import { withBuiltInRedis } from './feature-redis.js';
 import { defaultRun, fail, missingHandle, type RemoteRun } from './ha-integrity.js';
 
 const KUBECTL = 'KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl -n carbon8';
-const PROBE_DONE = 'PROBE_DONE';
 
 interface SshArgs {
   mode: DeployMode;
@@ -46,105 +37,6 @@ const skip = (checkName: string, why: string): VerificationResult => ({
   details: { skipped: why },
 });
 
-const NO_PRIMARY_ONLY = 'no primary-only add-on enabled';
-
-/**
- * Container name -> state (`running`, `restarting`, `exited`, ...) from
- * `docker ps` output (one `<name>\t<state>` line each); null when the sentinel
- * is missing. A line without a state maps to ''.
- */
-export function parseContainerStates(
-  output: string | null | undefined,
-): Map<string, string> | null {
-  const lines = String(output ?? '')
-    .split('\n')
-    .map((l) => l.trim());
-  if (!lines.includes(PROBE_DONE)) return null;
-  return new Map(
-    lines
-      .filter((l) => l && l !== PROBE_DONE)
-      .map((l) => {
-        const [name, state = ''] = l.split(/\s+/);
-        return [name, state] as [string, string];
-      }),
-  );
-}
-
-export function buildContainerListCommand(all: boolean): string {
-  return `docker ps ${all ? '-a ' : ''}--format '{{.Names}}\t{{.State}}' && echo ${PROBE_DONE}`;
-}
-
-async function readContainerNames(
-  opts: SshArgs & { ip: string | null },
-  role: string,
-  all: boolean,
-): Promise<{ ok: true; states: Map<string, string> } | { ok: false; message: string }> {
-  const { mode, projectName, ip, sshKeyPath } = opts;
-  const missing = missingHandle(ip, sshKeyPath, role);
-  if (missing) return { ok: false, message: `cannot reach the ${role}: ${missing}` };
-  const run = opts.run ?? defaultRun(mode, projectName, sshKeyPath as string, role);
-  const res = await run(ip as string, buildContainerListCommand(all));
-  if (!res.ok) return { ok: false, message: `could not list containers on ${ip}: ${res.error}` };
-  const states = parseContainerStates(res.output);
-  if (!states) {
-    return {
-      ok: false,
-      message: `unreadable container list from ${ip}: ${res.output.slice(0, 200)}`,
-    };
-  }
-  return { ok: true, states };
-}
-
-/** standby_primary_only_absent: the standby runs no scaled-to-zero add-on container. */
-export async function checkStandbyPrimaryOnlyAbsent(
-  opts: SshArgs & { standbyIp: string | null },
-): Promise<VerificationResult> {
-  const checkName = 'standby_primary_only_absent';
-  const services = composeStandbyScaledServices(enabledAddons(opts.features));
-  if (services.length === 0) return skip(checkName, NO_PRIMARY_ONLY);
-  const read = await readContainerNames({ ...opts, ip: opts.standbyIp }, 'standby', true);
-  if ('message' in read) return fail(checkName, read.message);
-  const present = services
-    .map((s) => `${opts.projectName}-${s}`)
-    .filter((name) => read.states.has(name));
-  if (present.length > 0) {
-    return fail(
-      checkName,
-      `the standby ${opts.standbyIp} still has primary-only add-on container(s): ${present.join(', ')}`,
-      { standbyIp: opts.standbyIp, present },
-    );
-  }
-  return { checkName, status: 'pass', details: { standbyIp: opts.standbyIp, services } };
-}
-
-/** promoted_primary_only_running: the promoted node runs every promotion service. */
-export async function checkPromotedPrimaryOnlyRunning(
-  opts: SshArgs & { primaryIp: string | null },
-): Promise<VerificationResult> {
-  const checkName = 'promoted_primary_only_running';
-  const services = composePromotionServices(enabledAddons(opts.features));
-  if (services.length === 0) return skip(checkName, NO_PRIMARY_ONLY);
-  const read = await readContainerNames({ ...opts, ip: opts.primaryIp }, 'promoted primary', false);
-  if ('message' in read) return fail(checkName, read.message);
-  // `docker ps` without -a also lists a container stuck restarting (crash
-  // loop): only State running counts.
-  const missing = services
-    .map((s) => `${opts.projectName}-${s}`)
-    .filter((name) => read.states.get(name) !== 'running')
-    .map((name) => {
-      const state = read.states.get(name);
-      return state ? `${name} (${state})` : name;
-    });
-  if (missing.length > 0) {
-    return fail(
-      checkName,
-      `the promoted primary ${opts.primaryIp} is not running add-on container(s): ${missing.join(', ')}`,
-      { primaryIp: opts.primaryIp, missing },
-    );
-  }
-  return { checkName, status: 'pass', details: { primaryIp: opts.primaryIp, services } };
-}
-
 /** Deployment names with readyReplicas >= 1 from `kubectl get deployments -o json`; null if unparseable. */
 export function parseReadyDeployments(json: string | null | undefined): Set<string> | null {
   try {
@@ -162,7 +54,7 @@ export function parseReadyDeployments(json: string | null | undefined): Set<stri
   }
 }
 
-/** One deadline for every add-on: failover never waits on them, a cold Metabase JVM takes minutes. */
+/** One deadline for every add-on: failover never waits on them. */
 export const PROMOTED_ADDONS_DEADLINE_MS = 600_000;
 const PROMOTED_ADDONS_POLL_MS = 10_000;
 
@@ -218,68 +110,4 @@ export async function checkPromotedAddonsReady(
     status: 'pass',
     details: { primaryIp, deployments: workloads.map((w) => w.name) },
   };
-}
-
-// ---------------------------------------------------------------------------
-// n8n_key_shared
-// ---------------------------------------------------------------------------
-
-const N8N_KEY = 'N8N_ENCRYPTION_KEY';
-const N8N_SECRET = 'carbon8-infra-secrets';
-const FP_SCRIPT =
-  'if [ -z "$v" ]; then echo FP=MISSING; else echo "FP=$(printf %s "$v" | sha256sum | cut -d" " -f1)"; fi; echo PROBE_DONE';
-
-/** Remote command printing `FP=<sha256 of the key>` or `FP=MISSING`; the value is never printed. */
-export function buildN8nKeyFingerprintCommand(mode: DeployMode, projectName: string): string {
-  const read = isComposeTier(mode)
-    ? `v=$(sed -n 's/^${N8N_KEY}=//p' /opt/${projectName}/.env 2>/dev/null | head -n1 | tr -d '\\r' | sed -e 's/^"\\(.*\\)"$/\\1/' -e "s/^'\\(.*\\)'$/\\1/")`
-    : `v=$(${KUBECTL} get secret ${N8N_SECRET} -o jsonpath='{.data.${N8N_KEY}}' 2>/dev/null | base64 -d 2>/dev/null)`;
-  return `${read}; ${FP_SCRIPT}`;
-}
-
-/** The fingerprint, 'MISSING', or null when the probe output is unreadable. */
-export function parseN8nKeyFingerprint(output: string | null | undefined): string | null {
-  const lines = String(output ?? '')
-    .split('\n')
-    .map((l) => l.trim());
-  if (!lines.includes(PROBE_DONE)) return null;
-  const fp = lines.find((l) => l.startsWith('FP='))?.slice(3);
-  return fp && (fp === 'MISSING' || /^[0-9a-f]{64}$/.test(fp)) ? fp : null;
-}
-
-/** n8n_key_shared: primary and standby hand n8n the same encryption key, so credentials survive a failover. */
-export async function checkN8nKeyShared(
-  opts: SshArgs & { primaryIp: string | null; standbyIp: string | null },
-): Promise<VerificationResult> {
-  const checkName = 'n8n_key_shared';
-  if (!enabledAddons(opts.features).includes('n8n')) return skip(checkName, 'n8n not enabled');
-  const { mode, projectName, sshKeyPath } = opts;
-  const sides: Array<[string, string | null]> = [
-    ['primary', opts.primaryIp],
-    ['standby', opts.standbyIp],
-  ];
-  for (const [role, ip] of sides) {
-    const missing = missingHandle(ip, sshKeyPath, role);
-    if (missing) return fail(checkName, `cannot reach the ${role}: ${missing}`);
-  }
-  const fps: Record<string, string> = {};
-  for (const [role, ip] of sides) {
-    const run = opts.run ?? defaultRun(mode, projectName, sshKeyPath as string, role);
-    const res = await run(ip as string, buildN8nKeyFingerprintCommand(mode, projectName));
-    if (!res.ok)
-      return fail(checkName, `could not read ${N8N_KEY} on the ${role} ${ip}: ${res.error}`);
-    const fp = parseN8nKeyFingerprint(res.output);
-    if (!fp) return fail(checkName, `unreadable ${N8N_KEY} probe from the ${role} ${ip}`);
-    if (fp === 'MISSING')
-      return fail(checkName, `${N8N_KEY} is missing or empty on the ${role} ${ip}`);
-    fps[role] = fp;
-  }
-  if (fps.primary !== fps.standby) {
-    return fail(
-      checkName,
-      `${N8N_KEY} differs between primary and standby, so a promoted standby cannot decrypt n8n credentials`,
-      { primaryFingerprint: fps.primary, standbyFingerprint: fps.standby },
-    );
-  }
-  return { checkName, status: 'pass', details: { fingerprint: fps.primary } };
 }

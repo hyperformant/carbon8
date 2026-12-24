@@ -1,9 +1,7 @@
 import {
   IconChartBar as BarChart3,
   type TablerIcon as IconComponent,
-  IconChartLine as LineChart,
   IconNetwork as Network,
-  IconHierarchy3 as Workflow,
 } from '@tabler/icons-react';
 
 export interface AdminService {
@@ -45,26 +43,6 @@ const adminServices: AdminService[] = [
     adminPath: '/admin/grafana',
     addon: 'observability',
     container: 'grafana',
-  },
-  {
-    id: 'automation',
-    name: 'n8n',
-    description: 'Workflow Automation',
-    subtitle: 'Visual workflows, integrations',
-    icon: Workflow,
-    adminPath: '/admin/n8n',
-    addon: 'n8n',
-    container: 'n8n',
-  },
-  {
-    id: 'analytics',
-    name: 'Metabase',
-    description: 'Business Intelligence',
-    subtitle: 'Business intelligence, reports',
-    icon: LineChart,
-    adminPath: '/admin/metabase',
-    addon: 'metabase',
-    container: 'metabase',
   },
 ];
 

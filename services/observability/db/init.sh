@@ -11,7 +11,7 @@ set -e
 # exactly what postgres-exporter needs to scrape pg_stat_* — plus CONNECT. It is
 # deliberately NOT granted SELECT on application tables: the shipped dashboards
 # query only Prometheus/Loki, so exposing app data through the datasource would
-# violate least privilege (Metabase is the tool for app-data exploration).
+# violate least privilege.
 #
 # Password is injected from OBSERVABILITY_DB_PASSWORD at runtime (never
 # hardcoded). SECURITY: the ALTER ROLE below passes it as a psql variable and
@@ -21,7 +21,7 @@ set -e
 # hand-set-password case.)
 #
 # NOTE (operational): like every other /docker-entrypoint-initdb.d/zz-*-init.sh
-# script (metabase, n8n), this runs only on FIRST database init (empty PGDATA).
+# script, this runs only on FIRST database init (empty PGDATA).
 # Adding observability to a project whose db volume already exists requires a
 # `carbon8 reset` (or manual role creation) before Grafana/exporter can
 # authenticate as observability_ro.

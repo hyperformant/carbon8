@@ -237,8 +237,7 @@ export function resolveAddonStates({ text, expected, attemptId, containers = new
  * addon-services.sh: prints the services this node defers to the add-on job,
  * one per line. Nothing on a compose-ha standby (its wal-g role file,
  * `.carbon8-role/walg-role`, read through walgRoleReadFragment, says standby),
- * which keeps today's behaviour there: one whole-stack up, with the
- * primary-only add-ons held at zero by standby-scale.sh.
+ * which keeps today's behaviour there: one whole-stack up.
  * @param {string[]} services
  */
 export function renderAddonServicesScript(services) {

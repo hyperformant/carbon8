@@ -585,9 +585,9 @@ v1Routes.get('/organizations/:orgId/members', async (c) => {
 // or already has a pending invite, so the route is no account oracle; both
 // branches do the same database work. The invitee joins only by accepting
 // (POST /invitations/:id/accept).
-// SECURITY: per-user (and per-org path) cap on invites; createRateLimiter keys
-// by user id once the session middleware has run.
-const inviteLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20 });
+// SECURITY: 20 invites an hour per user across every org (fixed scope, so
+// creating orgs buys no fresh budget); keyed by user id after the session.
+const inviteLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20, scope: 'org-invite' });
 
 v1Routes.post('/organizations/:orgId/members', inviteLimiter, async (c) => {
   const user = c.get('user');
@@ -830,6 +830,40 @@ v1Routes.delete('/organizations/:orgId/members/:userId', async (c) => {
   );
 
   return c.json({ success: true });
+});
+
+// Cancel a pending invitation (OWNER or ADMIN). One 404 for a missing invite,
+// another org's invite and a caller who is not an admin, so ids cannot be
+// probed. RLS limits the delete to the caller's admin orgs as well.
+v1Routes.delete('/organizations/:orgId/invitations/:invitationId', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'Unauthorized' }, 401);
+  // biome-ignore lint/style/noNonNullAssertion: orgId is always defined when this route matches
+  const orgId = c.req.param('orgId')!;
+  // biome-ignore lint/style/noNonNullAssertion: invitationId is always defined when this route matches
+  const invitationId = c.req.param('invitationId')!;
+  if (!isUuid(invitationId)) return c.json({ error: noInvitation }, 404);
+
+  try {
+    const removed = await withUserDb(user.id, async (tx) => {
+      const role = await getUserOrgRole(tx, user.id, orgId);
+      if (role !== 'OWNER' && role !== 'ADMIN') return [];
+      return tx
+        .delete(organizationInvitations)
+        .where(
+          and(
+            eq(organizationInvitations.id, invitationId),
+            eq(organizationInvitations.organizationId, orgId)
+          )
+        )
+        .returning({ id: organizationInvitations.id });
+    });
+    if (removed.length === 0) return c.json({ error: noInvitation }, 404);
+    logger.info({ orgId, invitationId, cancelledBy: user.id }, 'Invitation cancelled');
+    return c.body(null, 204);
+  } catch (error) {
+    return c.json({ error: sanitizeError(error, 'Failed to cancel invitation') }, 500);
+  }
 });
 
 // Delete an organization (OWNER only)

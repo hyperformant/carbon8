@@ -16,7 +16,6 @@
 import * as p from '@clack/prompts';
 import { errorFirstLine } from '../../cli/error-line.js';
 import { hasSentinelLine } from '../../remote-sentinel.js';
-import { composeWriterServices } from '../../services/standby-policy.js';
 import {
   markStandbyProven,
   markStandbyUnproven,
@@ -98,19 +97,11 @@ function walArchivedThrough(lastArchived, switchWal) {
  *   the replacement keeps the servers[] name)
  * @param {string} args.sshKeyPath
  * @param {string} args.projectName
- * @param {string[]} args.services the enabled add-on names (enabledAddonNames)
  * @param {object} [args.deps] test seams
  * @returns {Promise<{ switchWal: string, stopped: string[], fencedAt: Date }>}
  *   stopped names the containers the stop took down, for the rollback
  */
-export async function fenceComposePrimary({
-  environment,
-  ip,
-  sshKeyPath,
-  projectName,
-  services,
-  deps = {},
-}) {
+export async function fenceComposePrimary({ environment, ip, sshKeyPath, projectName, deps = {} }) {
   const {
     writeMarker = writeWriteFenceMarker,
     stopWriters = stopOldPrimaryWriters,
@@ -123,7 +114,7 @@ export async function fenceComposePrimary({
   } = deps;
   const exec = psql(ip, sshKeyPath, `/opt/${projectName}`);
   const fencedAt = new Date(now());
-  const writers = composeWriterServices(services ?? []);
+  const writers = ['app'];
   // Recorded BEFORE anything is stopped or fenced: a kill from here on leaves
   // the record deploy's stranded-fence lift acts on.
   writeMarker({ environment }, { ip, source: 'scale' });

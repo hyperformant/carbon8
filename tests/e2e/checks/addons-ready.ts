@@ -1,13 +1,13 @@
 /**
  * addons_ready: every background add-on came up after the deploy.
  *
- * Compose deploys start the add-ons (observability, n8n, metabase) in a
+ * Compose deploys start the add-ons (observability) in a
  * detached job once the core stack serves (src/lib/services/addon-start.js),
  * so `deploy.total` ends at a serving app. That is not a relaxation: this
  * check still requires every enabled background add-on to reach `running` in
  * the job's status file on the role primary, within one bounded wait, and a
  * failure quotes the add-on's own log. It runs before the feature checks
- * (Grafana, n8n, metabase) so they find their service up.
+ * (Grafana) so they find their service up.
  *
  * skip only when no background add-on is enabled or the mode is k8s (whose
  * add-ons are not deferred). A compose deploy with add-ons but no SSH handle

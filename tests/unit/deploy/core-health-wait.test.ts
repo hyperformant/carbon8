@@ -20,9 +20,9 @@ describe('the post-probe health wait covers core services only', () => {
 
   it('ignores a deferred add-on still starting; waits on a core one', () => {
     const out = [
-      'DEFERRED n8n',
+      'DEFERRED worker',
       'DEFERRED grafana',
-      'n8n starting',
+      'worker starting',
       'grafana unhealthy',
       'traefik healthy',
       'db starting',
@@ -32,6 +32,6 @@ describe('the post-probe health wait covers core services only', () => {
   });
 
   it('nothing deferred: every service counts, as before', () => {
-    expect(coreServicesWarming('n8n starting\napp healthy\n')).toEqual(['n8n starting']);
+    expect(coreServicesWarming('worker starting\napp healthy\n')).toEqual(['worker starting']);
   });
 });
