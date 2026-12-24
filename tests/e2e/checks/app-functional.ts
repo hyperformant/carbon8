@@ -598,7 +598,8 @@ async function runAuthChecks(
 
   const uid = crypto.randomUUID();
   const email = `e2e-test-${uid}@test.local`;
-  const password = 'TestPass123!';
+  // 15+ characters and on no breach list (carbon/src/server/auth/password-policy.ts).
+  const password = `e2e-pass-${uid}`;
 
   // Sign up
   const signupResult = await checkAuthSignup(domain, email, password);

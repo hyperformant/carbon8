@@ -123,7 +123,10 @@ export function renderApp(path: string, routes: ReactNode, wrap?: (c: ReactNode)
  * fetch stub: answers the public auth settings, records everything, and lets a
  * test queue answers for other paths.
  */
-export function stubFetch(queue: Record<string, Response[]> = {}) {
+export function stubFetch(
+  queue: Record<string, Response[]> = {},
+  settings: Record<string, unknown> = {}
+) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
     const url = String(input);
     if (url === '/api/v1/auth/settings') {
@@ -135,6 +138,7 @@ export function stubFetch(queue: Record<string, Response[]> = {}) {
             apiDocsEnabled: true,
             providers: { google: true, microsoft: false },
             magicLinkEnabled: true,
+            ...settings,
           },
         }),
         { status: 200 }

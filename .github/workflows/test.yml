@@ -32,6 +32,9 @@ on:
   # itself rather than leaving it to whoever pushes next — is open; see the
   # note in dependabot-auto-merge.yml.
   workflow_dispatch: {}
+  # Nightly, for the engines-min job alone: every other job skips a schedule.
+  schedule:
+    - cron: '53 4 * * *'
 
 # pnpm is not pinned in this file; Node is pinned in exactly one job.
 #
@@ -59,16 +62,18 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request cancels that pull request's older run. Runs on
-# main are keyed by commit and never cancelled: release.yml needs a finished
-# run for the exact commit it releases.
+# A new push cancels the older run of the same pull request, or of main: only
+# main's newest commit is sure to finish, and release.yml needs a finished run
+# for the commit it releases. A scheduled or dispatched run is alone in its
+# group, so it neither cancels a run nor is cancelled by one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   lint:
     name: Lint
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -105,9 +110,14 @@ jobs:
       - name: Lint shell, workflows, Dockerfiles and secrets
         run: pnpm lint:infra
 
-  unit:
-    name: Unit Tests
+  unit-shard:
+    name: Unit shard ${{ matrix.shard }}/2
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -126,11 +136,16 @@ jobs:
         run: pnpm install
 
       - name: Run unit tests
-        run: pnpm test:unit
+        run: pnpm test:unit --shard=${{ matrix.shard }}/2
 
-  integration:
-    name: Integration Tests
+  integration-shard:
+    name: Integration shard ${{ matrix.shard }}/2
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -163,8 +178,32 @@ jobs:
           pulumi-version: ${{ steps.pulumi-version.outputs.version }}
 
       - name: Run integration tests
-        run: pnpm test:integration
+        run: pnpm test:integration --shard=${{ matrix.shard }}/2
         timeout-minutes: 10
+
+  # The two required checks over the shards. always(), because a job skipped by
+  # a failed or cancelled need reports success to a required check.
+  unit:
+    name: Unit Tests
+    needs: unit-shard
+    if: always() && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard succeeded
+        env:
+          RESULT: ${{ needs.unit-shard.result }}
+        run: test "$RESULT" = success
+
+  integration:
+    name: Integration Tests
+    needs: integration-shard
+    if: always() && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard succeeded
+        env:
+          RESULT: ${{ needs.integration-shard.result }}
+        run: test "$RESULT" = success
 
   # The engines.node MINIMUM leg — the one job here that does NOT float.
   #
@@ -183,13 +222,12 @@ jobs:
   # while still rejecting a literal in any other job or workflow.
   engines-min:
     name: Unit + Integration (engines.node minimum)
-    # Not on a person's pull request: this leg re-runs both tiers (about 9
-    # minutes, the slowest job) to catch a floor that moved, which only a
-    # dependency or Node change can do. It runs on every push to main, which
-    # release.yml requires green, and on Dependabot's pull requests, because an
-    # auto-merged bump gets no run on main. Skipped, the job still reports
-    # success to the required check of the same name.
-    if: github.event_name != 'pull_request' || github.actor == 'dependabot[bot]'
+    # Nightly, on Dependabot's pull requests and on demand. It re-runs both
+    # tiers (about 9 minutes, the slowest job) to catch a floor that moved,
+    # which only a dependency or Node change can do, so a person's pull request
+    # and a push to main skip it. Skipped, the job still reports success to the
+    # required check of the same name.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.actor == 'dependabot[bot]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -278,6 +316,7 @@ jobs:
     # The name is a required status check in the "main: PR + green checks"
     # ruleset. Renaming it blocks every merge until the ruleset is updated.
     name: Template Tests (carbon)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -392,6 +431,7 @@ jobs:
   # tests/unit/deploy/workflow-platforms.test.ts.
   app-image:
     name: App Image (carbon FROM this commit's node runtime)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -442,6 +482,7 @@ jobs:
   # dev-init local default (its auth secret is random per run), so no secrets.
   template-db:
     name: Template DB Tests (carbon, real Postgres + RLS)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

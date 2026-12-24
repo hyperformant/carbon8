@@ -68,7 +68,7 @@ Your admin account is a `super_admin`, and **Admin → Settings** carries two to
 - **User Docs**: the guides at `/docs`, plus their links in the navigation, footer, pricing, and dashboard.
 - **API Docs**: the reference at `/api/docs` and the spec at `/api/openapi.json`, enforced server-side rather than merely hidden.
 
-Both default to on. Turn one off and that surface stops serving, and every link to it disappears from the app.
+User Docs default to on. API Docs default to on in development and off in production, so a deployed app does not publish a map of its routes until you choose to. Turn one off and that surface stops serving, and every link to it disappears from the app.
 
 Before deploying, configure `DOMAIN` in `.env.local` to match your production domain.
 

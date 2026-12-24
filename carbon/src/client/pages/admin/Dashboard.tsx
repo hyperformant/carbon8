@@ -1,6 +1,10 @@
 import {
   IconActivity as Activity,
+  IconBan as Ban,
   IconWorld as Globe,
+  IconHandStop as HandStop,
+  IconKey as Key,
+  IconLock as Lock,
   IconUserPlus as UserPlus,
   IconUsers as Users,
 } from '@tabler/icons-react';
@@ -9,6 +13,7 @@ import { PerformanceMetrics } from '@/components/admin/PerformanceMetrics';
 import { ServicesStatus } from '@/components/admin/ServicesStatus';
 import { SetupProgress } from '@/components/admin/SetupProgress';
 import { PageHeader } from '@/components/PageHeader';
+import { useSecurityEvents } from '@/hooks/api';
 import { useAdminStats } from '@/hooks/api/useAdminStats';
 import { ContentPanel } from '../../components/ContentPanel';
 
@@ -17,8 +22,16 @@ function pctChange(now: number, prev: number): string {
   return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
 }
 
+const SECURITY_CARDS = [
+  { kind: 'failed_login', label: 'Wrong passwords', icon: Key },
+  { kind: 'rate_limited', label: 'Rate limited (429)', icon: HandStop },
+  { kind: 'unauthorized', label: 'Unauthorized (401)', icon: Lock },
+  { kind: 'forbidden', label: 'Forbidden (403)', icon: Ban },
+] as const;
+
 export default function AdminDashboard() {
   const { data: stats, isLoading: statsLoading } = useAdminStats();
+  const { data: events, isLoading: eventsLoading } = useSecurityEvents();
 
   const dash = '–';
 
@@ -74,6 +87,25 @@ export default function AdminDashboard() {
             icon={Globe}
             loading={statsLoading}
           />
+        </div>
+
+        {/* Security signals, last hour (lib/security-events.ts) */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {SECURITY_CARDS.map(({ kind, label, icon }) => {
+            const counts = events?.counts[kind] ?? [];
+            const total = counts.reduce((sum, n) => sum + n, 0);
+            return (
+              <KpiCard
+                key={kind}
+                label={label}
+                value={events ? total.toLocaleString() : dash}
+                hint={events ? `last hour, peak ${Math.max(0, ...counts)} a minute` : dash}
+                icon={icon}
+                sparklineData={events?.minutes.map((week, i) => ({ week, count: counts[i] ?? 0 }))}
+                loading={eventsLoading}
+              />
+            );
+          })}
         </div>
 
         {/* Infrastructure */}

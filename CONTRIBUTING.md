@@ -16,7 +16,9 @@ licensed.
 
 ## Before you open a pull request
 
-Run what CI gates locally (the git hooks run a faster subset: lint on commit, lint + unit on push):
+Run the tests your change touches. The git hooks run lint on commit, and lint
+plus the unit tests related to your changes on push. CI runs every tier on the
+pull request, so a full local run is optional:
 
 ```bash
 pnpm test:prepush   # lint + unit + integration

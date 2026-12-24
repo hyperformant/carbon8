@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { admin, magicLink, twoFactor } from 'better-auth/plugins';
+import { admin, captcha, magicLink, twoFactor } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
 import { adminAc, defaultStatements, userAc } from 'better-auth/plugins/admin/access';
 import { authCookiePrefix } from '../../shared/session-cookie';
@@ -19,12 +19,15 @@ import {
 } from './account-linking';
 import { sessionAssurance } from './assurance';
 import { magicLinkAvailable, sendAuthEmail } from './email';
-import { capImpersonationExpiry, impersonationGuard } from './impersonation';
-import { lockoutPlugin } from './lockout';
+import { capSessionExpiry, impersonationGuard } from './impersonation';
+import { forgetFailedLogins, forgetFailedLoginsOf, lockoutPlugin } from './lockout';
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordPolicyPlugin } from './password-policy';
 import { socialProviders } from './providers';
 import { recipientLimitPlugin } from './recipient-limit';
+import { FRESH_AGE_SECONDS, SESSION_IDLE_SECONDS, SESSION_REFRESH_SECONDS } from './session-policy';
 import { recordSignIn } from './sign-in-record';
 import { stripSessionToken } from './strip-session-token';
+import { CAPTCHA_ENDPOINTS, turnstileSiteKey } from './turnstile';
 
 /**
  * The app's one auth instance, mounted at /api/auth/* (server/index.ts).
@@ -39,7 +42,8 @@ import { stripSessionToken } from './strip-session-token';
  *   platform `admin` role, and no endpoint assigns roles: the super_admin
  *   role lacks `set-role` and the set-role path is disabled. The only way to
  *   a super admin is the startup bootstrap (auth/bootstrap-admin.ts).
- * - Email + password sign-in goes through the account lockout hooks.
+ * - Email + password sign-in goes through the account lockout hooks;
+ *   passwords follow auth/password-policy.ts; Turnstile is opt-in.
  * - Two-factor (TOTP + backup codes) and the per-session assurance level
  *   (aal2 = this session passed a second factor): auth/assurance.ts.
  */
@@ -57,6 +61,9 @@ const superAdminRole = ac.newRole({
 
 /** Verification emails are required only when they can actually be sent. */
 const emailConfigured = isEmailConfigured();
+
+/** SIGNUP_ENABLED=false: no self-service account by any sign-in method. */
+const signUpClosed = !env.SIGNUP_ENABLED;
 
 export const auth = betterAuth({
   appName: '{{PROJECT_DISPLAY_NAME}}',
@@ -91,6 +98,9 @@ export const auth = betterAuth({
     // the database), and Better Auth's admin endpoints bypass it, so a revoked
     // session lingers for at most a minute in its own get-session answers.
     cookieCache: { enabled: true, maxAge: 60 },
+    expiresIn: SESSION_IDLE_SECONDS,
+    updateAge: SESSION_REFRESH_SECONDS,
+    freshAge: FRESH_AGE_SECONDS,
     additionalFields: {
       // Set only by the second-factor verify hook (auth/assurance.ts). Never
       // client input: /update-session refuses it (and is disabled below).
@@ -109,12 +119,18 @@ export const auth = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 8,
+    minPasswordLength: MIN_PASSWORD_LENGTH,
+    maxPasswordLength: MAX_PASSWORD_LENGTH,
+    disableSignUp: signUpClosed,
     requireEmailVerification: emailConfigured,
     resetPasswordTokenExpiresIn: 60 * 60,
     // A reset is how an owner takes a compromised account back, so every
     // session issued on the old password ends with it, the attacker's too.
     revokeSessionsOnPasswordReset: true,
+    // A reset is also the way back from the 100-failure stop (auth/lockout.ts).
+    onPasswordReset: async ({ user }) => {
+      await forgetFailedLogins(user.email);
+    },
     // SECURITY: with SMTP set up, a sign-up with a taken email gets a made-up
     // user instead of an error, so sign-up is no account oracle. Ours have
     // uuid ids like real ones (Better Auth's default id would tell them apart).
@@ -161,12 +177,21 @@ export const auth = betterAuth({
             ?.session?.session?.id;
           await rejectOrphanedPasswordSession(created, ctx?.path, source);
           await recordSignIn(created);
+          // A sign-in by any other method ends the run of failures. Password
+          // sign-in clears in the lockout's after hook instead: its session
+          // may yet turn into a 2FA challenge (auth/lockout.ts).
+          if (
+            ctx?.path !== '/sign-in/email' &&
+            !(created as { impersonatedBy?: string | null }).impersonatedBy
+          ) {
+            await forgetFailedLoginsOf(created.userId);
+          }
         },
       },
       update: {
-        // An impersonation session never outlives its hour
+        // No session outlives 30 days, an impersonation session its hour
         // (auth/impersonation.ts).
-        before: async (update, ctx) => capImpersonationExpiry(update, ctx),
+        before: async (update, ctx) => capSessionExpiry(update, ctx),
       },
     },
     user: {
@@ -204,6 +229,7 @@ export const auth = betterAuth({
           google: {
             clientId: env.GOOGLE_CLIENT_ID as string,
             clientSecret: env.GOOGLE_CLIENT_SECRET as string,
+            disableImplicitSignUp: signUpClosed,
           },
         }
       : {}),
@@ -213,6 +239,7 @@ export const auth = betterAuth({
             clientId: env.MICROSOFT_CLIENT_ID as string,
             clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
             tenantId: env.MICROSOFT_TENANT_ID || 'common',
+            disableImplicitSignUp: signUpClosed,
           },
         }
       : {}),
@@ -281,6 +308,7 @@ export const auth = betterAuth({
     // disables its paths above.
     magicLink({
       expiresIn: 5 * 60,
+      disableSignUp: signUpClosed,
       sendMagicLink: async ({ email, url }) => {
         await sendAuthEmail('magic link', email, url);
       },
@@ -301,10 +329,24 @@ export const auth = betterAuth({
     // After sessionAssurance: an aal1 admin hears "verify a code" first.
     impersonationGuard(),
     lockoutPlugin(),
+    passwordPolicyPlugin(),
     recipientLimitPlugin(),
     // Last, so it sees every other plugin's response: no session token in
     // any JSON body; the HttpOnly cookie is its only carrier.
     stripSessionToken(),
+    // Bot challenge before the endpoint runs (an onRequest hook, so its
+    // place in this list does not matter). Fails closed when Cloudflare
+    // cannot be reached; see content/docs/authentication.mdx.
+    ...(turnstileSiteKey
+      ? [
+          captcha({
+            provider: 'cloudflare-turnstile',
+            secretKey: env.TURNSTILE_SECRET_KEY as string,
+            endpoints: CAPTCHA_ENDPOINTS,
+            allowedHostnames: [new URL(env.SITE_URL).hostname],
+          }),
+        ]
+      : []),
   ],
 });
 

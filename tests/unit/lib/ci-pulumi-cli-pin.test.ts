@@ -9,7 +9,7 @@ import { readRepoFile } from '../../_shared/source-files.js';
 
 const workflow = readRepoFile('.github/workflows/test.yml');
 
-/** The `integration:` job's text, up to the next top-level job. */
+/** The named job's text, up to the next top-level job. */
 function job(name: string) {
   const start = workflow.indexOf(`\n  ${name}:\n`);
   expect(start).toBeGreaterThan(-1);
@@ -19,7 +19,7 @@ function job(name: string) {
 }
 
 describe('CI installs a pinned pulumi CLI for the integration tier', () => {
-  const integration = job('integration');
+  const integration = job('integration-shard');
 
   it('pins the version to the installed @pulumi/pulumi SDK, never latest', () => {
     expect(integration).toMatch(/require\('@pulumi\/pulumi\/package\.json'\)\.version/);

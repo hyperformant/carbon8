@@ -212,27 +212,26 @@ export async function runHostMaintenanceCheck(now: Date, deps: CheckDeps): Promi
 }
 
 /**
- * Run `fn` holding a session advisory lock taken with try-lock on a dedicated
- * pool client; resolves 'locked' (without running `fn`) when another session
- * holds it. If releasing fails the client is discarded, which ends the
- * session and drops the lock.
+ * Run `fn` holding a session advisory lock (`key`) taken with try-lock on a
+ * dedicated pool client; resolves 'locked' (without running `fn`) when
+ * another session holds it. If releasing fails the client is discarded,
+ * which ends the session and drops the lock.
  */
-export async function withHostMaintenanceLock<T>(fn: () => Promise<T>): Promise<T | 'locked'> {
+export async function withTryAdvisoryLock<T>(
+  key: string,
+  fn: () => Promise<T>
+): Promise<T | 'locked'> {
   const client = await pool.connect();
   let broken: Error | undefined;
   try {
-    const res = await client.query('select pg_try_advisory_lock($1::bigint) as ok', [
-      HOST_MAINTENANCE_LOCK_KEY,
-    ]);
+    const res = await client.query('select pg_try_advisory_lock($1::bigint) as ok', [key]);
     if (res.rows[0]?.ok !== true) return 'locked';
     try {
       return await fn();
     } finally {
-      await client
-        .query('select pg_advisory_unlock($1::bigint)', [HOST_MAINTENANCE_LOCK_KEY])
-        .catch((err: Error) => {
-          broken = err;
-        });
+      await client.query('select pg_advisory_unlock($1::bigint)', [key]).catch((err: Error) => {
+        broken = err;
+      });
     }
   } catch (err) {
     broken ??= err instanceof Error ? err : new Error(String(err));
@@ -240,6 +239,20 @@ export async function withHostMaintenanceLock<T>(fn: () => Promise<T>): Promise<
   } finally {
     client.release(broken);
   }
+}
+
+export const withHostMaintenanceLock = <T>(fn: () => Promise<T>) =>
+  withTryAdvisoryLock(HOST_MAINTENANCE_LOCK_KEY, fn);
+
+/** Verified, unbanned super admins: who operator emails go to. */
+export async function listSuperAdminEmails(): Promise<string[]> {
+  const rows = await adminDb
+    .select({ email: user.email })
+    .from(user)
+    .where(
+      sql`${user.role} = 'super_admin' and ${user.emailVerified} and ${user.banned} is not true`
+    );
+  return rows.map((r) => r.email);
 }
 
 const realDeps: CheckDeps = {
@@ -264,15 +277,7 @@ const realDeps: CheckDeps = {
       .onConflictDoUpdate({ target: appSettings.key, set: { value: r, updatedAt: sql`now()` } });
   },
   readHosts: readHostMaintenance,
-  async listRecipients() {
-    const rows = await adminDb
-      .select({ email: user.email })
-      .from(user)
-      .where(
-        sql`${user.role} = 'super_admin' and ${user.emailVerified} and ${user.banned} is not true`
-      );
-    return rows.map((r) => r.email);
-  },
+  listRecipients: listSuperAdminEmails,
   async send(to, email) {
     await sendEmail({ to, subject: email.subject, html: email.html });
   },

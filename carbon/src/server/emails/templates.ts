@@ -218,3 +218,20 @@ export function hostRestartDueEmail(o: {
     `),
   };
 }
+
+export function securityAlertEmail(o: {
+  minute: string;
+  failedLogins: number;
+  rateLimited: number;
+  dashboardUrl: string;
+}): { subject: string; html: string } {
+  return {
+    subject: 'Unusual sign-in activity',
+    html: layout(`
+      <h1>Unusual sign-in activity</h1>
+      <p>In the minute from ${escapeHtml(o.minute)} the app saw ${o.failedLogins} wrong passwords and refused ${o.rateLimited} requests for going over a rate limit. The account lockout and rate limits are holding; this is a heads-up so you can look at the source.</p>
+      <p><a href="${escapeHtml(o.dashboardUrl)}">Open the admin overview</a></p>
+      <p>You get at most one of these an hour. Set SECURITY_ALERT_PER_MINUTE to change the threshold, or to 0 to turn it off.</p>
+    `),
+  };
+}

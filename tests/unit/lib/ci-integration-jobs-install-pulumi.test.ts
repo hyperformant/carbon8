@@ -26,7 +26,7 @@ const integrationJobs = Object.entries(workflow.jobs).filter(([, job]) =>
 
 describe('CI jobs that run the integration tier', () => {
   it('finds the integration job and the engines.node floor job', () => {
-    expect(integrationJobs.map(([id]) => id).sort()).toEqual(['engines-min', 'integration']);
+    expect(integrationJobs.map(([id]) => id).sort()).toEqual(['engines-min', 'integration-shard']);
   });
 
   it.each(integrationJobs)('%s installs the pulumi CLI before the tests run', (_id, job) => {

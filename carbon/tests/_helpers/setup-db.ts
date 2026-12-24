@@ -25,6 +25,8 @@ const values: Record<string, string> = {
   // Signs session cookies; any 32+ characters will do in tests.
   BETTER_AUTH_SECRET: 'test-auth-secret-at-least-32-characters-long',
   SITE_URL: 'http://app.test',
+  // Never ask Have I Been Pwned from a test run (auth/password-policy.ts).
+  PASSWORD_BREACH_CHECK: 'false',
 };
 
 for (const [key, value] of Object.entries(values)) process.env[key] = value;
