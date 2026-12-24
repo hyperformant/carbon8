@@ -65,6 +65,11 @@ jobs:
         run: |
           set -euo pipefail
           title="CI failing on main: $WORKFLOW"
+          # Test Suite's nightly run is a different job from its push run, so
+          # neither one's green may close the other's issue.
+          if [ "$WORKFLOW" = 'Test Suite' ] && [ "$EVENT" = 'schedule' ]; then
+            title="$title (nightly)"
+          fi
           number=$(TITLE="$title" gh issue list --state open --label ci-failure \
             --search "in:title \"$title\"" --json number,title \
             --jq 'map(select(.title == env.TITLE))[0].number // empty')
