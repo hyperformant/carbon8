@@ -82,3 +82,21 @@ export const UNRESOLVED_LOCKOUT_IP = '0.0.0.0';
 export function lockoutIp(ip: string): string {
   return isIP(ip) !== 0 ? ip : UNRESOLVED_LOCKOUT_IP;
 }
+
+/**
+ * The rate-limit bucket for a client address: IPv6 by its /64, the block one
+ * host or customer usually gets, so rotating addresses inside it buys no new
+ * budget. Anything else is returned as is.
+ */
+export function ipBucket(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+  const [head, tail] = ip.toLowerCase().split('::');
+  const groups = (s: string | undefined) => (s ? s.split(':') : []);
+  const h = groups(head);
+  const t = groups(tail);
+  const full = tail === undefined ? h : [...h, ...Array(8 - h.length - t.length).fill('0'), ...t];
+  return `${full
+    .slice(0, 4)
+    .map((g) => Number.parseInt(g, 16).toString(16))
+    .join(':')}::/64`;
+}

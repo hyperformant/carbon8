@@ -13,13 +13,22 @@ const MINUTE = 60 * SECOND;
  * limiter is its own bucket (the key includes its window and cap), so the
  * general budget and a strict cap on the same path do not share a count.
  *
+ * Reset, magic-link and verification emails are also capped per recipient
+ * (auth/recipient-limit.ts), so rotating IPs cannot flood one inbox.
+ *
  * Password sign-in also has the per-(email, IP) account lockout; its strict
  * cap here stops credential stuffing across many emails, which the lockout
  * (one bucket per email) does not. Social sign-in only starts a redirect to
  * the provider, so it gets a looser cap.
  */
-export const AUTH_RATE_LIMITS: ReadonlyArray<{ path: string; windowMs: number; max: number }> = [
-  { path: '/api/auth/*', windowMs: MINUTE, max: 100 },
+export const AUTH_RATE_LIMITS: ReadonlyArray<{
+  path: string;
+  windowMs: number;
+  max: number;
+  scope?: string;
+}> = [
+  // One budget across every auth path (scope), the rest are per endpoint.
+  { path: '/api/auth/*', windowMs: MINUTE, max: 100, scope: 'auth' },
   { path: '/api/auth/sign-in/email', windowMs: 15 * MINUTE, max: 10 },
   { path: '/api/auth/sign-in/social', windowMs: MINUTE, max: 10 },
   { path: '/api/auth/sign-in/magic-link', windowMs: MINUTE, max: 5 },
@@ -33,7 +42,7 @@ export const AUTH_RATE_LIMITS: ReadonlyArray<{ path: string; windowMs: number; m
 
 // biome-ignore lint/suspicious/noExplicitAny: works for any app's Variables
 export function applyAuthRateLimits(app: Hono<any>): void {
-  for (const { path, windowMs, max } of AUTH_RATE_LIMITS) {
-    app.use(path, createRateLimiter({ windowMs, max }));
+  for (const { path, windowMs, max, scope } of AUTH_RATE_LIMITS) {
+    app.use(path, createRateLimiter({ windowMs, max, scope }));
   }
 }

@@ -438,6 +438,17 @@ describe('POST /organizations/:orgId/members', () => {
 
   beforeEach(seedOrg);
 
+  it('caps invites at 20 an hour per user across every org, not per org', async () => {
+    // A caller of its own, so no other test's invites count against it.
+    const caller = '00000000-0000-4000-8000-00000000c0de';
+    const invite = (org: string) =>
+      as(caller).request(`/api/v1/organizations/${org}/members`, send('POST', { email: 'x@example.test' }));
+    for (let i = 0; i < 20; i++) {
+      expect((await invite(ORG)).status).not.toBe(429);
+    }
+    expect((await invite('00000000-0000-4000-8000-0000000000b2')).status).toBe(429);
+  });
+
   it('answers 401 with no user', async () => {
     expect((await add(null, { email: 'new@example.test' })).status).toBe(401);
   });

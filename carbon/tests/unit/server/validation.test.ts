@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { parseJsonBody } from '@server/lib/validation';
+import { parseJsonBody, queryInt } from '@server/lib/validation';
 
 const schema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -34,5 +34,19 @@ describe('parseJsonBody', () => {
     const res = await post('{not json');
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'Invalid JSON body' });
+  });
+});
+
+describe('queryInt (list limits and pages)', () => {
+  it('falls back when the value is absent or not a number, never NaN', () => {
+    expect(queryInt(undefined, 50, 1, 100)).toBe(50);
+    expect(queryInt('abc', 50, 1, 100)).toBe(50);
+  });
+
+  it('clamps to the range and drops a fraction', () => {
+    expect(queryInt('0', 50, 1, 100)).toBe(1);
+    expect(queryInt('-5', 50, 1, 100)).toBe(1);
+    expect(queryInt('5000', 50, 1, 100)).toBe(100);
+    expect(queryInt('7.9', 50, 1, 100)).toBe(7);
   });
 });

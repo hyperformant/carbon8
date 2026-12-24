@@ -389,7 +389,7 @@ When accessing an admin dashboard without a valid session:
 ## Security
 
 ### Application Security
-- **Rate limiting** - 100 req/min per IP by default
+- **Rate limiting** - 100 req/min per IP across `/api/v1`, 300 req/min per signed-in user, 5 auth emails an hour per recipient, and per-client limits at Traefik (50 in flight, 50 req/s with bursts to 100)
 - **Security headers** - CSP, HSTS, X-Frame-Options, X-Content-Type-Options
 - **Request limits** - 10MB max body size, 30s timeout
 - **CORS** - Configured for SPA origin with credentials
