@@ -27,7 +27,7 @@ import {
   csiSidecarSetImagePlan,
   csiUpstreamImagePins,
   DIAG_BUSYBOX_IMAGE,
-  DIAG_NETSHOOT_IMAGE,
+  DIAG_NETPROBE_IMAGE,
   dbImageRef,
   k8sMirrorRef,
   MIRRORED_IMAGES,
@@ -76,6 +76,8 @@ const ALLOWLIST: Record<string, string> = {
   // the tag in src/lib/images.js, which must move with any content change.
   '{{CARBON_AUTOSCALER_IMAGE}}': 'carbon-autoscaler, published by this repo after merge',
   [carbonAutoscalerImageRef()]: 'carbon-autoscaler, published by this repo after merge',
+  // The `diagnose egress` probe pod (docker/netprobe), the same way.
+  [DIAG_NETPROBE_IMAGE]: 'netprobe, published by this repo after merge',
   // Filled from the deploy's version set, whose every ref is pinned (bundled:
   // the constants below; channel: src/lib/version-channel.js refuses anything
   // else). tests/unit/deploy/version-channel-census.test.ts holds the tokens to
@@ -238,7 +240,7 @@ const JS_REFS: Record<string, string[]> = {
   'socatImageRef()': [socatImageRef()],
   'registryImageRef()': [registryImageRef()],
   DIAG_BUSYBOX_IMAGE: [DIAG_BUSYBOX_IMAGE],
-  DIAG_NETSHOOT_IMAGE: [DIAG_NETSHOOT_IMAGE],
+  DIAG_NETPROBE_IMAGE: [DIAG_NETPROBE_IMAGE],
   BINFMT_IMAGE: [BINFMT_IMAGE],
   'clusterAutoscalerImageRef()': [clusterAutoscalerImageRef()],
   'carbonAutoscalerImageRef()': [carbonAutoscalerImageRef()],
@@ -692,7 +694,7 @@ describe('Dependabot can bump every pinned location', () => {
     // socat, registry and the DO CSI alpine moved onto our ghcr mirror
     // (MirroredImage entries, bumped by hand like the registry.k8s.io set),
     // so only the Docker Hub refs JS still holds remain here.
-    const jsThirdParty = [DIAG_BUSYBOX_IMAGE, DIAG_NETSHOOT_IMAGE, BINFMT_IMAGE];
+    const jsThirdParty = [DIAG_BUSYBOX_IMAGE, BINFMT_IMAGE];
     expect(fromPins).toEqual([...new Set(jsThirdParty)].sort());
     const mirrored = [
       socatImageRef(),

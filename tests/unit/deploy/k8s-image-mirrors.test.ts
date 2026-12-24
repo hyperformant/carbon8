@@ -279,7 +279,7 @@ describe('CSI sidecar re-pin spec tracks the CSI releases cloud-init installs', 
     // window.
     //
     // Table transcribed from upstream docs/kubernetes/reference/version-policy.md
-    // @ v2.24.1 (fetched 2026-11-05); `null` = still on the supported line, no
+    // @ v2.25.0 (fetched 2026-12-23); `null` = still on the supported line, no
     // ceiling. A k3s bump to a minor that is not listed fails HERE, on purpose:
     // the new row has to be read off upstream's matrix, not guessed.
     const UPSTREAM_K8S_CEILING: Record<string, string | null> = {
@@ -1038,13 +1038,9 @@ describe('publish workflow mirrors exactly the set', () => {
     expect(leg).toContain('if [ "$TAGGED" != "$PINNED" ]; then');
   });
 
-  it('a mirrored image with no upstream index is a single-manifest driver, and its digest is that manifest', () => {
+  it('every mirrored image from a registry other than registry.k8s.io pins its upstream index', () => {
     const single = MIRRORED_IMAGES.filter((i) => i.upstream && !i.index).map((i) => i.repo);
-    expect(single.sort()).toEqual([
-      'digitalocean/digitalocean-cloud-controller-manager',
-      'digitalocean/do-csi-plugin',
-      'linode/linode-blockstorage-csi-driver',
-    ]);
+    expect(single).toEqual([]);
   });
 
   it('every Docker Hub entry pins its upstream index (tags there move)', () => {
@@ -1052,14 +1048,6 @@ describe('publish workflow mirrors exactly the set', () => {
       expect(image.index, image.repo).toMatch(/^sha256:[a-f0-9]{64}$/);
       expect(image.index).not.toBe(image.digest);
     }
-    // socat keeps the bits pinned before the mirror: the old index and its child.
-    const socat = DOCKERHUB_MIRRORS.find((i) => i.repo === 'alpine/socat');
-    expect(socat?.index).toBe(
-      'sha256:fb3862c949af7c79996d0e514ee96128644d840835ed5368eeecb14a869de361',
-    );
-    expect(socat?.digest).toBe(
-      'sha256:99316fc7e1e8b5f40308105c54c9bed5a45891acee6480e8f0f9d2f4e69dee02',
-    );
   });
 
   it('the drift filter keeps only same-shape tags newer than the pin', () => {

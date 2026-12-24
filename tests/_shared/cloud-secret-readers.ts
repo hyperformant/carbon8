@@ -36,8 +36,8 @@ export type CloudSecretReaders = {
 export const CLOUD_SECRET_READERS: Record<string, CloudSecretReaders> = {
   hetzner: {
     manifests: [
-      'https://github.com/hetznercloud/hcloud-cloud-controller-manager/releases/download/v1.39.2/ccm.yaml',
-      'https://raw.githubusercontent.com/hetznercloud/csi-driver/v2.24.1/deploy/kubernetes/hcloud-csi.yml',
+      'https://github.com/hetznercloud/hcloud-cloud-controller-manager/releases/download/v1.39.3/ccm.yaml',
+      'https://raw.githubusercontent.com/hetznercloud/csi-driver/v2.25.0/deploy/kubernetes/hcloud-csi.yml',
     ],
     refs: [
       {
@@ -70,9 +70,9 @@ export const CLOUD_SECRET_READERS: Record<string, CloudSecretReaders> = {
   },
   digitalocean: {
     manifests: [
-      'https://raw.githubusercontent.com/digitalocean/digitalocean-cloud-controller-manager/v0.1.72/releases/digitalocean-cloud-controller-manager/v0.1.72.yml',
-      'https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.19.0/deploy/kubernetes/releases/csi-digitalocean-v4.19.0/crds.yaml',
-      'https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.19.0/deploy/kubernetes/releases/csi-digitalocean-v4.19.0/driver.yaml',
+      'https://raw.githubusercontent.com/digitalocean/digitalocean-cloud-controller-manager/v0.1.73/releases/digitalocean-cloud-controller-manager/v0.1.73.yml',
+      'https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.22.0/deploy/kubernetes/releases/csi-digitalocean-v4.22.0/crds.yaml',
+      'https://raw.githubusercontent.com/digitalocean/csi-digitalocean/v4.22.0/deploy/kubernetes/releases/csi-digitalocean-v4.22.0/driver.yaml',
     ],
     refs: [
       {
@@ -91,7 +91,7 @@ export const CLOUD_SECRET_READERS: Record<string, CloudSecretReaders> = {
   },
   linode: {
     manifests: [
-      'https://github.com/linode/linode-blockstorage-csi-driver/releases/download/v1.1.5/linode-blockstorage-csi-driver-v1.1.5.yaml',
+      'https://github.com/linode/linode-blockstorage-csi-driver/releases/download/v1.1.7/linode-blockstorage-csi-driver-v1.1.7.yaml',
     ],
     refs: [
       {

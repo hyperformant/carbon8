@@ -6,7 +6,7 @@
 # line from the repo's .nvmrc. Dockerfiles can't read .nvmrc, so
 # tests/unit/lib/node-version-pins.test.ts asserts this tag's major matches it,
 # and that its alpine minor matches the runtime base below.
-ARG NODE_IMAGE=node:24-alpine3.25@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+ARG NODE_IMAGE=node:24-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
 # The runtime base the app runs on: carbon8's published node runtime
 # (Alpine + the node binary + libstdc++ + the `hono` user, built from
@@ -14,7 +14,7 @@ ARG NODE_IMAGE=node:24-alpine3.25@sha256:c20202e30389495313c0525dea9595a486ff2b0
 # so a server pulls it from the registry once and a deploy ships only the
 # layers below that are this app's own. Written by carbon8, and the one
 # place the CLI looks for the base a deploy can pre-pull on a server.
-ARG RUNTIME_IMAGE=ghcr.io/hyperformant/node-runtime:24-alpine3.25-r2@sha256:9c26b9a28374fb7c9409e47507c6c19275f55881e75e8033e9034655f2b918c2
+ARG RUNTIME_IMAGE=ghcr.io/hyperformant/node-runtime:24-alpine3.25-r3
 
 FROM ${NODE_IMAGE} AS builder
 

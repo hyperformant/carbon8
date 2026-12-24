@@ -13,7 +13,12 @@
  */
 import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CARBON_AUTOSCALER_IMAGE, DB_IMAGE, NODE_RUNTIME_IMAGE } from '../../../src/lib/images.js';
+import {
+  CARBON_AUTOSCALER_IMAGE,
+  DB_IMAGE,
+  DIAG_NETPROBE_IMAGE,
+  NODE_RUNTIME_IMAGE,
+} from '../../../src/lib/images.js';
 import { REPO_ROOT, readRepoFile, sourceFiles } from '../../_shared/source-files.js';
 
 const packageJson = JSON.parse(readRepoFile('package.json'));
@@ -61,6 +66,12 @@ const OWNED_IMAGES = [
     packageName: packageName(NODE_RUNTIME_IMAGE.split(':')[0]),
     // Upstream bits only (Node.js, Alpine, libstdc++) plus a user account, so
     // the same "absent reads as unknown" reasoning as postgres-walg applies.
+    declaresLicense: false,
+  },
+  {
+    dockerfile: join('docker', 'netprobe', 'Dockerfile'),
+    packageName: packageName(DIAG_NETPROBE_IMAGE.split(':')[0]),
+    // Upstream Alpine packages only, as node-runtime.
     declaresLicense: false,
   },
   {

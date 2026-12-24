@@ -198,6 +198,7 @@ updates:
     directories:
       - /carbon
       - /docker/carbon-autoscaler
+      - /docker/netprobe
       - /docker/wal-g
       - /carbon/k8s/base/*
       - /services/*/k8s

@@ -71,7 +71,10 @@ failing is alerting.
   `audit-shipped-lockfile.mjs` on the template's. Nothing is installed.
 - `image-scan.yml`, nightly: Trivy over every ref `scripts/image-refs.mjs`
   lists, failing on CRITICAL or HIGH with a fixed release. Trivy runs from its
-  image, pinned in `.github/lint-tools/Dockerfile`.
+  image, pinned in `.github/lint-tools/Dockerfile`. A finding no release fixes
+  yet, or one we cannot take, is accepted in `.trivyignore.yaml` with its
+  images, its reason and an expiry about 60 days out, so only a new or an
+  expired finding fails; a Trivy error fails too, in its own summary section.
 - Already running: OpenSSF Scorecard (`scorecard.yml`) and CodeQL.
 
 **Worth turning on, not built here:** Dependabot alerts and security updates

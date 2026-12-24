@@ -10,7 +10,7 @@
 
 services:
   prometheus:
-    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     container_name: ${PROJECT_NAME:-carbon8}-prometheus
     restart: unless-stopped
     command:
@@ -38,7 +38,7 @@ services:
         condition: service_healthy
 
   grafana:
-    image: grafana/grafana:13.3.0@sha256:488984b716c0862639f91a698adbe2862677a5a07bad42da5f03f3030883b205
+    image: grafana/grafana:13.3.4@sha256:c6919b5b2ffb5faddc76c9080460a7048ae24b88978458248756841e510121b5
     container_name: ${PROJECT_NAME:-carbon8}-grafana
     restart: unless-stopped
     environment:
@@ -125,7 +125,7 @@ services:
       start_period: 120s
 
   alloy:
-    image: grafana/alloy:v1.21.3@sha256:8ab871206bd2d8f89277f53abffee5f452a293980788d52f85fa183a87a505a4
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     container_name: ${PROJECT_NAME:-carbon8}-alloy
     restart: unless-stopped
     # Reads logs through the Docker API, so the socket is the only host path it
@@ -139,7 +139,7 @@ services:
       - loki
 
   postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
+    image: prometheuscommunity/postgres-exporter:v0.21.1@sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7
     container_name: ${PROJECT_NAME:-carbon8}-postgres-exporter
     restart: unless-stopped
     environment:

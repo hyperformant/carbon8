@@ -123,6 +123,7 @@ const NODE_DOCKERFILES = [
 const NON_NODE_DOCKERFILES = [
   join('docker', 'postgres-walg', 'Dockerfile'),
   join('docker', 'wal-g', 'Dockerfile'),
+  join('docker', 'netprobe', 'Dockerfile'),
   join('.github', 'image-pins', 'Dockerfile'),
   join('.github', 'lint-tools', 'Dockerfile'),
 ];

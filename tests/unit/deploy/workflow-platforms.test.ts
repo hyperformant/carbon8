@@ -89,6 +89,15 @@ const PUBLISHED_IMAGES = [
       'carbonAutoscalerImageRef(). Never runs on a developer machine.',
   },
   {
+    workflow: '.github/workflows/publish-images.yml',
+    job: 'publish-netprobe',
+    image: 'ghcr.io/hyperformant/netprobe',
+    platforms: ['linux/amd64'],
+    consumers:
+      'k8s only: the `carbon8 diagnose <env> egress` probe pod (DIAG_NETPROBE_IMAGE), ' +
+      'run on the x86-64 cluster nodes. Never runs on a developer machine.',
+  },
+  {
     workflow: 'carbon/.github/workflows/carbon8-build.yml',
     job: 'build',
     image: "the generated project's app image (ghcr.io/<owner>/<repo>)",

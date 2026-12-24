@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import {
   carbonAutoscalerImageRef,
   DIAG_BUSYBOX_IMAGE,
-  DIAG_NETSHOOT_IMAGE,
+  DIAG_NETPROBE_IMAGE,
   dbImageRef,
   k8sMirrorRef,
   MIRRORED_IMAGES,
@@ -28,7 +28,7 @@ export function imageRefs() {
     NODE_RUNTIME_IMAGE,
     carbonAutoscalerImageRef(),
     DIAG_BUSYBOX_IMAGE,
-    DIAG_NETSHOOT_IMAGE,
+    DIAG_NETPROBE_IMAGE,
   ]);
   const files = execFileSync('git', ['ls-files', '--', 'carbon', 'services'], { encoding: 'utf8' })
     .split('\n')
