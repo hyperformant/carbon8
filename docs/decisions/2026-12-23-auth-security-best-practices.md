@@ -138,8 +138,8 @@ present, else in process, kept 2 hours), on the admin overview, and one email
 an hour at most to verified super admins when wrong passwords plus 429s in a
 minute reach `SECURITY_ALERT_PER_MINUTE` (100).
 
-**Not done.** Passkeys: Better Auth 1.7 ships the passkey plugin as a separate
-package (`@better-auth/passkey`); adding it is a feature, not a fix.
+Passkeys were left out here and added the same day:
+`docs/decisions/2026-12-23-passkeys.md`.
 
 ## For Brandon
 

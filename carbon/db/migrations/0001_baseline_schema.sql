@@ -175,6 +175,22 @@ CREATE TABLE "organizations" (
 );
 --> statement-breakpoint
 ALTER TABLE "organizations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "passkey" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"name" text,
+	"public_key" text NOT NULL,
+	"user_id" uuid NOT NULL,
+	"credential_id" text NOT NULL,
+	"counter" bigint NOT NULL,
+	"device_type" text NOT NULL,
+	"backed_up" boolean NOT NULL,
+	"transports" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"aaguid" text,
+	CONSTRAINT "passkey_credential_id_key" UNIQUE("credential_id")
+);
+--> statement-breakpoint
+ALTER TABLE "passkey" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "security_events" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"occurred_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -185,7 +201,7 @@ CREATE TABLE "security_events" (
 	"ip" "inet",
 	"user_agent" text,
 	"metadata" jsonb DEFAULT '{}'::jsonb NOT NULL,
-	CONSTRAINT "security_events_type_check" CHECK (type IN ('sign_in', 'sign_in_failed', 'account_locked', 'sign_out', 'password_changed', 'password_reset_requested', 'password_reset_completed', 'email_changed', 'two_factor_enabled', 'two_factor_disabled', 'backup_codes_regenerated', 'session_revoked', 'role_changed', 'user_banned', 'user_unbanned', 'impersonation_started', 'impersonation_stopped', 'org_invitation_created', 'org_invitation_accepted', 'org_invitation_declined', 'org_invitation_cancelled', 'org_member_removed', 'account_deleted'))
+	CONSTRAINT "security_events_type_check" CHECK (type IN ('sign_in', 'sign_in_failed', 'account_locked', 'sign_out', 'password_changed', 'password_reset_requested', 'password_reset_completed', 'email_changed', 'two_factor_enabled', 'two_factor_disabled', 'backup_codes_regenerated', 'passkey_added', 'passkey_removed', 'session_revoked', 'role_changed', 'user_banned', 'user_unbanned', 'impersonation_started', 'impersonation_stopped', 'org_invitation_created', 'org_invitation_accepted', 'org_invitation_declined', 'org_invitation_cancelled', 'org_member_removed', 'account_deleted'))
 );
 --> statement-breakpoint
 ALTER TABLE "security_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -273,6 +289,7 @@ ALTER TABLE "notifications" ADD CONSTRAINT "notifications_organization_id_fkey" 
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "organization_invitations" ADD CONSTRAINT "organization_invitations_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "organization_invitations" ADD CONSTRAINT "organization_invitations_invited_by_fkey" FOREIGN KEY ("invited_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "passkey" ADD CONSTRAINT "passkey_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_impersonated_by_fkey" FOREIGN KEY ("impersonated_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_customer_id_fkey" FOREIGN KEY ("customer_id") REFERENCES "public"."customers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -299,6 +316,7 @@ CREATE INDEX "idx_notifications_org" ON "notifications" USING btree ("organizati
 CREATE INDEX "idx_notifications_created_by" ON "notifications" USING btree ("created_by") WHERE created_by IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "idx_organization_invitations_email" ON "organization_invitations" USING btree ("email");--> statement-breakpoint
 CREATE INDEX "idx_organization_invitations_invited_by" ON "organization_invitations" USING btree ("invited_by");--> statement-breakpoint
+CREATE INDEX "idx_passkey_user_id" ON "passkey" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "idx_security_events_occurred_at" ON "security_events" USING btree ("occurred_at" DESC NULLS FIRST);--> statement-breakpoint
 CREATE INDEX "idx_security_events_subject" ON "security_events" USING btree ("subject_user_id","occurred_at" DESC NULLS FIRST);--> statement-breakpoint
 CREATE INDEX "idx_security_events_actor" ON "security_events" USING btree ("actor_user_id","occurred_at" DESC NULLS FIRST);--> statement-breakpoint

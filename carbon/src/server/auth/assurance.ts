@@ -9,7 +9,13 @@ import { setCookieCache } from 'better-auth/cookies';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { adminDb } from '../db/client';
 import { dbErrorForLog } from '../db/errors';
-import { account, session as sessionTable, twoFactor, user as userTable } from '../db/schema';
+import {
+  account,
+  passkey,
+  session as sessionTable,
+  twoFactor,
+  user as userTable,
+} from '../db/schema';
 import { logger } from '../lib/logger';
 import { dropUnprovenSecondFactor } from './account-linking';
 
@@ -19,10 +25,12 @@ import { dropUnprovenSecondFactor } from './account-linking';
  * (`input: false`; each new session starts false): a TOTP or backup-code
  * success marks the new session (sign-in, first enrollment code) or the
  * current one (step-up), only when a confirmed factor exists, and rewrites
- * the session-cache cookie. Backup codes never confirm an enrollment.
+ * the session-cache cookie. A passkey sign-in marks its session too: the
+ * server verified the user, so it is two factors. Backup codes never confirm
+ * an enrollment.
  * Every code attempt reserves one unit of the per-account budget in one
- * atomic UPDATE (10 failures lock 15 min). Managing a confirmed factor needs
- * aal2; passwordless enrollment needs a sign-in under 10 min old; the
+ * atomic UPDATE (10 failures lock 15 min). Managing any factor while the
+ * account has one (TOTP or a passkey) needs aal2; passwordless enrollment needs a sign-in under 10 min old; the
  * password cannot be unlinked; impersonation may not touch 2FA; /admin/*
  * needs aal2 even with MFA off (except stop-impersonating); gone sessions
  * get 401; a magic link first runs dropUnprovenSecondFactor
@@ -42,6 +50,17 @@ const FACTOR_MANAGEMENT_PATHS: ReadonlySet<string> = new Set([
   '/two-factor/enable',
 ]);
 
+export const PASSKEY_SIGN_IN = '/passkey/verify-authentication';
+
+/** Adding or removing a passkey. */
+const PASSKEY_MANAGEMENT_PATHS: ReadonlySet<string> = new Set([
+  '/passkey/generate-register-options',
+  '/passkey/verify-registration',
+  '/passkey/delete-passkey',
+]);
+
+const MAX_PASSKEY_NAME = 100;
+
 const MAGIC_LINK_VERIFY = '/magic-link/verify';
 
 const UNLINK_ACCOUNT = '/unlink-account';
@@ -52,7 +71,7 @@ const ADMIN_UNGATED: ReadonlySet<string> = new Set(['/admin/stop-impersonating']
 const MAX_FAILED_VERIFICATIONS = 10;
 const LOCK_MINUTES = 15;
 
-/** How recent a passwordless account's sign-in must be to enroll 2FA. */
+/** How recent a sign-in must be to change passkeys, or to enroll 2FA without a password. */
 const FRESH_SESSION_MS = 10 * 60 * 1000;
 
 export type SessionLike = {
@@ -81,6 +100,15 @@ async function factorOf(userId: string): Promise<'none' | 'unconfirmed' | 'confi
     .where(eq(twoFactor.userId, userId));
   if (!row) return 'none';
   return row.verified === false ? 'unconfirmed' : 'confirmed';
+}
+
+async function hasPasskey(userId: string): Promise<boolean> {
+  const [row] = await adminDb
+    .select({ id: passkey.id })
+    .from(passkey)
+    .where(eq(passkey.userId, userId))
+    .limit(1);
+  return Boolean(row);
 }
 
 /**
@@ -136,7 +164,7 @@ function refuseImpersonation(current: SessionLike): void {
   if (current.session.impersonatedBy) {
     throw new APIError('FORBIDDEN', {
       code: 'IMPERSONATION_NOT_ALLOWED',
-      message: 'Two-factor settings cannot be changed while impersonating a user.',
+      message: 'Two-factor and passkey settings cannot be changed while impersonating a user.',
     });
   }
 }
@@ -186,7 +214,20 @@ function dropSetCookie(headers: Headers | undefined, name: string): void {
 }
 
 const VERIFY_FIRST =
-  'Verify a code from your authenticator app (POST /api/auth/two-factor/verify-totp) first.';
+  'Verify a code from your authenticator app (POST /api/auth/two-factor/verify-totp) ' +
+  'or sign in with a passkey first.';
+
+/** Refuses a session older than 10 minutes (or of unknown age). */
+function requireFresh(current: SessionLike, then: string): void {
+  const created = current.session.createdAt ? new Date(current.session.createdAt).getTime() : 0;
+  if (Date.now() - created > FRESH_SESSION_MS) {
+    throw new APIError('FORBIDDEN', {
+      code: 'REAUTH_REQUIRED',
+      error: 'reauth_required',
+      message: `For your security, sign in again, then ${then}.`,
+    });
+  }
+}
 
 /**
  * A passwordless account (no credential) with no confirmed factor has no
@@ -199,14 +240,7 @@ const VERIFY_FIRST =
  */
 async function requireFreshIfPasswordless(current: SessionLike): Promise<void> {
   if (await hasPassword(current.user.id)) return;
-  const created = current.session.createdAt ? new Date(current.session.createdAt).getTime() : 0;
-  if (Date.now() - created > FRESH_SESSION_MS) {
-    throw new APIError('FORBIDDEN', {
-      code: 'REAUTH_REQUIRED',
-      error: 'reauth_required',
-      message: 'For your security, sign in again, then set up two-factor authentication.',
-    });
-  }
+  requireFresh(current, 'set up two-factor authentication');
 }
 
 async function gateFactorManagement(path: string, current: SessionLike): Promise<void> {
@@ -214,16 +248,14 @@ async function gateFactorManagement(path: string, current: SessionLike): Promise
   const factor = await factorOf(current.user.id);
   const enrolled = current.user.twoFactorEnabled === true || factor === 'confirmed';
 
-  if (enrolled) {
-    if (!verified) {
-      throw mfaRequired(
-        `Changing your two-factor settings needs a session that passed two-factor verification. ${VERIFY_FIRST}`
-      );
-    }
-    return;
+  if (!verified && (enrolled || (await hasPasskey(current.user.id)))) {
+    throw mfaRequired(
+      `Changing your two-factor settings needs a session that passed two-factor verification. ${VERIFY_FIRST}`
+    );
   }
+  if (enrolled) return;
 
-  // Nothing confirmed. Disabling would only re-issue the session (a new
+  // No confirmed code factor. Disabling would only re-issue the session (a new
   // createdAt that would pass the freshness rule below), so refuse it.
   if (path === '/two-factor/disable') {
     throw new APIError('FORBIDDEN', {
@@ -232,6 +264,43 @@ async function gateFactorManagement(path: string, current: SessionLike): Promise
     });
   }
   await requireFreshIfPasswordless(current);
+}
+
+/**
+ * Adding or removing a passkey: a sign-in under 10 minutes old, and aal2 once
+ * the account has a second factor of either kind (NIST SP 800-63B-4 4.1.2.1:
+ * a new authenticator needs the highest level the account can reach).
+ * Otherwise a stolen password, or a read mailbox, could add a passkey and
+ * skip the owner's second factor for good.
+ */
+// biome-ignore lint/suspicious/noExplicitAny: Better Auth's middleware context
+async function gatePasskeyManagement(ctx: any, current: SessionLike): Promise<void> {
+  requireFresh(current, 'change your passkeys');
+  if (current.session.twoFactorVerified !== true) {
+    const enrolled =
+      current.user.twoFactorEnabled === true ||
+      (await factorOf(current.user.id)) === 'confirmed' ||
+      (await hasPasskey(current.user.id));
+    if (enrolled) {
+      throw mfaRequired(
+        `Changing your passkeys needs a session that passed two-factor verification. ${VERIFY_FIRST}`
+      );
+    }
+  }
+  const body = ctx.body as { createSession?: unknown; name?: unknown } | undefined;
+  // SECURITY: a session re-issued here would restart the 10-minute and 30-day clocks.
+  if (body?.createSession) {
+    throw new APIError('BAD_REQUEST', {
+      code: 'CREATE_SESSION_NOT_ALLOWED',
+      message: 'Adding a passkey does not start a new session.',
+    });
+  }
+  if (typeof body?.name === 'string' && body.name.length > MAX_PASSKEY_NAME) {
+    throw new APIError('BAD_REQUEST', {
+      code: 'PASSKEY_NAME_TOO_LONG',
+      message: `Use at most ${MAX_PASSKEY_NAME} characters for the passkey's name.`,
+    });
+  }
 }
 
 async function gateVerify(path: string, current: SessionLike): Promise<void> {
@@ -245,6 +314,9 @@ async function gateVerify(path: string, current: SessionLike): Promise<void> {
         code: 'TWO_FACTOR_NOT_CONFIRMED',
         message: 'Finish setting up two-factor authentication with a code from your app first.',
       });
+    }
+    if (current.session.twoFactorVerified !== true && (await hasPasskey(current.user.id))) {
+      throw mfaRequired(`Finishing two-factor setup needs your passkey. ${VERIFY_FIRST}`);
     }
     await requireFreshIfPasswordless(current);
   }
@@ -322,7 +394,7 @@ const before = createAuthMiddleware(async (ctx) => {
     if (!current || current.session.twoFactorVerified === true) return;
     throw mfaRequired(
       'Admin actions need a session that passed two-factor verification. ' +
-        'Verify a code from your authenticator app (POST /api/auth/two-factor/verify-totp) and try again.'
+        'Verify a code from your authenticator app (POST /api/auth/two-factor/verify-totp) or sign in with a passkey, and try again.'
     );
   }
 
@@ -331,6 +403,17 @@ const before = createAuthMiddleware(async (ctx) => {
     if (!current) return; // no session cookie: the endpoint answers 401
     refuseImpersonation(current);
     await gateFactorManagement(path, current);
+    return;
+  }
+
+  if (PASSKEY_MANAGEMENT_PATHS.has(path)) {
+    const current = await liveSession(ctx);
+    if (!current) return; // no session cookie: the endpoint answers 401
+    refuseImpersonation(current);
+    await gatePasskeyManagement(ctx, current);
+    // The client sends the passkey's label here too, and the plugin would show
+    // it as the account name in the password manager. Empty: it uses the email.
+    if (path === '/passkey/generate-register-options') return { context: { query: { name: '' } } };
     return;
   }
 
@@ -358,18 +441,23 @@ const after = createAuthMiddleware(async (ctx) => {
 
   let marked: boolean;
   try {
-    // Only with a factor the user really has now: a confirmed row and 2FA on.
-    const [enrolled] = await adminDb
-      .select({ id: twoFactor.id })
-      .from(twoFactor)
-      .innerJoin(userTable, eq(userTable.id, twoFactor.userId))
-      .where(
-        and(
-          eq(twoFactor.userId, target.user.id),
-          eq(twoFactor.verified, true),
-          eq(userTable.twoFactorEnabled, true)
-        )
-      );
+    // Only with a factor the user really has now: the passkey that just signed
+    // in (its user verification checked, auth/passkey.ts), or a confirmed row
+    // and 2FA on.
+    const [enrolled] =
+      ctx.path === PASSKEY_SIGN_IN
+        ? [true]
+        : await adminDb
+            .select({ id: twoFactor.id })
+            .from(twoFactor)
+            .innerJoin(userTable, eq(userTable.id, twoFactor.userId))
+            .where(
+              and(
+                eq(twoFactor.userId, target.user.id),
+                eq(twoFactor.verified, true),
+                eq(userTable.twoFactorEnabled, true)
+              )
+            );
     if (!enrolled) {
       logger.warn(
         { userId: target.user.id },
@@ -390,7 +478,7 @@ const after = createAuthMiddleware(async (ctx) => {
     logger.error({ err: dbErrorForLog(err) }, 'Failed to mark a session as two-factor verified');
     throw new APIError('INTERNAL_SERVER_ERROR', {
       code: 'FAILED_TO_RECORD_SECOND_FACTOR',
-      message: 'Your code was right, but the session could not be updated. Please try again.',
+      message: 'You were verified, but the session could not be updated. Please try again.',
     });
   }
   // The session ended meanwhile (signed out or revoked): nothing to refresh.
@@ -427,10 +515,16 @@ export const sessionAssurance = () =>
             ctx.path === UNLINK_ACCOUNT ||
             isAdminPath(ctx.path) ||
             FACTOR_MANAGEMENT_PATHS.has(ctx.path ?? '') ||
+            PASSKEY_MANAGEMENT_PATHS.has(ctx.path ?? '') ||
             VERIFY_PATHS.has(ctx.path ?? ''),
           handler: before,
         },
       ],
-      after: [{ matcher: (ctx) => VERIFY_PATHS.has(ctx.path ?? ''), handler: after }],
+      after: [
+        {
+          matcher: (ctx) => VERIFY_PATHS.has(ctx.path ?? '') || ctx.path === PASSKEY_SIGN_IN,
+          handler: after,
+        },
+      ],
     },
   }) satisfies BetterAuthPlugin;

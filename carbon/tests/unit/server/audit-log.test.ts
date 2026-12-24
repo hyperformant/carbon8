@@ -78,7 +78,13 @@ describe('requestInfo', () => {
 
 describe('accountAlertEmail', () => {
   it('says what happened, when, from where, and what to do, escaped and without em dashes', () => {
-    for (const kind of ['password changed', 'two-factor disabled', 'new sign-in'] as const) {
+    for (const kind of [
+      'password changed',
+      'two-factor disabled',
+      'passkey added',
+      'passkey removed',
+      'new sign-in',
+    ] as const) {
       const { subject, html } = accountAlertEmail(kind, {
         when: new Date('2026-12-23T10:00:00Z'),
         ip: '203.0.113.5',

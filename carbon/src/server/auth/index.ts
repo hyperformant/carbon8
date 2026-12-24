@@ -28,6 +28,12 @@ import { auditLogPlugin } from './audit-log';
 import { magicLinkAvailable, sendAuthEmail } from './email';
 import { capSessionExpiry, impersonationGuard } from './impersonation';
 import { forgetFailedLogins, forgetFailedLoginsOf, lockoutPlugin } from './lockout';
+import {
+  dropPasskeysOnReset,
+  passkeyGuard,
+  passkeys,
+  rejectOrphanedPasskeySession,
+} from './passkey';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordPolicyPlugin } from './password-policy';
 import { socialProviders } from './providers';
 import { recipientLimitPlugin } from './recipient-limit';
@@ -52,7 +58,8 @@ import { CAPTCHA_ENDPOINTS, turnstileSiteKey } from './turnstile';
  * - Email + password sign-in goes through the account lockout hooks;
  *   passwords follow auth/password-policy.ts; Turnstile is opt-in.
  * - Two-factor (TOTP + backup codes) and the per-session assurance level
- *   (aal2 = this session passed a second factor): auth/assurance.ts.
+ *   (aal2 = this session passed a second factor, or a passkey that verified
+ *   its user): auth/assurance.ts. Passkeys: auth/passkey.ts.
  */
 
 const ac = createAccessControl(defaultStatements);
@@ -145,6 +152,16 @@ export const auth = betterAuth({
         ...info,
       });
       void sendSecurityAlert('password changed', user.id, info);
+      if (await dropPasskeysOnReset(user.id)) {
+        void recordAuditEvent({
+          type: 'passkey_removed',
+          actorUserId: user.id,
+          subjectUserId: user.id,
+          ...info,
+          metadata: { reason: 'password reset' },
+        });
+        void sendSecurityAlert('passkey removed', user.id, info);
+      }
     },
     // SECURITY: with SMTP set up, a sign-up with a taken email gets a made-up
     // user instead of an error, so sign-up is no account oracle. Ours have
@@ -196,6 +213,7 @@ export const auth = betterAuth({
           const source = (ctx?.context as { session?: { session?: { id?: string } } | null })
             ?.session?.session?.id;
           await rejectOrphanedPasswordSession(created, ctx?.path, source);
+          await rejectOrphanedPasskeySession(created, ctx?.path, ctx?.body);
           await recordSignIn(created);
           // A session that replaces one (2FA on or off, a password change)
           // or an impersonation is not a sign-in.
@@ -317,6 +335,8 @@ export const auth = betterAuth({
     // codes only), so its send and verify paths stay closed.
     '/two-factor/send-otp',
     '/two-factor/verify-otp',
+    // Renaming a passkey: the app names it when it is added.
+    '/passkey/update-passkey',
     ...(env.MAGIC_LINK_ENABLED ? [] : ['/sign-in/magic-link', '/magic-link/verify']),
   ],
   // Runs before every endpoint (and before the plugins' own hooks). A
@@ -336,8 +356,8 @@ export const auth = betterAuth({
   },
   // ORDER MATTERS. After hooks run in this order, and each later plugin sees
   // what the earlier ones returned:
-  //   admin, magicLink, twoFactor, sessionAssurance, impersonationGuard,
-  //   lockout, auditLog, stripSessionToken.
+  //   admin, magicLink, twoFactor, passkeys, sessionAssurance,
+  //   impersonationGuard, lockout, passkeyGuard, auditLog, stripSessionToken.
   // lockout must follow twoFactor (a pending 2FA challenge is neither a
   // failure nor a success); sessionAssurance must follow twoFactor (it marks
   // the session a verify endpoint produced); stripSessionToken must be last
@@ -370,10 +390,13 @@ export const auth = betterAuth({
       // stand in for the password there.
       allowPasswordless: true,
     }),
+    // Passkeys, optional: a sign-in with one is aal2 (auth/passkey.ts).
+    passkeys(),
     sessionAssurance(),
     // After sessionAssurance: an aal1 admin hears "verify a code" first.
     impersonationGuard(),
     lockoutPlugin(),
+    passkeyGuard(),
     auditLogPlugin(),
     passwordPolicyPlugin(),
     recipientLimitPlugin(),

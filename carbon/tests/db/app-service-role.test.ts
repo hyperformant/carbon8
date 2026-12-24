@@ -164,7 +164,7 @@ describe.skipIf(!dbTestsEnabled)('app_service: the role the app connects as', ()
 
   it('reads the Better Auth tables after the server-only revoke has run as postgres', async () => {
     await seed.query('select app.revoke_server_only_tables()');
-    for (const table of ['"user"', 'session', 'account', 'verification', 'two_factor']) {
+    for (const table of ['"user"', 'session', 'account', 'verification', 'two_factor', 'passkey']) {
       expect(await pgCode(`select 1 from public.${table} limit 1`), table).toBeNull();
     }
   });

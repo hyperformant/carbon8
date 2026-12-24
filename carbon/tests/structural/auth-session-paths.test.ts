@@ -18,6 +18,7 @@ const PINNED_VERSION = '1.7.31';
 
 const ROOT = join(__dirname, '..', '..');
 const DIST = join(ROOT, 'node_modules', 'better-auth', 'dist');
+const PASSKEY = join(ROOT, 'node_modules', '@better-auth', 'passkey');
 
 type Site = { count: number; credentialPaths: string[]; why: string };
 
@@ -122,6 +123,29 @@ describe('Better Auth session-creating calls are all classified', () => {
         'take a version src/server/auth/ was not reviewed against. To upgrade: re-review, ' +
         'then move this version and PINNED_VERSION together.'
     ).toBe(PINNED_VERSION);
+  });
+
+  it(`the passkey plugin is the same exact version (${PINNED_VERSION})`, () => {
+    const installed = JSON.parse(readFileSync(join(PASSKEY, 'package.json'), 'utf8')) as {
+      version: string;
+    };
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    expect([installed.version, pkg.dependencies['@better-auth/passkey']]).toEqual([
+      PINNED_VERSION,
+      PINNED_VERSION,
+    ]);
+  });
+
+  it('the passkey plugin creates sessions in two places, both handled', () => {
+    // Sign-in (rejectOrphanedPasskeySession, auth/passkey.ts) and registration
+    // with createSession, which auth/assurance.ts refuses.
+    const dist = readFileSync(join(PASSKEY, 'dist', 'index.mjs'), 'utf8');
+    expect(dist.match(CALL)).toHaveLength(2);
+    const gate = readFileSync(join(ROOT, 'src/server/auth/assurance.ts'), 'utf8');
+    expect(gate).toContain("PASSKEY_SIGN_IN = '/passkey/verify-authentication'");
+    expect(gate).toContain('if (body?.createSession)');
   });
 
   it('the installed dist has exactly the classified createSession calls', () => {

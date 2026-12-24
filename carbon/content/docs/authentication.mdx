@@ -206,6 +206,8 @@ Your users can still turn their own two-factor off from **Settings → Security*
 
 Admin access needs two-factor sign-in, whether or not you require MFA for everyone. A super admin without it can sign in and use their own account, but every admin page sends them to **Settings → Security** to set it up first. The same goes for the admin tools behind `/admin/*` and for impersonating a user.
 
+Signing in with a [passkey](#passkeys) counts as two-factor, so a super admin can use one instead of an authenticator app.
+
 This includes the first admin, the account `carbon8 create` makes from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Your first steps after the first deploy:
 
 1. Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
@@ -214,6 +216,17 @@ This includes the first admin, the account `carbon8 create` makes from `ADMIN_EM
 
 Why: a password alone can be phished or reused from another site, and an admin account reaches every user's data.
 
+## Passkeys
+
+Users can add passkeys in **Settings → Security** and then choose **Sign in with a passkey** on the sign-in page. Passkeys are optional: every other way to sign in keeps working. The button shows only in browsers that support them.
+
+A passkey is tied to your site's hostname (from `SITE_URL`), so a fake site cannot use it. If you move the app to another hostname, existing passkeys stop working and users add new ones.
+
+- **It counts as two-factor.** The device must check the user's PIN, fingerprint or face, and the server refuses a sign-in without that check. A passkey sign-in therefore needs no code, and it opens the admin pages for a super admin.
+- **Adding or removing one** needs a sign-in within the last 10 minutes. If the account already has an authenticator app or a passkey, the user also confirms with one of them.
+- **A password reset removes all of the account's passkeys**, so one added by an intruder does not survive it. This is also how someone who lost their only passkey starts over.
+- **Super admins without an authenticator app keep their passkeys on a reset**, so that access to a mailbox alone never opens the admin pages. Add a second passkey or an authenticator app: if you lose the only passkey, someone with database access has to delete its row from the `passkey` table.
+
 ## Account Lockout
 
 Brute force protection is built in, in two layers (NIST SP 800-63B-4 section 3.2.2):
@@ -221,7 +234,7 @@ Brute force protection is built in, in two layers (NIST SP 800-63B-4 section 3.2
 - **Per email and IP:** 5 failed sign-ins from the same email and IP address within 15 minutes lock that pair for the rest of the window.
 - **Per account, every IP together:** the failures since the account's last successful sign-in are counted. From the 10th on, each attempt waits 30 seconds after the last failure, doubling with every further failure up to one hour. At 100 consecutive failures, password sign-in for that account stops until the owner resets the password or signs in with a sign-in link or a social provider.
 
-The account-wide rule is a wait, not a lock: a stranger guessing at someone's email can slow password sign-in for that account but cannot keep the owner out, because reset, sign-in links and social sign-in are never throttled by it.
+The account-wide rule is a wait, not a lock: a stranger guessing at someone's email can slow password sign-in for that account but cannot keep the owner out, because reset, sign-in links and social sign-in are never throttled by it. Passkey sign-in waits like the password does.
 
 - A refused attempt gets `429 Too Many Requests` with code `ACCOUNT_LOCKED` (and a `Retry-After` header), or `PASSWORD_SIGN_IN_DISABLED` once the 100-failure stop is reached. The right password is refused too while it holds.
 - Failed attempts are kept in the `failed_login_attempts` table for 30 days, for unknown emails too, so the answer never reveals whether an account exists.
@@ -256,7 +269,7 @@ The admin overview shows, per minute over the last hour: wrong passwords, rate-l
 Every security-relevant action is written to an audit log, the `security_events` table:
 
 - **Sign-in**: success, failure (with the email tried), lockout, sign-out
-- **Account**: password changed, reset requested and completed, two-factor turned on or off, backup codes regenerated, a session revoked, account deleted
+- **Account**: password changed, reset requested and completed, two-factor turned on or off, a passkey added or removed, backup codes regenerated, a session revoked, account deleted
 - **Organizations**: invitation sent, cancelled, accepted or declined, a member's role changed, a member removed
 - **Admins**: impersonation started and stopped, a user promoted to super admin at startup
 
@@ -268,6 +281,7 @@ When SMTP is set up, the account owner gets an email when:
 
 - their password is changed or reset
 - two-factor authentication is turned off
+- a passkey is added or removed
 - someone signs in from a device or network the account has not used recently (the same IP address and browser as one of the last 50 sign-ins counts as known; the very first sign-in sends nothing)
 
 Each email says what happened, when, from which IP address and device, and what to do if it was not them.

@@ -52,7 +52,7 @@ const superAdmin = sql`is_super_admin()`;
 // ---------------------------------------------------------------------------
 // Auth tables, read and written only by Better Auth's drizzle adapter (and
 // other server code through adminDb). The export names (user, session,
-// account, verification, twoFactor) are Better Auth's model names and its
+// account, verification, twoFactor, passkey) are Better Auth's model names and its
 // field names are the property keys, so the adapter maps them without a
 // rename table. Shape follows `npx auth generate` for the admin + twoFactor
 // plugins, with uuid ids defaulting in the database (generateId: false) and
@@ -194,6 +194,33 @@ export const twoFactor = pgTable(
     }).onDelete('cascade'),
     index('idx_two_factor_secret').on(t.secret),
     index('idx_two_factor_user_id').on(t.userId),
+  ]
+).enableRLS();
+
+// passkey plugin (auth/passkey.ts). One credential belongs to one account, so
+// its id is unique; the signature counter is an unsigned 32-bit number.
+export const passkey = pgTable(
+  'passkey',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    name: text('name'),
+    publicKey: text('public_key').notNull(),
+    userId: uuid('user_id').notNull(),
+    credentialID: text('credential_id').notNull().unique('passkey_credential_id_key'),
+    counter: bigint('counter', { mode: 'number' }).notNull(),
+    deviceType: text('device_type').notNull(),
+    backedUp: boolean('backed_up').notNull(),
+    transports: text('transports'),
+    createdAt: authCreatedAt(),
+    aaguid: text('aaguid'),
+  },
+  (t) => [
+    foreignKey({
+      name: 'passkey_user_id_fkey',
+      columns: [t.userId],
+      foreignColumns: [user.id],
+    }).onDelete('cascade'),
+    index('idx_passkey_user_id').on(t.userId),
   ]
 ).enableRLS();
 
@@ -621,7 +648,7 @@ export const securityEvents = pgTable(
   (t) => [
     check(
       'security_events_type_check',
-      sql`type IN ('sign_in', 'sign_in_failed', 'account_locked', 'sign_out', 'password_changed', 'password_reset_requested', 'password_reset_completed', 'email_changed', 'two_factor_enabled', 'two_factor_disabled', 'backup_codes_regenerated', 'session_revoked', 'role_changed', 'user_banned', 'user_unbanned', 'impersonation_started', 'impersonation_stopped', 'org_invitation_created', 'org_invitation_accepted', 'org_invitation_declined', 'org_invitation_cancelled', 'org_member_removed', 'account_deleted')`
+      sql`type IN ('sign_in', 'sign_in_failed', 'account_locked', 'sign_out', 'password_changed', 'password_reset_requested', 'password_reset_completed', 'email_changed', 'two_factor_enabled', 'two_factor_disabled', 'backup_codes_regenerated', 'passkey_added', 'passkey_removed', 'session_revoked', 'role_changed', 'user_banned', 'user_unbanned', 'impersonation_started', 'impersonation_stopped', 'org_invitation_created', 'org_invitation_accepted', 'org_invitation_declined', 'org_invitation_cancelled', 'org_member_removed', 'account_deleted')`
     ),
     index('idx_security_events_occurred_at').on(t.occurredAt.desc().nullsFirst()),
     index('idx_security_events_subject').on(t.subjectUserId, t.occurredAt.desc().nullsFirst()),

@@ -38,6 +38,12 @@ export const AUTH_RATE_LIMITS: ReadonlyArray<{
   { path: '/api/auth/request-password-reset', windowMs: MINUTE, max: 3 },
   { path: '/api/auth/send-verification-email', windowMs: MINUTE, max: 3 },
   { path: '/api/auth/two-factor/*', windowMs: 10 * SECOND, max: 3 },
+  // Not one /passkey/* cap: a sign-in or an add is two calls, plus the list.
+  { path: '/api/auth/passkey/generate-authenticate-options', windowMs: MINUTE, max: 10 },
+  { path: '/api/auth/passkey/verify-authentication', windowMs: MINUTE, max: 10 },
+  { path: '/api/auth/passkey/generate-register-options', windowMs: 10 * SECOND, max: 3 },
+  { path: '/api/auth/passkey/verify-registration', windowMs: 10 * SECOND, max: 3 },
+  { path: '/api/auth/passkey/delete-passkey', windowMs: 10 * SECOND, max: 3 },
 ];
 
 // biome-ignore lint/suspicious/noExplicitAny: works for any app's Variables

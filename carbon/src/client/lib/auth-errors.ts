@@ -47,6 +47,8 @@ const CODE_KEYS = new Map<string, string>([
   ['TWO_FACTOR_NOT_ENABLED', 'auth.errors.twoFactorNotEnabled'],
   ['MFA_REQUIRED', 'auth.errors.mfaRequired'],
   ['REAUTH_REQUIRED', 'auth.errors.reauthRequired'],
+  ['AUTHENTICATION_FAILED', 'auth.errors.passkeyFailed'],
+  ['ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED', 'auth.errors.passkeyExists'],
   ['IMPERSONATION_NOT_ALLOWED', 'auth.errors.impersonationNotAllowed'],
   ['SESSION_EXPIRED', 'auth.errors.sessionExpired'],
   ['PASSWORD_UNLINK_NOT_ALLOWED', 'auth.errors.passwordUnlinkNotAllowed'],

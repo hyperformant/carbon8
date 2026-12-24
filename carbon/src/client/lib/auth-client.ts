@@ -1,3 +1,4 @@
+import { passkeyClient } from '@better-auth/passkey/client';
 import {
   adminClient,
   inferAdditionalFields,
@@ -12,7 +13,7 @@ import { createAuthClient } from 'better-auth/react';
  * Sessions are HttpOnly cookies on this origin: page JS never sees a session
  * token, and every call here (and every `/api/*` fetch) carries the cookie
  * on its own. The plugins mirror the server's: two-factor (TOTP + backup
- * codes), admin (impersonation) and magic link.
+ * codes), admin (impersonation), magic link and passkeys.
  *
  * The extra fields are declared here rather than inferred from the server
  * instance, so the client bundle never imports server code.
@@ -26,6 +27,7 @@ export const authClient = createAuthClient({
     twoFactorClient(),
     adminClient(),
     magicLinkClient(),
+    passkeyClient(),
     inferAdditionalFields({
       user: { onboardingCompleted: { type: 'boolean', required: false } },
       session: { twoFactorVerified: { type: 'boolean', required: false, input: false } },

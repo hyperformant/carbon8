@@ -13,6 +13,7 @@ describe('Session cookies: on https every auth cookie is __Host-', () => {
   // and is same-site. Browsers refuse a __Host- cookie that has a Domain or
   // a Path other than /, so a sibling cannot plant a session of its own.
   const DIST = join(ROOT, 'node_modules', 'better-auth', 'dist');
+const PASSKEY_DIST = join(ROOT, 'node_modules/@better-auth/passkey/dist');
 
   async function configured(siteUrl: string) {
     vi.resetModules();
@@ -81,6 +82,8 @@ describe('Session cookies: on https every auth cookie is __Host-', () => {
     for (const { id } of plugins ?? []) {
       const dir = join(DIST, 'plugins', id);
       if (existsSync(dir)) scanned.push(...files(dir));
+      // Better Auth's, in a package of its own.
+      else if (id === 'passkey') scanned.push(...files(PASSKEY_DIST));
       else expect(ours, `plugin ${id} is neither Better Auth's nor ours`).toContain(`id: '${id}'`);
     }
     expect(ours).not.toMatch(/\.set(Signed)?Cookie\(/);

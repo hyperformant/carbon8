@@ -339,7 +339,7 @@ trusted code.
 
 No add-on role can touch a server-only table: any public table with row-level
 security on and no policies (the Better Auth tables `"user"`, `session`,
-`account`, `verification` and `two_factor`, and `failed_login_attempts`),
+`account`, `verification`, `two_factor` and `passkey`, and `failed_login_attempts`),
 because bypassing RLS would otherwise read straight through it.
 `app.revoke_server_only_tables()` (`0002_baseline_post.sql`) derives that set
 from the catalog and revokes it from every role but superusers and the
@@ -483,7 +483,8 @@ A session is aal2 when `session.twoFactorVerified` is true, and the ONLY
 writer of that column is the after hook in `assurance.ts`: a successful TOTP or
 backup-code verification marks the session it was verified for, and only
 when the user really has an enrolled factor afterwards (a confirmed
-`two_factor` row and `twoFactorEnabled`). The field is `input: false`
+`two_factor` row and `twoFactorEnabled`); a passkey sign-in with user
+verification marks the session it creates. The field is `input: false`
 (`auth/index.ts`), so no client body can set it, and every new session
 starts at false (Better Auth re-applies the field default on each
 createSession, so even the sessions that enable/disable re-issue drop
@@ -539,6 +540,18 @@ Enrolling and managing a factor:
   password account passwordless, and so enrollable without the password.
 - an impersonation session may not touch two-factor at all.
 
+Passkeys (`carbon/src/server/auth/passkey.ts`):
+- a passkey sign-in is aal2 by itself, for super admins too: the server
+  requires user verification and refuses a sign-in without it.
+- adding or removing one needs a session under 10 minutes old, and aal2 once
+  the account has a confirmed authenticator app or a passkey. Enrolling an
+  authenticator app on an account with a passkey needs aal2 as well.
+- sign-in is refused while the account lockout or the wrong-code lock holds,
+  for a banned user, and for an unverified email when SMTP is set up.
+- a password reset removes the account's passkeys, except those of a super
+  admin with no authenticator app.
+- decision record: `docs/decisions/2026-12-23-passkeys.md`.
+
 Better Auth's admin endpoints (/admin/*) always need aal2, whatever the
 global MFA setting, the same rule as the app's own super-admin routes.
 stop-impersonating is exempt: an impersonation session is always aal1 and
@@ -581,7 +594,7 @@ Why: [decisions/2026-12-23-no-inline-scripts-in-the-csp.md](./decisions/2026-12-
 
 OWASP ASVS 5.0 V16 (security logging) and V6 (tell users about changes to
 how they authenticate). Every sign-in, failed sign-in, lockout, sign-out,
-password change or reset, two-factor change, backup-code regeneration,
+password change or reset, two-factor or passkey change, backup-code regeneration,
 session revocation, role change, impersonation, organization invitation or
 removal and account deletion is a row in `security_events`: who acted, on
 whom, in which org, the client IP (read the trusted-proxy way) and user
@@ -599,7 +612,7 @@ agent, and flat metadata whose credential-like keys (`password`, `token`,
   timing difference between existing and unknown accounts; a failed
   sign-in resolves the account inside the INSERT.
 - **Owner alerts** (not awaited, through SMTP): password changed or reset,
-  two-factor turned off, and a sign-in whose IP and user agent match none
+  two-factor turned off, a passkey added or removed, and a sign-in whose IP and user agent match none
   of the account's last 50 sign-ins (the first sign-in ever sends
   nothing). They carry no link with a token.
 - **Read it** at Admin > Security Events or
@@ -620,4 +633,5 @@ list. Implementation: `carbon/src/server/lib/audit-log.ts`,
 - Escape helpers: `src/lib/shell.js`.
 - SSH / kubectl helpers: `src/lib/ssh.js` and `src/lib/command.js`.
 - Regression tests: `tests/unit/security/`.
+- Passkeys: `carbon/tests/db/auth-passkeys.test.ts`.
 - MFA aal2 gating (app-side tests): `carbon/tests/integration/server/{middleware/require-aal2,routes/billing-aal2,routes/v1-aal2}.test.ts`.

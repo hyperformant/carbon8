@@ -29,6 +29,8 @@ const ADMIN_DB_ALLOWLIST: Record<string, string> = {
     'mints and resolves the hashed ForwardAuth token and its bound session (auth tables are server-only)',
   'auth/impersonation.ts':
     "reads an impersonation target's role to refuse super admins (auth tables are server-only)",
+  'auth/passkey.ts':
+    'checks the account behind a passkey sign-in and removes passkeys on a reset (auth tables are server-only)',
   'auth/sign-in-record.ts':
     'stamps user.last_sign_in_at when a session is issued (auth tables are server-only)',
   'auth/bootstrap-admin.ts':
