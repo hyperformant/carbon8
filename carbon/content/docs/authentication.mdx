@@ -216,12 +216,40 @@ Why: a password alone can be phished or reused from another site, and an admin a
 
 ## Account Lockout
 
-Brute force protection is built in. After **5 failed login attempts** from the same email and IP address within a **15-minute window**, that email and IP pair is locked. After **20 failed attempts** for one email from any mix of IP addresses in the same window, the email is locked for every IP.
+Brute force protection is built in, in two layers (NIST SP 800-63B-4 section 3.2.2):
 
-- Locked accounts receive an HTTP `429 Too Many Requests` response with `remaining_minutes`
-- Failed attempts are tracked in the `failed_login_attempts` table
-- Successful login clears all failed attempts for that email/IP pair
-- Super admins can unlock accounts via the `admin_unlock_account(email)` database function
+- **Per email and IP:** 5 failed sign-ins from the same email and IP address within 15 minutes lock that pair for the rest of the window.
+- **Per account, every IP together:** the failures since the account's last successful sign-in are counted. From the 10th on, each attempt waits 30 seconds after the last failure, doubling with every further failure up to one hour. At 100 consecutive failures, password sign-in for that account stops until the owner resets the password or signs in with a sign-in link or a social provider.
+
+The account-wide rule is a wait, not a lock: a stranger guessing at someone's email can slow password sign-in for that account but cannot keep the owner out, because reset, sign-in links and social sign-in are never throttled by it.
+
+- A refused attempt gets `429 Too Many Requests` with code `ACCOUNT_LOCKED` (and a `Retry-After` header), or `PASSWORD_SIGN_IN_DISABLED` once the 100-failure stop is reached. The right password is refused too while it holds.
+- Failed attempts are kept in the `failed_login_attempts` table for 30 days, for unknown emails too, so the answer never reveals whether an account exists.
+- Any new session for the account, and a password reset, clear its failures.
+- Super admins see held accounts in **Admin, Settings** and can unlock them (`admin_unlock_account(email)`).
+
+## Passwords
+
+New passwords (sign-up, change, reset) follow NIST SP 800-63B-4 section 3.1.1.2:
+
+- **At least 15 characters**, because a password can be the only factor here. Up to 128. No rules about digits, symbols or case, and no forced rotation. A few unrelated words make a good one.
+- **Breached passwords are refused** (`PASSWORD_COMPROMISED`). The server checks Have I Been Pwned's Pwned Passwords range API: only the first 5 characters of the password's SHA-1 hash leave the server, with response padding on, and nothing is sent for sign-in. If the service does not answer within 2 seconds the password is accepted and a warning is logged, so an outage never blocks sign-up. Set `PASSWORD_BREACH_CHECK=false` to turn the check off (for an app that may not call outside services).
+
+The `ADMIN_PASSWORD` the CLI sets is created server-side and is not held to the 15-character rule; turn on two-factor for the admin account.
+
+## Sessions
+
+- A session ends after **7 days without use** and **30 days after sign-in** whatever happens (NIST SP 800-63B-4 section 2.1.3). Using the app slides the idle limit forward once a day; nothing extends the 30 days.
+- **Deleting the account** (`DELETE /api/v1/me`) and Better Auth's own sensitive endpoints need a session signed in within the last **10 minutes**; an older one gets `403 reauth_required`, and the app sends the user to sign in again. Changing the password asks for the current one.
+
+## Sign-Up and Bots
+
+- **Close sign-up:** `SIGNUP_ENABLED=false` stops every way to create an account yourself (email and password, sign-in links, social). Existing accounts still sign in, and the `ADMIN_EMAIL` super admin is still created at startup. Invitations to people without an account cannot be accepted while it is off.
+- **Bot challenge (opt-in):** set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (Cloudflare dashboard, Turnstile) and every sign-up, password sign-in, sign-in link request and password reset request carries a Cloudflare Turnstile token, checked on the server for your own hostname. Turnstile was chosen because it reads the fewest signals of the common providers and sets no tracking cookie for the basic widget; most visitors never see a puzzle. While it is on the server refuses those requests when Cloudflare cannot be reached. The CSP allows `https://challenges.cloudflare.com` only while the keys are set.
+
+## Security Signals
+
+The admin overview shows, per minute over the last hour: wrong passwords, rate-limited requests (429), 401s and 403s. With Redis (`carbon8 add redis`, built in on k8s) every app copy adds to the same counts; without it each copy counts its own. When wrong passwords plus 429s in one minute reach `SECURITY_ALERT_PER_MINUTE` (100 by default; 0 turns it off), the verified super admins get one email, at most once an hour (needs SMTP).
 
 ## Server-Side Auth
 

@@ -3473,7 +3473,7 @@
         "app_service=X/postgres",
         "postgres=X/postgres"
       ],
-      "definition": "CREATE OR REPLACE FUNCTION public.check_account_lockout(p_email text, p_ip_address inet, p_max_attempts integer DEFAULT 5, p_lockout_minutes integer DEFAULT 15)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  attempt_count INTEGER;\n  oldest_relevant TIMESTAMPTZ;\n  email_count INTEGER;\n  email_oldest TIMESTAMPTZ;\n  minutes_remaining INTEGER;\nBEGIN\n  SELECT COUNT(*), MIN(attempted_at)\n  INTO attempt_count, oldest_relevant\n  FROM public.failed_login_attempts\n  WHERE email = LOWER(p_email)\n    AND ip_address = p_ip_address\n    AND attempted_at > NOW() - (p_lockout_minutes || ' minutes')::INTERVAL;\n\n  -- Across every IP: 4x the per-pair limit (20 by default) locks the email\n  -- itself, so guessing one account's password from many IPs is bounded too.\n  SELECT COUNT(*), MIN(attempted_at)\n  INTO email_count, email_oldest\n  FROM public.failed_login_attempts\n  WHERE email = LOWER(p_email)\n    AND attempted_at > NOW() - (p_lockout_minutes || ' minutes')::INTERVAL;\n\n  IF email_count >= p_max_attempts * 4 THEN\n    attempt_count := email_count;\n    oldest_relevant := email_oldest;\n  END IF;\n\n  IF attempt_count >= p_max_attempts THEN\n    minutes_remaining := GREATEST(\n      0,\n      p_lockout_minutes - EXTRACT(EPOCH FROM (NOW() - oldest_relevant))::INTEGER / 60\n    );\n    RETURN jsonb_build_object('locked', true, 'remaining_minutes', minutes_remaining);\n  END IF;\n\n  RETURN jsonb_build_object('locked', false, 'remaining_minutes', 0);\nEND;\n$function$\n"
+      "definition": "CREATE OR REPLACE FUNCTION public.check_account_lockout(p_email text, p_ip_address inet, p_max_attempts integer DEFAULT 5, p_lockout_minutes integer DEFAULT 15)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  attempt_count INTEGER;\n  oldest_relevant TIMESTAMPTZ;\n  email_count INTEGER;\n  email_latest TIMESTAMPTZ;\n  wait_seconds INTEGER;\n  seconds_left INTEGER;\nBEGIN\n  SELECT COUNT(*), MIN(attempted_at)\n  INTO attempt_count, oldest_relevant\n  FROM public.failed_login_attempts\n  WHERE email = LOWER(p_email)\n    AND ip_address = p_ip_address\n    AND attempted_at > NOW() - (p_lockout_minutes || ' minutes')::INTERVAL;\n\n  IF attempt_count >= p_max_attempts THEN\n    seconds_left := GREATEST(\n      0,\n      p_lockout_minutes * 60 - EXTRACT(EPOCH FROM (NOW() - oldest_relevant))::INTEGER\n    );\n    RETURN jsonb_build_object(\n      'locked', true,\n      'reason', 'pair',\n      'retry_after_seconds', seconds_left,\n      'remaining_minutes', CEIL(seconds_left / 60.0)::INTEGER\n    );\n  END IF;\n\n  SELECT COUNT(*), MAX(attempted_at)\n  INTO email_count, email_latest\n  FROM public.failed_login_attempts\n  WHERE email = LOWER(p_email);\n\n  IF email_count >= 100 THEN\n    RETURN jsonb_build_object('locked', true, 'reason', 'disabled', 'remaining_minutes', 0);\n  END IF;\n\n  IF email_count >= 10 THEN\n    wait_seconds := LEAST(3600, 30 * POWER(2, LEAST(email_count - 10, 7)))::INTEGER;\n    seconds_left := wait_seconds - EXTRACT(EPOCH FROM (NOW() - email_latest))::INTEGER;\n    IF seconds_left > 0 THEN\n      RETURN jsonb_build_object(\n        'locked', true,\n        'reason', 'throttled',\n        'retry_after_seconds', seconds_left,\n        'remaining_minutes', CEIL(seconds_left / 60.0)::INTEGER\n      );\n    END IF;\n  END IF;\n\n  RETURN jsonb_build_object('locked', false, 'remaining_minutes', 0);\nEND;\n$function$\n"
     },
     {
       "schema": "public",
@@ -3483,17 +3483,7 @@
         "app_service=X/postgres",
         "postgres=X/postgres"
       ],
-      "definition": "CREATE OR REPLACE FUNCTION public.cleanup_old_login_attempts(p_retention_hours integer DEFAULT 24)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  deleted_count INTEGER;\nBEGIN\n  DELETE FROM public.failed_login_attempts\n  WHERE attempted_at < NOW() - (p_retention_hours || ' hours')::INTERVAL;\n\n  GET DIAGNOSTICS deleted_count = ROW_COUNT;\n  RETURN deleted_count;\nEND;\n$function$\n"
-    },
-    {
-      "schema": "public",
-      "signature": "clear_failed_logins(text,inet)",
-      "owner": "postgres",
-      "acl": [
-        "app_service=X/postgres",
-        "postgres=X/postgres"
-      ],
-      "definition": "CREATE OR REPLACE FUNCTION public.clear_failed_logins(p_email text, p_ip_address inet)\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  DELETE FROM public.failed_login_attempts\n  WHERE email = LOWER(p_email) AND ip_address = p_ip_address;\n$function$\n"
+      "definition": "CREATE OR REPLACE FUNCTION public.cleanup_old_login_attempts(p_retention_hours integer DEFAULT 720)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  deleted_count INTEGER;\nBEGIN\n  DELETE FROM public.failed_login_attempts\n  WHERE attempted_at < NOW() - (p_retention_hours || ' hours')::INTERVAL;\n\n  GET DIAGNOSTICS deleted_count = ROW_COUNT;\n  RETURN deleted_count;\nEND;\n$function$\n"
     },
     {
       "schema": "public",
@@ -3513,7 +3503,7 @@
         "app_service=X/postgres",
         "postgres=X/postgres"
       ],
-      "definition": "CREATE OR REPLACE FUNCTION public.get_locked_accounts(p_max_attempts integer DEFAULT 5, p_lockout_minutes integer DEFAULT 15)\n RETURNS TABLE(email text, attempt_count bigint, first_attempt timestamp with time zone, last_attempt timestamp with time zone)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  SELECT\n    email,\n    COUNT(*) as attempt_count,\n    MIN(attempted_at) as first_attempt,\n    MAX(attempted_at) as last_attempt\n  FROM public.failed_login_attempts\n  WHERE attempted_at > NOW() - (p_lockout_minutes || ' minutes')::INTERVAL\n  GROUP BY email\n  HAVING COUNT(*) >= p_max_attempts\n  ORDER BY last_attempt DESC;\n$function$\n"
+      "definition": "CREATE OR REPLACE FUNCTION public.get_locked_accounts(p_max_attempts integer DEFAULT 5, p_lockout_minutes integer DEFAULT 15)\n RETURNS TABLE(email text, attempt_count bigint, first_attempt timestamp with time zone, last_attempt timestamp with time zone)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  SELECT\n    email,\n    COUNT(*) as attempt_count,\n    MIN(attempted_at) as first_attempt,\n    MAX(attempted_at) as last_attempt\n  FROM public.failed_login_attempts\n  GROUP BY email\n  -- A recent burst (a pair may be locked) or an account the throttle holds.\n  HAVING COUNT(*) FILTER (\n      WHERE attempted_at > NOW() - (p_lockout_minutes || ' minutes')::INTERVAL\n    ) >= p_max_attempts\n    OR COUNT(*) >= 10\n  ORDER BY last_attempt DESC;\n$function$\n"
     },
     {
       "schema": "public",
@@ -3754,7 +3744,7 @@
     {
       "name": "cleanup-login-attempts",
       "schedule": "0 */6 * * *",
-      "command": "\n  DO $body$\n  DECLARE\n    deleted_count INTEGER;\n  BEGIN\n    DELETE FROM public.failed_login_attempts\n    WHERE attempted_at < now() - interval '24 hours';\n    GET DIAGNOSTICS deleted_count = ROW_COUNT;\n    PERFORM public.log_cron_job('cleanup-login-attempts', 'succeeded',\n      'Deleted ' || deleted_count || ' old login attempts');\n  EXCEPTION WHEN OTHERS THEN\n    PERFORM public.log_cron_job('cleanup-login-attempts', 'failed', NULL, SQLERRM);\n  END $body$;\n  ",
+      "command": "\n  DO $body$\n  DECLARE\n    deleted_count INTEGER;\n  BEGIN\n    deleted_count := public.cleanup_old_login_attempts();\n    PERFORM public.log_cron_job('cleanup-login-attempts', 'succeeded',\n      'Deleted ' || deleted_count || ' old login attempts');\n  EXCEPTION WHEN OTHERS THEN\n    PERFORM public.log_cron_job('cleanup-login-attempts', 'failed', NULL, SQLERRM);\n  END $body$;\n  ",
       "database": "postgres",
       "username": "postgres",
       "active": true
@@ -3769,7 +3759,6 @@
     }
   ],
   "seededSettings": [
-    "api_docs_enabled",
     "app_theme",
     "mfa_enabled",
     "user_docs_enabled"

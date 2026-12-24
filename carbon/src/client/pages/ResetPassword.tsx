@@ -9,7 +9,9 @@ import { Input } from '../components/ui/input';
 import { authClient } from '../lib/auth-client';
 import { authErrorKey, unwrap } from '../lib/auth-errors';
 
-const MIN_PASSWORD_LENGTH = 8;
+// The server's rule (auth/password-policy.ts): NIST SP 800-63B-4 3.1.1.2.
+const MIN_PASSWORD_LENGTH = 15;
+const MAX_PASSWORD_LENGTH = 128;
 
 /**
  * Landing page of the emailed reset link. The auth API checks the link and
@@ -96,6 +98,7 @@ export default function ResetPassword() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={MIN_PASSWORD_LENGTH}
+              maxLength={MAX_PASSWORD_LENGTH}
               autoComplete="new-password"
               autoFocus
             />
@@ -107,6 +110,7 @@ export default function ResetPassword() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
               minLength={MIN_PASSWORD_LENGTH}
+              maxLength={MAX_PASSWORD_LENGTH}
               autoComplete="new-password"
             />
 

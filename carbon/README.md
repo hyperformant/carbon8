@@ -83,7 +83,7 @@ flowchart TD
 - **Blog**: MDX-powered blog with frontmatter, auto-generated sitemap and RSS
 - **Changelog**: MDX-powered changelog with version tags
 - **Documentation**: MDX-powered docs with sidebar navigation, full-text search (Cmd+K), and prev/next links
-- **Documentation Visibility**: Super-admin toggles in Admin → Settings for the User Docs surface (`/docs`) and the API Docs surface (`/api/docs` and `/api/openapi.json`); both default to on
+- **Documentation Visibility**: Super-admin toggles in Admin → Settings for the User Docs surface (`/docs`) and the API Docs surface (`/api/docs` and `/api/openapi.json`). User docs default to on; API docs default to on in development and off in production
 - **Legal Pages**: Privacy policy and terms of service with placeholder support
 - **i18n**: Internationalized throughout, ships English-only; add languages with `carbon8 configure globalization`
 - **Analytics**: Privacy-friendly product analytics via Plausible (cookie-free, no cross-site tracking)

@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { AuthCardLayout } from '../components/auth/AuthCardLayout';
 import { FormError } from '../components/auth/FormError';
+import { captchaHeaders, Turnstile } from '../components/auth/Turnstile';
 import { Button } from '../components/ui/button';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
+import { useAuthSettings } from '../hooks/api';
 import { authClient } from '../lib/auth-client';
 import { unwrap } from '../lib/auth-errors';
 
@@ -15,6 +17,9 @@ export default function ForgotPassword() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
+  const siteKey = useAuthSettings().data?.settings?.turnstileSiteKey ?? null;
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,13 +28,20 @@ export default function ForgotPassword() {
 
     try {
       // The emailed link lands on /reset-password?token=... (or ?error=).
-      unwrap(await authClient.requestPasswordReset({ email, redirectTo: '/reset-password' }));
+      unwrap(
+        await authClient.requestPasswordReset({
+          email,
+          redirectTo: '/reset-password',
+          fetchOptions: captchaHeaders(captchaToken),
+        })
+      );
       // The same answer whether or not the account exists (no enumeration).
       setSuccess(true);
     } catch {
       setError(t('auth.reset.sendFailed'));
     } finally {
       setLoading(false);
+      setCaptchaReset((n) => n + 1);
     }
   };
 
@@ -71,7 +83,15 @@ export default function ForgotPassword() {
               autoFocus
             />
 
-            <Button type="submit" disabled={loading} className="w-full">
+            {siteKey && (
+              <Turnstile siteKey={siteKey} onToken={setCaptchaToken} resetKey={captchaReset} />
+            )}
+
+            <Button
+              type="submit"
+              disabled={loading || (!!siteKey && !captchaToken)}
+              className="w-full"
+            >
               {loading ? t('auth.sending') : t('auth.reset.sendLink')}
             </Button>
           </form>

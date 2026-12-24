@@ -95,7 +95,16 @@ $$;
 -- ACCOUNT LOCKOUT FUNCTIONS (server-only)
 -- ============================================================================
 
--- Check if an account is locked due to too many failed attempts
+-- Whether a password sign-in for (email, IP) may run now. Two rules
+-- (docs/decisions/2026-12-23-auth-security-best-practices.md):
+-- 1. Per (email, IP): p_max_attempts failures in p_lockout_minutes lock that
+--    pair until the window passes.
+-- 2. Per account, every IP: rows are the consecutive failures since the last
+--    success (a new session deletes them). From the 10th on, each attempt
+--    waits 30 s doubling per failure, capped at 1 hour, after the latest
+--    one; at 100 password sign-in stops until a reset or a sign-in link
+--    (NIST SP 800-63B-4 3.2.2). A wait, not a lock, so a stranger cannot
+--    keep the owner out; reset and magic link are never throttled here.
 CREATE OR REPLACE FUNCTION check_account_lockout(
   p_email TEXT,
   p_ip_address INET,
@@ -112,8 +121,9 @@ DECLARE
   attempt_count INTEGER;
   oldest_relevant TIMESTAMPTZ;
   email_count INTEGER;
-  email_oldest TIMESTAMPTZ;
-  minutes_remaining INTEGER;
+  email_latest TIMESTAMPTZ;
+  wait_seconds INTEGER;
+  seconds_left INTEGER;
 BEGIN
   SELECT COUNT(*), MIN(attempted_at)
   INTO attempt_count, oldest_relevant
@@ -122,25 +132,39 @@ BEGIN
     AND ip_address = p_ip_address
     AND attempted_at > NOW() - (p_lockout_minutes || ' minutes')::INTERVAL;
 
-  -- Across every IP: 4x the per-pair limit (20 by default) locks the email
-  -- itself, so guessing one account's password from many IPs is bounded too.
-  SELECT COUNT(*), MIN(attempted_at)
-  INTO email_count, email_oldest
-  FROM public.failed_login_attempts
-  WHERE email = LOWER(p_email)
-    AND attempted_at > NOW() - (p_lockout_minutes || ' minutes')::INTERVAL;
-
-  IF email_count >= p_max_attempts * 4 THEN
-    attempt_count := email_count;
-    oldest_relevant := email_oldest;
+  IF attempt_count >= p_max_attempts THEN
+    seconds_left := GREATEST(
+      0,
+      p_lockout_minutes * 60 - EXTRACT(EPOCH FROM (NOW() - oldest_relevant))::INTEGER
+    );
+    RETURN jsonb_build_object(
+      'locked', true,
+      'reason', 'pair',
+      'retry_after_seconds', seconds_left,
+      'remaining_minutes', CEIL(seconds_left / 60.0)::INTEGER
+    );
   END IF;
 
-  IF attempt_count >= p_max_attempts THEN
-    minutes_remaining := GREATEST(
-      0,
-      p_lockout_minutes - EXTRACT(EPOCH FROM (NOW() - oldest_relevant))::INTEGER / 60
-    );
-    RETURN jsonb_build_object('locked', true, 'remaining_minutes', minutes_remaining);
+  SELECT COUNT(*), MAX(attempted_at)
+  INTO email_count, email_latest
+  FROM public.failed_login_attempts
+  WHERE email = LOWER(p_email);
+
+  IF email_count >= 100 THEN
+    RETURN jsonb_build_object('locked', true, 'reason', 'disabled', 'remaining_minutes', 0);
+  END IF;
+
+  IF email_count >= 10 THEN
+    wait_seconds := LEAST(3600, 30 * POWER(2, LEAST(email_count - 10, 7)))::INTEGER;
+    seconds_left := wait_seconds - EXTRACT(EPOCH FROM (NOW() - email_latest))::INTEGER;
+    IF seconds_left > 0 THEN
+      RETURN jsonb_build_object(
+        'locked', true,
+        'reason', 'throttled',
+        'retry_after_seconds', seconds_left,
+        'remaining_minutes', CEIL(seconds_left / 60.0)::INTEGER
+      );
+    END IF;
   END IF;
 
   RETURN jsonb_build_object('locked', false, 'remaining_minutes', 0);
@@ -163,22 +187,8 @@ AS $$
 $$;
 --> statement-breakpoint
 
--- Clear failed login attempts on successful login
-CREATE OR REPLACE FUNCTION clear_failed_logins(
-  p_email TEXT,
-  p_ip_address INET
-)
-RETURNS VOID
-LANGUAGE sql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-  DELETE FROM public.failed_login_attempts
-  WHERE email = LOWER(p_email) AND ip_address = p_ip_address;
-$$;
---> statement-breakpoint
-
--- Admin function to unlock an account
+-- Forget every failure for an email: a new session (any sign-in method), a
+-- password reset, or a super admin's unlock (auth/lockout.ts).
 CREATE OR REPLACE FUNCTION admin_unlock_account(p_email TEXT)
 RETURNS VOID
 LANGUAGE sql
@@ -189,9 +199,10 @@ AS $$
 $$;
 --> statement-breakpoint
 
--- Cleanup old failed login attempts
+-- Cleanup old failed login attempts. 30 days, so the consecutive count the
+-- lockout reads reaches 100 under any pace faster than 100 a month.
 CREATE OR REPLACE FUNCTION cleanup_old_login_attempts(
-  p_retention_hours INTEGER DEFAULT 24
+  p_retention_hours INTEGER DEFAULT 720
 )
 RETURNS INTEGER
 LANGUAGE plpgsql
@@ -232,9 +243,12 @@ AS $$
     MIN(attempted_at) as first_attempt,
     MAX(attempted_at) as last_attempt
   FROM public.failed_login_attempts
-  WHERE attempted_at > NOW() - (p_lockout_minutes || ' minutes')::INTERVAL
   GROUP BY email
-  HAVING COUNT(*) >= p_max_attempts
+  -- A recent burst (a pair may be locked) or an account the throttle holds.
+  HAVING COUNT(*) FILTER (
+      WHERE attempted_at > NOW() - (p_lockout_minutes || ' minutes')::INTERVAL
+    ) >= p_max_attempts
+    OR COUNT(*) >= 10
   ORDER BY last_attempt DESC;
 $$;
 --> statement-breakpoint
@@ -245,8 +259,6 @@ $$;
 REVOKE EXECUTE ON FUNCTION check_account_lockout(TEXT, INET, INTEGER, INTEGER) FROM PUBLIC, app_user;
 --> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION record_failed_login(TEXT, INET) FROM PUBLIC, app_user;
---> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION clear_failed_logins(TEXT, INET) FROM PUBLIC, app_user;
 --> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION admin_unlock_account(TEXT) FROM PUBLIC, app_user;
 --> statement-breakpoint
@@ -415,9 +427,7 @@ SELECT cron.schedule(
   DECLARE
     deleted_count INTEGER;
   BEGIN
-    DELETE FROM public.failed_login_attempts
-    WHERE attempted_at < now() - interval '24 hours';
-    GET DIAGNOSTICS deleted_count = ROW_COUNT;
+    deleted_count := public.cleanup_old_login_attempts();
     PERFORM public.log_cron_job('cleanup-login-attempts', 'succeeded',
       'Deleted ' || deleted_count || ' old login attempts');
   EXCEPTION WHEN OTHERS THEN
@@ -563,13 +573,12 @@ SELECT cron.schedule(
 --   mfa_enabled        whether sign-in enforces a second factor
 --   app_theme          the admin's theme overrides ({} = CSS defaults)
 --   user_docs_enabled  the MDX docs site (/docs) and every link to it
---   api_docs_enabled   /api/docs, /api/openapi.json and /api/swagger together
---                      (the spec is what the viewers render, so hiding the
---                      viewers alone would not take the docs down)
+-- api_docs_enabled (/api/docs, /api/openapi.json and /api/swagger together)
+-- is not seeded: until an admin sets it the docs are off in production and
+-- on in development (lib/docs-settings.ts).
 INSERT INTO app_settings (key, value)
 VALUES
   ('mfa_enabled', '{"enabled": false}'::jsonb),
   ('app_theme', '{}'::jsonb),
-  ('user_docs_enabled', '{"enabled": true}'::jsonb),
-  ('api_docs_enabled', '{"enabled": true}'::jsonb)
+  ('user_docs_enabled', '{"enabled": true}'::jsonb)
 ON CONFLICT (key) DO NOTHING;

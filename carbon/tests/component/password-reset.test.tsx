@@ -49,12 +49,12 @@ describe('password reset', () => {
 
   it('sets the new password with the token from the link', async () => {
     await renderApp('/reset-password?token=tok-123', routes);
-    await userEvent.type(screen.getByPlaceholderText('auth.reset.newPassword'), 'new-password-1');
-    await userEvent.type(screen.getByPlaceholderText('auth.reset.confirmPassword'), 'new-password-1');
+    await userEvent.type(screen.getByPlaceholderText('auth.reset.newPassword'), 'new-pass-phrase-1');
+    await userEvent.type(screen.getByPlaceholderText('auth.reset.confirmPassword'), 'new-pass-phrase-1');
     await userEvent.click(screen.getByRole('button', { name: 'auth.reset.update' }));
     await waitFor(() =>
       expect(authClient.resetPassword).toHaveBeenCalledWith({
-        newPassword: 'new-password-1',
+        newPassword: 'new-pass-phrase-1',
         token: 'tok-123',
       })
     );
@@ -63,7 +63,7 @@ describe('password reset', () => {
 
   it('refuses mismatched passwords before calling the API', async () => {
     await renderApp('/reset-password?token=tok-123', routes);
-    await userEvent.type(screen.getByPlaceholderText('auth.reset.newPassword'), 'new-password-1');
+    await userEvent.type(screen.getByPlaceholderText('auth.reset.newPassword'), 'new-pass-phrase-1');
     await userEvent.type(screen.getByPlaceholderText('auth.reset.confirmPassword'), 'new-password-2');
     await userEvent.click(screen.getByRole('button', { name: 'auth.reset.update' }));
     expect(await screen.findByText('auth.reset.mismatch')).toBeInTheDocument();
