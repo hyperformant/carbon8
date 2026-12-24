@@ -11,6 +11,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # The merge queue tests each pull request on top of the ones ahead of it, so
+  # a PR green on an old base cannot break main. No job filters on paths, so
+  # every required check reports here.
+  merge_group: {}
   # ON-DEMAND RUN FOR A SPECIFIC COMMIT. Not a convenience — without it there
   # are commits on `main` that CANNOT be released.
   #
@@ -181,8 +185,8 @@ jobs:
     # Not on a person's pull request: this leg re-runs both tiers (about 9
     # minutes, the slowest job) to catch a floor that moved, which only a
     # dependency or Node change can do. It runs on every push to main, which
-    # release.yml requires green, and on Dependabot's pull requests, because an
-    # auto-merged bump gets no run on main. Skipped, the job still reports
+    # release.yml requires green, in the merge queue, and on Dependabot's pull
+    # requests, because an auto-merged bump gets no run on main. Skipped, the job still reports
     # success to the required check of the same name.
     if: github.event_name != 'pull_request' || github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest

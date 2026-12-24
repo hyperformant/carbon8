@@ -7,6 +7,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Analyze is a required check, so the merge queue needs it to report.
+  merge_group: {}
   schedule:
     - cron: '15 6 * * 2'
 
