@@ -171,7 +171,7 @@ updates:
   #      ONE PR, so an image used in both compose and k8s (traefik, grafana,
   #      loki, prometheus, redis) moves in both at once; the
   #      census also fails when their tags differ.
-  #   2. `js-pins`: .github/image-pins/Dockerfile, the never-built mirror of
+  #   2. `js-pins`: docker/image-pins/Dockerfile, the never-built mirror of
   #      the Docker Hub pins still held in JS constants (diagnose probes,
   #      binfmt). Red until the constant named in that file's header is
   #      updated in the same PR.
@@ -255,7 +255,7 @@ updates:
   - package-ecosystem: docker
     cooldown:
       default-days: 7
-    directory: /.github/image-pins
+    directory: /docker/image-pins
     schedule:
       interval: weekly
       day: monday
@@ -276,7 +276,7 @@ updates:
   - package-ecosystem: docker
     cooldown:
       default-days: 7
-    directory: /.github/lint-tools
+    directory: /docker/lint-tools
     schedule:
       interval: weekly
       day: monday

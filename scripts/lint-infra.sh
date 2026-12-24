@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Lints what Biome cannot read: shell scripts, GitHub workflows, Dockerfiles,
 # and the commits of the current branch for secrets. Each linter runs from the
-# image pinned in .github/lint-tools/Dockerfile, so CI and a laptop run the
+# image pinned in docker/lint-tools/Dockerfile, so CI and a laptop run the
 # same version and nothing has to be installed beyond Docker.
 #
 #   pnpm lint:infra                 the four CI runs
@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 image() {
-  awk -v stage="$1" '$1 == "FROM" && $4 == stage { print $2 }' .github/lint-tools/Dockerfile
+  awk -v stage="$1" '$1 == "FROM" && $4 == stage { print $2 }' docker/lint-tools/Dockerfile
 }
 
 # Warnings and errors gate; style notes do not. actionlint hands each run:

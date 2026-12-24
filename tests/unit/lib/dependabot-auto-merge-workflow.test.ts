@@ -1,7 +1,7 @@
 /**
- * Which Dependabot bumps may merge themselves, and how long a release waits
- * before Dependabot proposes it. The decide step runs here as CI runs it, with
- * a stub `gh`.
+ * Every Dependabot bump waits 7 days before it is proposed, and then for a
+ * person: the workflow labels it and says why, and cannot merge. The step runs
+ * here as CI runs it, with a stub `gh`.
  * Why: docs/decisions/2026-12-23-dependabot-bumps-wait-for-a-person.md
  */
 import { execFileSync } from 'node:child_process';
@@ -15,28 +15,42 @@ import { readRepoFile } from '../../_shared/source-files.js';
 type Step = {
   id?: string;
   name?: string;
-  if?: string;
   uses?: string;
   run?: string;
-  env?: Record<string, string>;
   'continue-on-error'?: boolean;
 };
-const workflow = loadYaml(readRepoFile('.github', 'workflows', 'dependabot-auto-merge.yml')) as {
+const text = readRepoFile('.github', 'workflows', 'dependabot-auto-merge.yml');
+const workflow = loadYaml(text) as {
   on: Record<string, unknown>;
-  jobs: Record<string, { if: string; steps: Step[] }>;
+  permissions: unknown;
+  jobs: Record<string, { if: string; permissions: Record<string, string>; steps: Step[] }>;
 };
-const job = workflow.jobs['auto-merge'];
-const decide = job.steps.find((s) => s.id === 'decide') as Step;
-const merge = job.steps.find((s) => s.run?.includes('gh pr merge')) as Step;
+const job = workflow.jobs.hold;
+const say = job.steps.at(-1) as Step;
+const { updates } = loadYaml(readRepoFile('.github', 'dependabot.yml')) as {
+  updates: {
+    'package-ecosystem': string;
+    directory?: string;
+    directories?: string[];
+    cooldown?: unknown;
+  }[];
+};
 
 it('every Dependabot entry waits 7 days', () => {
-  const { updates } = loadYaml(readRepoFile('.github', 'dependabot.yml')) as {
-    updates: { 'package-ecosystem': string; cooldown?: unknown }[];
-  };
   expect(updates.length).toBeGreaterThan(0);
   for (const u of updates) {
     expect(u.cooldown, u['package-ecosystem']).toEqual({ 'default-days': 7 });
   }
+});
+
+// Dependabot refuses to change a file under .github/ from any other ecosystem,
+// so each of its updates there fails.
+it('only the github-actions entries look inside .github', () => {
+  const inside = updates
+    .filter((u) => u['package-ecosystem'] !== 'github-actions')
+    .flatMap((u) => u.directories ?? [u.directory ?? ''])
+    .filter((dir) => dir.startsWith('/.github'));
+  expect(inside).toEqual([]);
 });
 
 describe('what the workflow trusts', () => {
@@ -56,22 +70,36 @@ describe('what the workflow trusts', () => {
     }
   });
 
-  it('merges only on the decision, and only the commit it judged', () => {
-    expect(merge.if).toBe("steps.decide.outputs.merge == 'true'");
-    expect(merge.run).toContain('gh pr merge --squash --match-head-commit "$HEAD_SHA" "$PR_URL"');
-    const meta = job.steps.find((s) => s.id === 'meta');
-    expect(meta?.['continue-on-error'], 'a failed read must reach the hold step').toBe(true);
-    expect(job.steps.at(-1)?.if).toBe("steps.decide.outputs.hold != ''");
+  it('cannot merge or approve: it may only label and comment', () => {
+    expect(workflow.permissions).toEqual({});
+    expect(Object.keys(workflow.jobs)).toEqual(['hold']);
+    expect(job.permissions).toEqual({ 'pull-requests': 'write' });
+    expect(text).not.toMatch(/gh pr (merge|review)/);
+  });
+
+  it('a failed metadata read still reaches the last step', () => {
+    expect(job.steps.find((s) => s.id === 'meta')?.['continue-on-error']).toBe(true);
+    expect(say).not.toHaveProperty('if');
   });
 });
 
-describe('the hold rule', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dependabot-decide-'));
+describe('the comment', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dependabot-hold-'));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  // `gh pr comment <url> ... --body <text>`: the text is the last argument.
   writeFileSync(
     join(dir, 'gh'),
-    '#!/bin/sh\ncase "$2" in */commits) r=$COMMITS ;; */files) r=$FILES ;; esac\n' +
-      'printf "%s" "$r"\n[ -n "$r" ]\n',
+    `#!/bin/bash
+case "$1 $2" in
+  "api "*/commits) r=$COMMITS ;;
+  "api "*/files) r=$FILES ;;
+  "pr edit") echo "$*" >> "$OUT"; exit 0 ;;
+  "pr comment") echo "\${@: -1}" >> "$OUT"; exit 0 ;;
+  *) exit 0 ;;
+esac
+printf "%s" "$r"
+[ -n "$r" ]
+`,
   );
   chmodSync(join(dir, 'gh'), 0o755);
 
@@ -79,87 +107,83 @@ describe('the hold rule', () => {
     author: { login: 'dependabot[bot]' },
     commit: { verification: { verified: true } },
   };
-  const file = (filename: string, status = 'modified') => ({ filename, status });
+  const file = (filename: string) => ({ filename, status: 'modified' });
   const dep = (level: string) => ({ updateType: level && `version-update:semver-${level}` });
-  /** The shipped list is empty, so these cases bring one of their own. */
-  const SAFE = 'safe.lock';
 
-  /** The step's outputs for one pull request. A string is sent as it is. */
-  const outputs = (pr: { deps?: unknown; commits?: unknown; files?: unknown; safe?: string }) => {
+  /** The label call and the comment for one pull request. A string is sent as it is. */
+  const posted = (pr: { deps?: unknown; commits?: unknown; files?: unknown }) => {
     const raw = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
     const out = join(dir, 'output');
     writeFileSync(out, '');
-    execFileSync('bash', ['-e', '-c', decide.run ?? ''], {
+    execFileSync('bash', ['-e', '-c', say.run ?? ''], {
       stdio: 'pipe',
       env: {
         ...process.env,
-        ...decide.env,
-        SAFE_FILES: pr.safe ?? JSON.stringify([SAFE]),
         PATH: `${dir}:${process.env.PATH}`,
-        GITHUB_OUTPUT: out,
+        OUT: out,
+        REPO: 'o/r',
+        PR_URL: 'https://github.test/o/r/pull/1',
+        PR_API: 'repos/o/r/pulls/1',
         DEPS_JSON: raw(pr.deps ?? [dep('patch')]),
         COMMITS: raw(pr.commits ?? [bot]),
-        FILES: raw(pr.files ?? [file(SAFE)]),
+        FILES: raw(pr.files ?? [file('pnpm-lock.yaml')]),
       },
     });
     return readFileSync(out, 'utf-8');
   };
+  const reasons = (pr: Parameters<typeof posted>[0]) =>
+    posted(pr)
+      .split('\n')
+      .filter((l) => l.startsWith('- '));
 
-  it('ships an empty safe list, so no bump merges itself', () => {
-    expect(decide.env?.SAFE_FILES).toBe('[]');
-    expect(outputs({ safe: '[]' })).toContain('not on the safe list');
+  it('labels and holds even a signed patch bump', () => {
+    const out = posted({});
+    expect(out).toContain('--add-label needs-review');
+    expect(out).toContain('This does not merge itself.');
+    expect(reasons({})).toEqual([expect.stringContaining('beside secrets')]);
+    expect(reasons({ deps: [dep('patch'), dep('minor')] })).toHaveLength(1);
   });
 
   it.each([
-    '.github/lint-tools/Dockerfile',
+    'docker/lint-tools/Dockerfile',
     'services/observability/compose/docker-compose.yml',
     'carbon/docker-compose.override.yml',
     'carbon/k8s/base/redis/deployment.yaml',
-  ])('names the nightly scan when it holds the image bump in %s', (name) => {
-    expect(outputs({ files: [file(name)] })).toContain('image-scan.yml');
-    expect(outputs({ files: [file('pnpm-lock.yaml')] })).not.toContain('image-scan.yml');
-  });
-
-  it('lets a patch or minor bump of a safe file merge', () => {
-    expect(outputs({})).toBe('merge=true\n');
-    expect(outputs({ deps: [dep('patch'), dep('minor')] })).toBe('merge=true\n');
+  ])('names the nightly scan for the image bump in %s', (name) => {
+    expect(posted({ files: [file(name)] })).toContain('image-scan.yml');
   });
 
   it.each([
-    ['root npm', 'pnpm-lock.yaml'],
-    ['template npm', 'carbon/package-lock.json'],
-    ['an action', '.github/workflows/release.yml'],
-    ['an image', 'docker/node-runtime/Dockerfile'],
-    ['a file no rule knows', 'something/new.lock'],
-  ])('holds %s, alone or beside a safe file', (_, name) => {
-    for (const files of [[file(name)], [file(SAFE), file(name)]]) {
-      const out = outputs({ files });
-      expect(out).toContain('beside secrets');
-      expect(out).not.toContain('merge=true');
-    }
-  });
-
-  it.each([
-    ['a major', { deps: [dep('major')] }],
-    ['a group with one major', { deps: [dep('patch'), dep('major')] }],
-    ['an unknown update size', { deps: [dep('patch'), dep('')] }],
-    ['no metadata', { deps: '' }],
-    ['empty metadata', { deps: [] }],
-    ['unreadable metadata', { deps: 'not json' }],
-    ["a maintainer's fix commit", { commits: [bot, { ...bot, author: { login: 'someone' } }] }],
-    ['a second Dependabot commit, which the metadata skips', { commits: [bot, bot] }],
-    ['a commit with no GitHub author', { commits: [{ ...bot, author: null }] }],
+    ['a major', { deps: [dep('major')] }, 'major version'],
+    ['a group with one major', { deps: [dep('patch'), dep('major')] }, 'major version'],
+    ['an unknown update size', { deps: [dep('patch'), dep('')] }, 'major version'],
+    ['no metadata', { deps: '' }, 'major version'],
+    ['unreadable metadata', { deps: 'not json' }, 'major version'],
+    [
+      "a maintainer's fix commit",
+      { commits: [bot, { ...bot, author: { login: 'someone' } }] },
+      'one signed commit',
+    ],
+    [
+      'a commit with no GitHub author',
+      { commits: [{ ...bot, author: null }] },
+      'one signed commit',
+    ],
     [
       'an unsigned commit',
       { commits: [{ ...bot, commit: { verification: { verified: false } } }] },
+      'one signed commit',
     ],
-    ['a failed commits read', { commits: '' }],
-    ['a failed files read', { files: '' }],
-    ['an API error body', { files: { message: 'Not Found' } }],
-    ['no files', { files: [] }],
-    ['a file renamed onto a safe path', { files: [file(SAFE, 'renamed')] }],
-  ])('holds %s', (_, pr) => {
-    const out = outputs(pr);
-    expect(out).toMatch(/^hold<<EOF\n(- .+\n)+EOF\n$/);
+    ['a failed commits read', { commits: '' }, 'one signed commit'],
+  ])('says so for %s', (_, pr, reason) => {
+    expect(reasons(pr)).toEqual([
+      expect.stringContaining('beside secrets'),
+      expect.stringContaining(reason),
+    ]);
+  });
+
+  it('still posts when the files cannot be read', () => {
+    expect(reasons({ files: '' })).toHaveLength(1);
+    expect(reasons({ files: { message: 'Not Found' } })).toHaveLength(1);
   });
 });

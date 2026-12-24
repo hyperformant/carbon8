@@ -1008,7 +1008,7 @@ export function csiInstallImageRewrites(providerId, manifest = 'csi') {
 /**
  * Throwaway probe pods `carbon8 diagnose` runs in a cluster: busybox for
  * the in-cluster DNS/HTTP probe, pinned by tag and multi-arch index digest
- * (Dependabot sees it through .github/image-pins/Dockerfile), and our
+ * (Dependabot sees it through docker/image-pins/Dockerfile), and our
  * netprobe (docker/netprobe/) for the deep network battery: the four tools
  * it runs on Alpine, built by publish-images.yml. Its tag moves with any
  * change to docker/netprobe. The package must be PUBLIC.

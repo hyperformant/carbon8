@@ -10,7 +10,7 @@
  * for `image:` and `--image=`). ALLOWLIST: refs that cannot carry a digest at
  * commit time, each with its reason. At the bottom: Dependabot watches every
  * directory holding a pin, and JS-held pins are mirrored in
- * .github/image-pins/Dockerfile.
+ * docker/image-pins/Dockerfile.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -358,7 +358,7 @@ describe('every shipped image ref is pinned by digest', () => {
         'docker/node-runtime/Dockerfile',
         'docker/postgres-walg/Dockerfile',
         'docker/wal-g/Dockerfile',
-        '.github/image-pins/Dockerfile',
+        'docker/image-pins/Dockerfile',
       ]),
     );
     expect(WORKFLOWS.length).toBeGreaterThan(5);
@@ -539,13 +539,13 @@ describe('every shipped image ref is pinned by digest', () => {
     // Two sites naming the same tag with different digests means one of them
     // was bumped and the other forgotten. Scope: the files Dependabot moves
     // together in its `images` PR. The JS-held pins and their mirror
-    // (.github/image-pins) move in their own hand-sync PR, with explicit
+    // (docker/image-pins) move in their own hand-sync PR, with explicit
     // parity checks below, so they may briefly differ from a compose copy.
     const byTag = new Map<string, Set<string>>();
     const sites = [
       ...COMPOSE_FILES.flatMap(yamlImageSites),
       ...K8S_FILES.flatMap(yamlImageSites),
-      ...DOCKERFILES.filter((f) => f !== '.github/image-pins/Dockerfile').flatMap(dockerfileSites),
+      ...DOCKERFILES.filter((f) => f !== 'docker/image-pins/Dockerfile').flatMap(dockerfileSites),
     ];
     for (const { ref } of sites) {
       if (!PINNED.test(ref)) continue;
@@ -558,7 +558,7 @@ describe('every shipped image ref is pinned by digest', () => {
 });
 
 describe('Dependabot can bump every pinned location', () => {
-  const PINS_DOCKERFILE = '.github/image-pins/Dockerfile';
+  const PINS_DOCKERFILE = 'docker/image-pins/Dockerfile';
   const dependabot = loadYaml(readRepoFile('.github/dependabot.yml')) as {
     updates: Array<{ 'package-ecosystem': string; directory?: string; directories?: string[] }>;
   };
@@ -645,7 +645,7 @@ describe('Dependabot can bump every pinned location', () => {
           u['package-ecosystem'] === 'docker' &&
           (u.directory === dir || u.directories?.includes(dir)),
       );
-    for (const dir of ['/.github/image-pins', '/docker/postgres-walg', '/docker/node-runtime']) {
+    for (const dir of ['/docker/image-pins', '/docker/postgres-walg', '/docker/node-runtime']) {
       const entries = entryFor(dir);
       expect(entries, dir).toHaveLength(1);
       expect(entries[0].directories ?? [entries[0].directory]).toEqual([dir]);

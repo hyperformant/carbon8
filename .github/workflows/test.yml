@@ -11,26 +11,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # ON-DEMAND RUN FOR A SPECIFIC COMMIT. Not a convenience — without it there
-  # are commits on `main` that CANNOT be released.
-  #
-  # GitHub deliberately does not create workflow runs for pushes made with
-  # `GITHUB_TOKEN` (its recursion guard). `dependabot-auto-merge.yml` merges
-  # with exactly that token, so every auto-merged bump lands on `main` with
-  # NO Test Suite run of its own. Observed 2026-08-21: ten bumps merged
-  # 20:26-20:52 (8c3d5719 -> 6a78254b) and `gh run list --commit` returned
-  # zero runs for every one of them.
-  #
-  # That is not just missing coverage. release.yml's guard queries
-  # `test.yml/runs?head_sha=$SHA` and refuses anything that is not `success`
-  # — an absent run reads as `none`, so a freshly auto-merged `main` is
-  # UNRELEASABLE until some later normal push happens to produce a run.
-  # Dispatching this workflow against the ref yields a run keyed to that
-  # head SHA, which is exactly what the guard looks for.
-  #
-  # The deeper question — whether auto-merge should verify the merge result
-  # itself rather than leaving it to whoever pushes next — is open; see the
-  # note in dependabot-auto-merge.yml.
+  # On demand, for a commit on main with no finished run of its own: GitHub
+  # starts none for a push made with GITHUB_TOKEN, and a newer push cancels an
+  # older run. release.yml refuses a commit without a green run, so dispatching
+  # this on main is what makes such a commit releasable.
   workflow_dispatch: {}
   # Nightly, for the engines-min job alone: every other job skips a schedule.
   schedule:
@@ -106,7 +90,7 @@ jobs:
         run: pnpm dupes
 
       # Shell scripts, these workflows, Dockerfiles, and a secret scan of the
-      # branch's own commits. Linter versions: .github/lint-tools/Dockerfile.
+      # branch's own commits. Linter versions: docker/lint-tools/Dockerfile.
       - name: Lint shell, workflows, Dockerfiles and secrets
         run: pnpm lint:infra
 
@@ -322,6 +306,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          # The merge commit and both its parents: the audit reads what changed.
+          fetch-depth: 2
 
       # The CLI that makes the project runs on its own dependencies (pnpm);
       # the project installs its own with npm. Two setup-node steps, one cache
@@ -347,30 +333,28 @@ jobs:
       - name: Install the CLI's dependencies
         run: pnpm install
 
-      # carbon/package-lock.json is copied verbatim into every new npm project
-      # (writeTemplateLockfile), so a high-severity advisory against it is
-      # shipped to every customer scaffold — not just a note on our own CI.
-      #
-      # This gate exists because that failure mode is silent and was already
-      # real: on 2026-08-12 the committed lock carried 3 high advisories
-      # (fast-uri, js-yaml, nanoid) while a freshly-resolved tree carried none.
-      # Nothing was red, because until then the lock was CI-only and every
-      # `create` re-resolved on the user's machine.
-      #
-      # Fix is almost always a pure lockfile refresh, no manifest edit:
+      # carbon/package-lock.json is copied into every new npm project, so an
+      # advisory against it ships. A pull request answers for it only when it
+      # changes the lockfile or this check: an advisory published today is not
+      # the fault of an unrelated change. dependency-audit.yml runs the same
+      # audit nightly and release.yml before it publishes. HEAD is the pull
+      # request merged into HEAD^1, its base; a diff that cannot be read audits.
+      # Why: docs/decisions/2026-12-23-a-pull-request-is-blocked-only-by-its-own-change.md
+      - name: Does this pull request change what the audit reads?
+        id: audit-scope
+        if: github.event_name == 'pull_request'
+        run: |
+          if git rev-parse --verify --quiet 'HEAD^2' > /dev/null &&
+            git diff --quiet --no-renames 'HEAD^1' HEAD -- carbon/package.json \
+              carbon/package-lock.json carbon/.npmrc scripts/audit-shipped-lockfile.mjs; then
+            echo 'skip=true' >> "$GITHUB_OUTPUT"
+            echo 'No change to the shipped lockfile: the nightly run and the release audit it.'
+          fi
+
+      # The fix is almost always a pure lockfile refresh:
       #   cd carbon && npm audit fix --package-lock-only && npm ci --dry-run
-      #
-      # Gated at `high` deliberately. A new third-party advisory will redden
-      # unrelated PRs; that is the intended trade — shipping a known-high
-      # scaffold to paying users is the worse outcome. If the noise becomes
-      # unmanageable, move this to a scheduled job that opens an issue rather
-      # than dropping the check.
-      # The one exception is an advisory with no fixed release anywhere, which
-      # no lockfile can clear. The script lists those by id (NO_FIX_YET),
-      # reports them, and fails again the day a newer release of the package
-      # is published. 2026-11-17: picomatch GHSA-fc5q-39xc-vjpf blocked every
-      # PR with nothing to refresh to.
       - name: Audit the shipped lockfile
+        if: github.event_name == 'pull_request' && steps.audit-scope.outputs.skip != 'true'
         working-directory: carbon
         run: node ../scripts/audit-shipped-lockfile.mjs
 
@@ -481,6 +465,7 @@ jobs:
   # inside the app and its tables come from the migrations. Every value is a
   # dev-init local default (its auth secret is random per run), so no secrets.
   template-db:
+    # A required status check, like Template Tests: do not rename it.
     name: Template DB Tests (carbon, real Postgres + RLS)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest

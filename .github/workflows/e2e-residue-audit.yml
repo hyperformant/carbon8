@@ -40,7 +40,9 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
-          cache: 'pnpm'
+          # No Actions cache beside credentials: any run on main can write it.
+          # Why: docs/decisions/2026-12-23-a-pull-request-is-blocked-only-by-its-own-change.md
+          package-manager-cache: false
 
       - name: Install dependencies
         run: pnpm install

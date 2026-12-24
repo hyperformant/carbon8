@@ -21,7 +21,7 @@ export const PLATFORM_BUILD_FLAG = `--platform=${TARGET_PLATFORM}`;
  * The binfmt installer the hint below tells an operator to run, pinned by tag
  * and multi-arch index digest like every other image ref
  * (tests/unit/deploy/image-digest-census.test.ts); mirrored in
- * .github/image-pins/Dockerfile so Dependabot proposes its bumps.
+ * docker/image-pins/Dockerfile so Dependabot proposes its bumps.
  */
 export const BINFMT_IMAGE =
   'tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0';

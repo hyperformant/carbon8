@@ -191,15 +191,25 @@ describe('the two descriptions are independently written', () => {
   });
 });
 
+/** Pin lists Dependabot reads. Here and not in .github/, which it may not change. */
+const NEVER_BUILT = [
+  join('docker', 'image-pins', 'Dockerfile'),
+  join('docker', 'lint-tools', 'Dockerfile'),
+];
+
 describe('docker/ holds no undocumented publishable image', () => {
   it('knows about every Dockerfile under docker/', () => {
-    // docker/ is exactly "images this repo publishes to our own ghcr org", so a
-    // new subdirectory here is a new package page. Triage it into OWNED_IMAGES
-    // rather than letting it ship blank.
+    // Apart from the pin lists, docker/ is exactly "images this repo publishes
+    // to our own ghcr org", so a new subdirectory here is a new package page.
+    // Triage it into OWNED_IMAGES rather than letting it ship blank.
     const found = sourceFiles(join(REPO_ROOT, 'docker'), { relativeTo: REPO_ROOT })
       .filter((rel) => basename(rel) === 'Dockerfile')
       .sort();
-    expect(found).toEqual(OWNED_IMAGES.map((i) => i.dockerfile).sort());
+    expect(found).toEqual([...OWNED_IMAGES.map((i) => i.dockerfile), ...NEVER_BUILT].sort());
+  });
+
+  it.each(NEVER_BUILT)('%s says it is never built', (path) => {
+    expect(readRepoFile(path)).toMatch(/^# NEVER BUILT\b/m);
   });
 });
 

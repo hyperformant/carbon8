@@ -111,7 +111,7 @@ function jobRunCommands(relPath: string, jobId: string): string[] {
 
 // Dockerfiles that pin a `node:` base image, and those that deliberately
 // don't (the db image is FROM the official postgres Alpine image; docker/wal-g
-// is a Go build; .github/image-pins is never built, it only shows Dependabot
+// is a Go build; docker/image-pins is never built, it only shows Dependabot
 // the image pins held in JS constants). Listing the second group is what makes the inventory meaningful:
 // adding Node to one of them, or adding a new Dockerfile entirely, has to be
 // triaged here.
@@ -124,8 +124,8 @@ const NON_NODE_DOCKERFILES = [
   join('docker', 'postgres-walg', 'Dockerfile'),
   join('docker', 'wal-g', 'Dockerfile'),
   join('docker', 'netprobe', 'Dockerfile'),
-  join('.github', 'image-pins', 'Dockerfile'),
-  join('.github', 'lint-tools', 'Dockerfile'),
+  join('docker', 'image-pins', 'Dockerfile'),
+  join('docker', 'lint-tools', 'Dockerfile'),
 ];
 
 // Only genuinely irrelevant trees are skipped. Dot-directories are NOT

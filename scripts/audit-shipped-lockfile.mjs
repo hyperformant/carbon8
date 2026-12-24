@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * The audit gate for the lockfile the template ships (run from carbon/ by the
- * "Template Tests" job). It fails on any high or critical advisory, as
+ * The audit gate for the lockfile the template ships, run from carbon/: on a
+ * pull request that changes that lockfile, every night, and before a release.
+ * It fails on any high or critical advisory, as
  * `npm audit --audit-level=high` did, with one difference: an advisory that
  * has no fixed release anywhere is listed in NO_FIX_YET and reported without
  * failing, because no lockfile, ours or a customer's fresh install, can be
@@ -116,8 +117,10 @@ function main() {
     console.error(`npm audit did not return a report (exit ${audit.status}):\n${audit.stderr}`);
     process.exit(2);
   }
-  if (report.error) {
-    console.error(`npm audit failed: ${report.error.summary ?? JSON.stringify(report.error)}`);
+  // Without `vulnerabilities` it is an error report, or nothing this can judge.
+  if (report.error || typeof report.vulnerabilities !== 'object') {
+    const why = report.error?.summary || report.message || JSON.stringify(report);
+    console.error(`npm audit failed: ${why}`);
     process.exit(2);
   }
   const { failures, waived } = judge({

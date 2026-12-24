@@ -256,8 +256,20 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
-          cache: 'pnpm'
+          # No Actions cache beside credentials: any run on main can write it.
+          # Why: docs/decisions/2026-12-23-a-pull-request-is-blocked-only-by-its-own-change.md
+          package-manager-cache: false
           registry-url: 'https://registry.npmjs.org'
+
+      # What a pull request is not blocked by has to stop here: an advisory
+      # published since the merge. Before the install, and in this job, so a
+      # re-run audits again. A registry that cannot answer fails both.
+      - name: Audit pnpm-lock.yaml (high and critical fail)
+        run: pnpm audit --audit-level high
+
+      - name: Audit the shipped lockfile
+        working-directory: carbon
+        run: node ../scripts/audit-shipped-lockfile.mjs
 
       - name: Install dependencies
         run: pnpm install
