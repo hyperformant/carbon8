@@ -42,7 +42,7 @@ function expectExit() {
 
 describe('env: auth configuration fails closed', () => {
   it('accepts the full set', async () => {
-    const env = await loadEnv({ ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'long-enough' });
+    const env = await loadEnv({ ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'x'.repeat(15) });
     expect(env.SITE_URL).toBe('https://app.example.com');
   });
 
@@ -51,7 +51,7 @@ describe('env: auth configuration fails closed', () => {
     ['SITE_URL empty', { SITE_URL: '' }],
     ['BETTER_AUTH_SECRET missing', { BETTER_AUTH_SECRET: undefined }],
     ['BETTER_AUTH_SECRET under 32 characters', { BETTER_AUTH_SECRET: 'short' }],
-    ['ADMIN_PASSWORD under 8 characters', { ADMIN_PASSWORD: 'short' }],
+    ['ADMIN_PASSWORD under 15 characters', { ADMIN_PASSWORD: 'short' }],
   ])('refuses to start: %s', async (_name, overrides) => {
     const exit = expectExit();
     await expect(loadEnv(overrides)).rejects.toThrow('exit 1');

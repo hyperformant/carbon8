@@ -66,7 +66,7 @@ describeDocker('Docker Services Smoke Test', () => {
 
     // Create project
     execSync(
-      `node ${join(REPO_ROOT, 'src/cli.js')} create ${projectName} -y -install -admin-email test@smoke.local -admin-password smoketest123`,
+      `node ${join(REPO_ROOT, 'src/cli.js')} create ${projectName} -y -install -admin-email test@smoke.local -admin-password smoketest123456`,
       {
         // -install: the Migrations cases run the project's own
         // `npm run db:migrate`, which needs its dependencies.

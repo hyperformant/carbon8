@@ -68,29 +68,37 @@ describe('validateAdminEmail', () => {
 });
 
 describe('validateAdminPassword', () => {
-  it.each([['Tr0ub4dour!'], ['safe-password'], ['8chars!!']])('accepts %s', (good) => {
-    expect(validateAdminPassword(good)).toBeUndefined();
-  });
-
-  it('rejects short', () => {
-    expect(validateAdminPassword('short')).toMatch(/8/);
-  });
-
-  it.each([["Tr0ub'dour"], [`Tr0ub"dour`], ['Tr0ub`dour'], ['Tr0ub$dour'], ['Tr0ub\\dour']])(
-    'rejects shell metachar %s',
-    (bad) => {
-      expect(validateAdminPassword(bad)).toBeTruthy();
+  it.each([['Tr0ub4dour-horse!'], ['safe-password-long'], ['x'.repeat(64)]])(
+    'accepts %s',
+    (good) => {
+      expect(validateAdminPassword(good)).toBeUndefined();
     },
   );
 
+  // NIST SP 800-63B-4: 15 minimum for a single-factor password.
+  it('rejects 14 characters and accepts 15', () => {
+    expect(validateAdminPassword('a'.repeat(14))).toMatch(/15/);
+    expect(validateAdminPassword('a'.repeat(15))).toBeUndefined();
+  });
+
+  it.each([
+    ["Tr0ub'dour-horse"],
+    [`Tr0ub"dour-horse`],
+    ['Tr0ub`dour-horse'],
+    ['Tr0ub$dour-horse'],
+    ['Tr0ub\\dour-horse'],
+  ])('rejects shell metachar %s', (bad) => {
+    expect(validateAdminPassword(bad)).toMatch(/must not contain/);
+  });
+
   it('rejects control characters', () => {
-    expect(validateAdminPassword('Tr0ub\ndour')).toBeTruthy();
-    expect(validateAdminPassword('Tr0ub\tdour')).toBeTruthy();
-    expect(validateAdminPassword('Tr0ub\x00dour')).toBeTruthy();
+    expect(validateAdminPassword('Tr0ub\ndour-horse')).toMatch(/control/);
+    expect(validateAdminPassword('Tr0ub\tdour-horse')).toMatch(/control/);
+    expect(validateAdminPassword('Tr0ub\x00dour-horse')).toMatch(/control/);
   });
 
   it('rejects non-printable / non-ASCII', () => {
-    expect(validateAdminPassword('Tr0ubédour')).toBeTruthy();
+    expect(validateAdminPassword('Tr0ubédour-horse')).toMatch(/ASCII/);
   });
 });
 
