@@ -45,3 +45,8 @@ Please include:
 - Because deployments are self-hosted, remediation is delivered as a released
   version plus, where needed, an upgrade path (`carbon8 upgrade`); we will
   describe the operator action required in the advisory.
+
+## Attacks already closed
+
+The [threat register](docs/threat-model.md) lists each attack vector we have
+fixed, the test that guards the fix, and the change that would reopen it.
