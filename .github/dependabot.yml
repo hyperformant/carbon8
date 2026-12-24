@@ -1,8 +1,14 @@
 version: 2
 
+# Every entry waits 7 days before it proposes a routine release: a poisoned one
+# is usually pulled within days. Security updates ignore the cooldown. For an
+# image whose registry gives no publish date, Dependabot skips the wait.
+# Who merges what: docs/decisions/2026-12-23-dependabot-bumps-wait-for-a-person.md
 updates:
   # Root CLI package
   - package-ecosystem: npm
+    cooldown:
+      default-days: 7
     directory: /
     # semantic-release 26 and @semantic-release/github 13 need Node >=26.13;
     # we run Node 24 (.nvmrc). Drop this when .nvmrc moves to 26.
@@ -61,7 +67,7 @@ updates:
   #      the lock IS the shipped artifact, package.json ranges are not.
   #   2. Weekly is deliberate and sufficient. Security advisories do NOT wait
   #      for this schedule; Dependabot opens those as soon as they land, and
-  #      dependabot-auto-merge.yml merges them once CI is green.
+  #      a person merges them (dependabot-auto-merge.yml labels them).
   #   3. Transitive-only drift no longer reaches users on its own. It used to
   #      arrive free, because every `create` re-resolved the floating ranges on
   #      the user's machine. Now it lands only via these PRs and the security
@@ -71,6 +77,8 @@ updates:
   # The Template Tests job in test.yml runs `npm ci` + typecheck + test:prepush
   # + build against this lockfile, so a bump that breaks it cannot merge.
   - package-ecosystem: npm
+    cooldown:
+      default-days: 7
     directory: /carbon
     schedule:
       interval: weekly
@@ -104,6 +112,8 @@ updates:
 
   # GitHub Actions versions (referenced in .github/workflows/*.yml)
   - package-ecosystem: github-actions
+    cooldown:
+      default-days: 7
     directory: /
     schedule:
       interval: weekly
@@ -127,6 +137,8 @@ updates:
   # runs that workflow, so a major is a change a person tries first.
   # Why: docs/decisions/2026-12-23-bundled-services-supply-chain-and-ci.md
   - package-ecosystem: github-actions
+    cooldown:
+      default-days: 7
     directory: /carbon
     schedule:
       interval: weekly
@@ -195,6 +207,8 @@ updates:
   # Dependabot's compose filename pattern; they carry no images, and the
   # census fails if one ever gains an `image:` line.
   - package-ecosystem: docker
+    cooldown:
+      default-days: 7
     directories:
       - /carbon
       - /docker/carbon-autoscaler
@@ -217,6 +231,8 @@ updates:
   # Compose files: the template's (shipped into every project), the add-on
   # services'. Same `images` PR as the Dockerfiles and k8s manifests.
   - package-ecosystem: docker-compose
+    cooldown:
+      default-days: 7
     directories:
       - /carbon
       - /services/*/compose
@@ -226,6 +242,8 @@ updates:
       - dependencies
 
   - package-ecosystem: docker
+    cooldown:
+      default-days: 7
     directory: /.github/image-pins
     schedule:
       interval: weekly
@@ -245,6 +263,8 @@ updates:
   # The linters scripts/lint-infra.sh runs (shellcheck, actionlint, hadolint,
   # gitleaks). A bump here changes only what the Lint job runs.
   - package-ecosystem: docker
+    cooldown:
+      default-days: 7
     directory: /.github/lint-tools
     schedule:
       interval: weekly
@@ -262,6 +282,8 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: docker
+    cooldown:
+      default-days: 7
     directory: /docker/postgres-walg
     # A PostgreSQL major is a data-format change (dump/restore or
     # pg_upgrade), never a routine bump. Minors, digest moves and wal-g
@@ -285,6 +307,8 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: docker
+    cooldown:
+      default-days: 7
     directory: /docker/node-runtime
     schedule:
       interval: weekly
