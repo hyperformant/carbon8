@@ -6,6 +6,10 @@ comment with the reasons. It merges only one signed Dependabot commit, all
 patch or minor, that changes nothing outside its `SAFE_FILES`, and that list is
 empty. Security updates skip the cooldown and wait for a person too.
 
+**Since then:** the list and the merge step are gone, so the workflow can only
+label and comment, and jobs with credentials restore no Actions cache
+([why](./2026-12-23-a-pull-request-is-blocked-only-by-its-own-change.md)).
+
 **The threat:** a bad release reaches main unseen. Merging is the boundary:
 before it, a bump runs with a read-only token and a cache only its own pull
 request can read. After it, the code runs beside secrets:

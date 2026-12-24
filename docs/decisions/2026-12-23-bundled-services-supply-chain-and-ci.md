@@ -78,9 +78,10 @@ failing is alerting.
   expired finding fails; a Trivy error fails too, in its own summary section.
 - Already running: OpenSSF Scorecard (`scorecard.yml`) and CodeQL.
 
-**Worth turning on, not built here:** Dependabot alerts and security updates
-in the repo settings (they arrive between weekly runs), secret scanning with
-push protection, the GitHub Advisory Database feed for the images we mirror,
+Dependabot alerts, its security updates, and secret scanning with push
+protection are on in the repo settings.
+
+**Worth turning on, not built here:** the GitHub Advisory Database feed for the images we mirror,
 and a feed for agentic-attack tooling (ThreatDefence's
 agentic-attack-detections) to turn into WAF rules where a project runs one.
 

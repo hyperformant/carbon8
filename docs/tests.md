@@ -13,7 +13,26 @@ Carbon8's test suite is organized into 4 tiers. Each tier has a one-sentence def
 
 `unit` + `integration` run in CI on every push to a pull request or to main, each split into two parallel shards (`vitest --shard`) behind one required check. The pre-push hook runs only the unit tests related to the change. `loadtest` is on-demand against a running target. `e2e` requires `REAL_INFRA=true` and credentials in `tests/.env.e2e` (gitignored; copy `tests/.env.e2e.example` and fill in the values you need; real shell/CI env vars still win over the file).
 
-**What gates a release:** the `Test Suite` workflow (unit + integration + lint + the template job, which runs the template's tests in a project `carbon8 create` made from the commit); the manually dispatched Release workflow refuses a commit without a green full run. **e2e is NOT a release gate**; it runs manually via `workflow_dispatch` (see below), so "e2e green on real infra" is a point-in-time result, not a property of every published version. Restore any "all green" claim only after a fresh full-matrix record run on the shipping commit.
+**What gates a release:** the `Test Suite` workflow (unit + integration + lint + the template jobs, which run the template's tests in a project `carbon8 create` made from the commit and its database tests on a real Postgres); the manually dispatched Release workflow refuses a commit without a green full run, then audits both lockfiles before it publishes. **e2e is NOT a release gate**; it runs manually via `workflow_dispatch` (see below), so "e2e green on real infra" is a point-in-time result, not a property of every published version. Restore any "all green" claim only after a fresh full-matrix record run on the shipping commit.
+
+## What runs when
+
+A pull request is blocked only by what it changes. Anything the outside world can break (a new advisory, a new release, a date) is checked at night or before a release, so it never stops an unrelated change.
+
+| | Every pull request | Every night | Before a release |
+|---|---|---|---|
+| Lint, types, unused and duplicated code, secret scan | yes | | the commit's green `Test Suite` run |
+| Unit and integration tests | yes | | the same run |
+| Template tests, and its database tests on a real Postgres | yes | | the same run |
+| CodeQL (`Analyze`) | yes | weekly | |
+| Both tiers on the oldest supported Node | Dependabot's only | yes | |
+| Audit of the lockfile every project ships | only if it changes `carbon/package.json`, `carbon/package-lock.json`, `carbon/.npmrc` or the audit script | yes | yes |
+| Audit of the CLI's own lockfile | | yes | yes |
+| Vulnerability scan of every image | | yes | |
+| Newest upstream images and Docker (version channel) | | yes | |
+| Our images and mirrors are public, multi-arch and match their pins | | | yes |
+
+The required checks are `Lint`, `Unit Tests`, `Integration Tests`, `Unit + Integration (engines.node minimum)`, `Template Tests (carbon)`, `Template DB Tests (carbon, real Postgres + RLS)` and `Analyze`. A red nightly run opens an issue (`ci-failure-issue.yml`). A new check that reads a registry, an API or today's date belongs in the night column. Why: [the decision](./decisions/2026-12-23-a-pull-request-is-blocked-only-by-its-own-change.md).
 
 ## Integration sub-trees
 

@@ -5,7 +5,7 @@ name: Image scan
 # red scheduled run opens an issue (ci-failure-issue.yml). Unfixed ones are
 # left out: there is nothing to move to. The fix is a new tag or digest in
 # src/lib/images.js or the compose file or manifest that pins the image.
-# Trivy runs from its image, pinned by digest in .github/lint-tools/Dockerfile
+# Trivy runs from its image, pinned by digest in docker/lint-tools/Dockerfile
 # (Dependabot moves it), never from an install script or a movable tag.
 # Why: docs/decisions/2026-12-23-bundled-services-supply-chain-and-ci.md
 on:
@@ -39,7 +39,7 @@ jobs:
       - name: Scan
         run: |
           set -uo pipefail
-          trivy=$(awk '$1 == "FROM" && $4 == "trivy" { print $2 }' .github/lint-tools/Dockerfile)
+          trivy=$(awk '$1 == "FROM" && $4 == "trivy" { print $2 }' docker/lint-tools/Dockerfile)
           mkdir -p "$RUNNER_TEMP/trivy-cache"
           found=()
           errored=()

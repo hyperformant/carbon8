@@ -10,6 +10,10 @@ comes in through vite and vitest, so every pull request failed a required
 check with no lockfile to refresh to. The maintainer chose to set it aside
 until upstream ships a fix.
 
+**Since 2026-12-23** it blocks only a pull request that changes that lockfile,
+and runs every night and before a release
+([why](./2026-12-23-a-pull-request-is-blocked-only-by-its-own-change.md)).
+
 **Do not undo:** do not turn the table into a general ignore list. An entry is
 only for an advisory with no fixed release, it names the newest release of the
 package when it was written, and the gate fails again the day a newer one is

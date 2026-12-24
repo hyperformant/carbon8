@@ -4,8 +4,9 @@
  * docs/decisions/2026-12-23-bundled-services-supply-chain-and-ci.md: a
  * top-level `permissions`, no `pull_request_target`, a `workflow_run` job never
  * checks out the triggering run's code, every action pinned by full commit,
- * checkouts keep no git credentials, and a workflow a pull request starts names
- * no secret but the run's own token. The December 2026 preview-build campaign
+ * checkouts keep no git credentials, a workflow a pull request starts names
+ * no secret but the run's own token, and (ours only) a job with credentials
+ * restores no Actions cache, which any run on main can write. The December 2026 preview-build campaign
  * broke each one of these somewhere; each ALLOWLIST entry says why it must.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -13,7 +14,12 @@ import { load as loadYaml } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 
 type Step = { uses?: string; with?: Record<string, unknown> };
-type Job = { uses?: string; steps?: Step[] };
+type Job = {
+  uses?: string;
+  steps?: Step[];
+  environment?: unknown;
+  permissions?: Record<string, string> | string;
+};
 type Workflow = { on: Record<string, unknown>; permissions?: unknown; jobs: Record<string, Job> };
 
 const DIRS = ['.github/workflows', 'carbon/.github/workflows'];
@@ -44,6 +50,78 @@ const checkouts = (wf: Workflow) =>
       .filter((s) => s.uses?.startsWith('actions/checkout@'))
       .map((s) => ({ job, step: s, path: String(s.with?.path ?? '.') })),
   );
+
+/** Whether `job` holds a secret, or a token that can change something. */
+const holdsCredentials = (wf: Workflow, job: Job) => {
+  const scopes = job.permissions ?? wf.permissions ?? 'write-all';
+  // security-events only uploads scan results: it cannot publish or merge.
+  const writes =
+    typeof scopes === 'string'
+      ? scopes === 'write-all'
+      : Object.entries(scopes).some(([k, v]) => v === 'write' && k !== 'security-events');
+  const names = [...JSON.stringify(job).matchAll(/\bsecrets\.(\w+)/g)].map((m) => m[1]);
+  return writes || 'environment' in job || names.some((s) => s !== 'GITHUB_TOKEN');
+};
+
+/** Why `step` can restore an Actions cache, or undefined when it cannot. */
+const restoresCache = ({ uses = '', with: input = {} }: Step): string | undefined => {
+  const action = uses.split('@')[0];
+  if (/^actions\/cache(\/|$)/.test(action)) return 'actions/cache';
+  if (action === 'actions/setup-node') {
+    if (input.cache) return 'setup-node `cache`';
+    if (input['package-manager-cache'] !== false) return 'set `package-manager-cache: false`';
+  }
+  if (action === 'pnpm/action-setup' && input.cache) return 'pnpm/action-setup `cache`';
+  // Downloaded, not the runner's own: it goes through the Actions cache.
+  if (action === 'docker/setup-buildx-action' && input.version && input['cache-binary'] !== false) {
+    return 'setup-buildx `version`';
+  }
+  if (action === 'docker/setup-qemu-action' && input['cache-image'] !== false) return 'setup-qemu';
+  if (/type=gha/.test(String(input['cache-from'] ?? ''))) return '`cache-from: type=gha`';
+  return undefined;
+};
+
+describe('a job with credentials restores no Actions cache', () => {
+  const jobs = FILES.filter((f) => f.startsWith('.github/')).flatMap((file) => {
+    const wf = read(file);
+    return Object.entries(wf.jobs)
+      .filter(([, job]) => holdsCredentials(wf, job))
+      .map(([id, job]) => ({ name: `${file.slice('.github/workflows/'.length)} ${id}`, job }));
+  });
+
+  it('finds the jobs that hold them', () => {
+    expect(jobs.map((j) => j.name)).toEqual(
+      expect.arrayContaining([
+        'release.yml release',
+        'e2e-residue-audit.yml audit',
+        'e2e-us-perf.yml matrix',
+        'e2e-us-perf.yml publish-perf',
+        'version-channel.yml publish',
+      ]),
+    );
+  });
+
+  it.each(jobs)('$name', ({ job }) => {
+    expect((job.steps ?? []).map(restoresCache).filter(Boolean)).toEqual([]);
+  });
+
+  it.each<[string, Step, boolean]>([
+    ['setup-node with a cache', { uses: 'actions/setup-node@x', with: { cache: 'pnpm' } }, true],
+    ['setup-node left to decide', { uses: 'actions/setup-node@x' }, true],
+    [
+      'setup-node told not to',
+      { uses: 'actions/setup-node@x', with: { 'package-manager-cache': false } },
+      false,
+    ],
+    ['pnpm by default', { uses: 'pnpm/action-setup@x' }, false],
+    ['pnpm with its cache', { uses: 'pnpm/action-setup@x', with: { cache: true } }, true],
+    ['actions/cache/restore', { uses: 'actions/cache/restore@x' }, true],
+    ["the runner's own buildx", { uses: 'docker/setup-buildx-action@x' }, false],
+    ['a build from the GitHub cache', { uses: 'b@x', with: { 'cache-from': 'type=gha' } }, true],
+  ])('reads %s', (_, step, restores) => {
+    expect(restoresCache(step) !== undefined).toBe(restores);
+  });
+});
 
 describe('workflow hardening census', () => {
   it('finds both directories', () => {

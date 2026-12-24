@@ -228,6 +228,8 @@ describe('repo-wide: no Dockerfile downloads a pinned-arch binary unverified', (
       [
         join('carbon', 'Dockerfile'),
         join('docker', 'carbon-autoscaler', 'Dockerfile'),
+        join('docker', 'image-pins', 'Dockerfile'),
+        join('docker', 'lint-tools', 'Dockerfile'),
         join('docker', 'netprobe', 'Dockerfile'),
         join('docker', 'node-runtime', 'Dockerfile'),
         join('docker', 'postgres-walg', 'Dockerfile'),

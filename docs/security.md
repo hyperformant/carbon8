@@ -450,6 +450,8 @@ gh api $repo/actions/permissions/workflow --jq .default_workflow_permissions
 gh api $repo/rules/branches/main --jq '.[] | {type, tools: .parameters.code_scanning_tools}'
 # enabled, twice
 gh api $repo --jq '.security_and_analysis | .secret_scanning.status, .secret_scanning_push_protection.status'
+# HTTP/2.0 204: Dependabot alerts are on
+gh api -i $repo/vulnerability-alerts | head -n 1
 ```
 
 ### Verifying published images
