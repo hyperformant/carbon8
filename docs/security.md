@@ -6,6 +6,8 @@ Security rules for Carbon8 contributors (human or AI) and operators.
 
 **Part 2: Operator procedures** covers secret rotation, access control, and incident response for production deployments.
 
+**The [threat register](./threat-model.md)** lists every attack we have closed and what would reopen it. A pull request that closes or opens an attack vector updates it in the same pull request.
+
 ---
 
 ## Part 1: Developer rules
@@ -410,9 +412,49 @@ Details and what tightening it would take: `docker/postgres-walg/README.md`.
 - [ ] Review access logs for anomalies.
 - [ ] Update dependencies for security patches.
 
+For this repository, walk the [threat register](./threat-model.md) too:
+
+- [ ] Run every test its Proof column names, with the first command below. It needs Docker and a free port 55472. A skipped test does not count as a pass.
+- [ ] Check by hand each row whose Proof is "none", or carries a note in brackets.
+- [ ] Check the GitHub settings no test can see, with the second command below.
+- [ ] Read the "Reintroduced if" cells against the features added since the last review.
+- [ ] Add the date, what ran and the result to the review log at the bottom of the register.
+
+```sh
+# 1. The cited tests. The app's database tests skip without a database, so this starts one and removes it.
+grep -oE '\(\.\./tests/[^)]+' docs/threat-model.md | cut -c5- | sort -u > /tmp/threat-tests
+grep -v /docker/ /tmp/threat-tests | xargs pnpm exec vitest run
+grep /docker/ /tmp/threat-tests | DOCKER_INTEGRATION=true xargs pnpm exec vitest run
+(
+  cd carbon && npm ci && node scripts/dev-init.js
+  export PROJECT_NAME=threat-review COMPOSE_PROJECT_NAME=threat-review DEV_DB_PORT=55472 DB_PORT=55472
+  export $(node -e "import('../src/lib/images.js').then((m) => console.log('DB_IMAGE=' + m.DB_IMAGE, 'DB_IMAGE_TAG=' + m.DB_IMAGE_TAG))")
+  dc="docker compose -f docker-compose.yml -f docker-compose.override.yml"
+  $dc up -d --wait db && npm run db:migrate
+  grep -oE '\(\.\./carbon/tests/[^)]+' ../docs/threat-model.md | cut -c12- | sort -u |
+    TEST_DB_HOST=localhost TEST_DB_PORT=55472 TEST_DB_PASSWORD=local-postgres-password-for-dev-only xargs npx vitest run
+  $dc down -v
+)
+```
+
+```sh
+# 2. The GitHub settings (read-only). What each must answer is in the comment above it.
+repo=repos/hyperformant/carbon8
+# all_external_contributors
+gh api $repo/actions/permissions/fork-pr-contributor-approval --jq .approval_policy
+# true
+gh api $repo/actions/permissions --jq .sha_pinning_required
+# read
+gh api $repo/actions/permissions/workflow --jq .default_workflow_permissions
+# deletion, non_fast_forward, pull_request, required_status_checks and code_scanning, with CodeQL at high_or_higher
+gh api $repo/rules/branches/main --jq '.[] | {type, tools: .parameters.code_scanning_tools}'
+# enabled, twice
+gh api $repo --jq '.security_and_analysis | .secret_scanning.status, .secret_scanning_push_protection.status'
+```
+
 ### Verifying published images
 
-Every image this repo builds and publishes to `ghcr.io/hyperformant` (`postgres`, `postgres-dev`, `wal-g`, `node-runtime`, `carbon-autoscaler`, `netprobe`) carries two attestations, signed keyless through Sigstore by the GitHub Actions run that built it and stored beside the image: build provenance (which workflow, commit and run made it) and an SPDX SBOM (what is inside). Multi-arch images are attested on their index digest, the digest every pinned ref in `src/lib/images.js` carries.
+Since 2026-12-23, the workflow that builds and publishes our images to `ghcr.io/hyperformant` (`postgres`, `postgres-dev`, `wal-g`, `node-runtime`, `carbon-autoscaler`, `netprobe`) gives each new image two attestations, signed keyless through Sigstore by the GitHub Actions run that built it and stored beside the image: build provenance (which workflow, commit and run made it) and an SPDX SBOM (what is inside). Multi-arch images are attested on their index digest, the digest every pinned ref in `src/lib/images.js` carries.
 
 Check an image before you trust it:
 
@@ -471,11 +513,11 @@ enroll, then retries once. aal2 is a property of the session
 (`session.twoFactorVerified`), read from the database on every request.
 An impersonation session gets `403 impersonation_not_allowed` instead.
 
-**Fail-open.** The global flag is read through `adminDb` and cached
-for 60s. If the read fails, the gate falls back to the last-known value (or
-inert) and logs a warning. Because this control is opt-in and defaults off,
-failing open only restores pre-feature behavior, and a held `aal2` session is
-always honored regardless. Flipping the toggle takes up to 60s to take effect.
+**Fails closed.** The global flag is read through `adminDb` and cached
+for 60s. If the read fails, the gate keeps the last known value and logs a
+warning. With no known value it counts MFA as on, so a database problem
+never opens a gated route. Flipping the toggle takes up to 60s to take
+effect. Guard: `carbon/tests/unit/server/mfa-fail-closed.test.ts`.
 
 **How a session reaches aal2, and why each rule exists.**
 
@@ -606,8 +648,8 @@ agent, and flat metadata whose credential-like keys (`password`, `token`,
   `GET /api/v1/admin/audit-log` (requireSuperAdmin).
 
 Not recorded today, because the app has no path for them: email change
-(Better Auth's change-email is off), ban and unban (endpoints disabled),
-invitation cancel (no route). Their type names are reserved in the CHECK
+(Better Auth's change-email is off), ban and unban (endpoints disabled).
+Their type names are reserved in the CHECK
 list. Implementation: `carbon/src/server/lib/audit-log.ts`,
 `carbon/src/server/auth/audit-log.ts`; decision record
 `docs/decisions/2026-12-23-security-audit-log.md`.

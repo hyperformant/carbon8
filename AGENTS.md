@@ -2,7 +2,7 @@
 
 Guidance for AI coding agents working on this repository.
 
-> **Security rules are not optional.** Read [`docs/security.md`](./docs/security.md) before writing or modifying any code that runs a subprocess, touches a credential, renders a template placeholder, or gates a destructive operation. `pnpm lint` enforces the mechanical subset via `scripts/check-shell-safety.js`.
+> **Security rules are not optional.** Read [`docs/security.md`](./docs/security.md) before writing or modifying any code that runs a subprocess, touches a credential, renders a template placeholder, or gates a destructive operation. `pnpm lint` enforces the mechanical subset via `scripts/check-shell-safety.js`. A pull request that closes or opens an attack vector updates the [threat register](./docs/threat-model.md) in the same pull request.
 
 ## Project Overview
 

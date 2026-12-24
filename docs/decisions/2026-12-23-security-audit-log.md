@@ -30,9 +30,9 @@ two-factor off.
   sign-ins. It errs toward an email when either changes; the first sign-in
   ever sends nothing.
 
-**Left out:** email change, ban and unban, and invitation cancel have no
-code path in the app today; their type names are reserved in the CHECK
-list. The alert emails are English, like every other server email
+**Left out:** email change, and ban and unban, have no code path in the
+app today; their type names are reserved in the CHECK list. Cancelling an
+invitation is recorded: its route arrived in #832. The alert emails are English, like every other server email
 (`emails/templates.ts`); only the admin page uses the locale files.
 
 **Do not undo:** do not grant UPDATE or DELETE on `security_events` to any
