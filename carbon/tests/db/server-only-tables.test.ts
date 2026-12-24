@@ -61,6 +61,7 @@ describe.skipIf(!dbTestsEnabled)('server-only tables', () => {
         'account',
         'verification',
         'two_factor',
+        'passkey',
         'failed_login_attempts',
       ]),
     );

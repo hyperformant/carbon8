@@ -83,7 +83,7 @@ describe('Auth tables are server-only', () => {
   // server (adminDb, BYPASSRLS) may touch them. RLS on with no policies, and
   // the request role's grants revoked, so neither a stray policy nor a
   // blanket GRANT alone can expose them.
-  const AUTH_TABLES = ['"user"', 'session', 'account', 'verification', 'two_factor'];
+  const AUTH_TABLES = ['"user"', 'session', 'account', 'verification', 'two_factor', 'passkey'];
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   it('no migration references the old auth.users table', () => {
@@ -113,7 +113,7 @@ describe('Auth tables are server-only', () => {
     expect(fn, 'app.revoke_server_only_tables() not found').toBeDefined();
     expect(fn).toMatch(/c\.relrowsecurity\s+AND NOT EXISTS \(SELECT 1 FROM pg_catalog\.pg_policy/);
     expect(fn).toContain(
-      "c.relname IN ('user', 'session', 'account', 'verification', 'two_factor')",
+      "c.relname IN ('user', 'session', 'account', 'verification', 'two_factor', 'passkey')",
     );
     expect(fn).toContain("EXECUTE format('REVOKE ALL ON TABLE %s FROM PUBLIC', t.tbl)");
     expect(fn).toContain("EXECUTE format('REVOKE ALL ON TABLE %s FROM %I', t.tbl, r)");

@@ -20,6 +20,8 @@ export const AUDIT_EVENT_TYPES = [
   'two_factor_enabled',
   'two_factor_disabled',
   'backup_codes_regenerated',
+  'passkey_added',
+  'passkey_removed',
   'session_revoked',
   'role_changed',
   'user_banned',

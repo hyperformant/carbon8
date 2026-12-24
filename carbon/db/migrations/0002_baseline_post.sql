@@ -10,7 +10,8 @@
 -- A table with RLS enabled and NO policies is server-only (schema.ts): only
 -- the server (adminDb) and SECURITY DEFINER functions reach it. Today that is
 -- the Better Auth tables ("user", session, account, verification,
--- two_factor: password hashes, session tokens, OAuth tokens, TOTP secrets)
+-- two_factor, passkey: password hashes, session tokens, OAuth tokens, TOTP
+-- secrets)
 -- and failed_login_attempts (lockout emails and IPs). RLS alone is not
 -- enough: a role that bypasses RLS (the add-on roles metabase and n8n do, so
 -- they see every business row) reads straight through it, and the default
@@ -49,7 +50,7 @@ BEGIN
       AND (
         (c.relrowsecurity
           AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid = c.oid))
-        OR c.relname IN ('user', 'session', 'account', 'verification', 'two_factor')
+        OR c.relname IN ('user', 'session', 'account', 'verification', 'two_factor', 'passkey')
       )
   LOOP
     EXECUTE format('REVOKE ALL ON TABLE %s FROM PUBLIC', t.tbl);

@@ -18,6 +18,7 @@
   - Per-user factor management (add/remove authenticators)
   - Global MFA enforcement toggle (super admin)
   - Redirects unenrolled users to setup when MFA is required
+- Optional passkeys: phishing-resistant sign-in that counts as two-factor, managed in Settings > Security
 - Account lockout after 5 failed attempts (15-minute window, per email+IP)
   - Admin manual unlock capability
   - Automatic cleanup of old attempts (every 6 hours, 30-day retention)
@@ -34,8 +35,8 @@
 - Super admin can impersonate any non-super-admin user
 - Admin session preserved and restored on stop
 - Prominent amber banner displayed during impersonation with target email
-- Security audit log (`security_events`, append-only, 365 days): sign-ins and failures, lockouts, sign-outs, password and two-factor changes, session revocations, role changes, impersonation, org invitations and removals, account deletion; super admins read it at `/admin/security-events`
-- Owner alert emails for a password change or reset, two-factor turned off, and a sign-in from a new device or network
+- Security audit log (`security_events`, append-only, 365 days): sign-ins and failures, lockouts, sign-outs, password, two-factor and passkey changes, session revocations, role changes, impersonation, org invitations and removals, account deletion; super admins read it at `/admin/security-events`
+- Owner alert emails for a password change or reset, two-factor turned off, a passkey added or removed, and a sign-in from a new device or network
 - Cannot impersonate self or other super admins
 
 ## Billing & Payments

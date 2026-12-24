@@ -29,6 +29,7 @@ export const authClient = {
     email: vi.fn(async (): Promise<Result> => ok({ redirect: false })),
     social: vi.fn(async (): Promise<Result> => ok({ url: 'https://idp.example', redirect: true })),
     magicLink: vi.fn(async (): Promise<Result> => ok({ status: true })),
+    passkey: vi.fn(async (): Promise<Result> => ok({})),
   },
   signUp: { email: vi.fn(async (): Promise<Result> => ok({})) },
   signOut: vi.fn(async (): Promise<Result> => ok({ success: true })),
@@ -41,6 +42,11 @@ export const authClient = {
     verifyBackupCode: vi.fn(async (): Promise<Result> => ok({})),
     enable: vi.fn(async (): Promise<Result> => ok({})),
     disable: vi.fn(async (): Promise<Result> => ok({ status: true })),
+  },
+  passkey: {
+    listUserPasskeys: vi.fn(async (): Promise<Result> => ok([])),
+    addPasskey: vi.fn(async (): Promise<Result> => ok({})),
+    deletePasskey: vi.fn(async (): Promise<Result> => ok({ status: true })),
   },
   admin: {
     impersonateUser: vi.fn(async (): Promise<Result> => ok({})),

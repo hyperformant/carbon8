@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { FormError } from '@/components/auth/FormError';
+import { PasskeySettings } from '@/components/auth/PasskeySettings';
 import { TwoFactorCodeForm } from '@/components/auth/TwoFactorCodeForm';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -182,6 +183,8 @@ export default function Security() {
             </CardContent>
           )}
         </Card>
+
+        <PasskeySettings />
       </ContentPanel>
 
       {/* Password (and, for turning it off, the warning) before enable/disable */}

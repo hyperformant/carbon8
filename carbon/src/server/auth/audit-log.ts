@@ -2,6 +2,7 @@ import type { BetterAuthPlugin } from 'better-auth';
 import { createAuthMiddleware, getAuthoritativeSessionFromCtx, isAPIError } from 'better-auth/api';
 import type { AuditEventType } from '../../shared/audit-log';
 import { dbErrorForLog } from '../db/errors';
+import type { SecurityAlertKind } from '../emails/templates';
 import { recordAuditEvent, requestInfo, sendSecurityAlert } from '../lib/audit-log';
 import { logger } from '../lib/logger';
 
@@ -20,7 +21,16 @@ const AFTER: ReadonlyMap<string, AuditEventType> = new Map([
   ['/revoke-sessions', 'session_revoked'],
   ['/revoke-other-sessions', 'session_revoked'],
   ['/two-factor/generate-backup-codes', 'backup_codes_regenerated'],
+  ['/passkey/verify-registration', 'passkey_added'],
+  ['/passkey/delete-passkey', 'passkey_removed'],
 ]);
+
+/** The events above that also email the owner. */
+const ALERTS: Partial<Record<AuditEventType, SecurityAlertKind>> = {
+  password_changed: 'password changed',
+  passkey_added: 'passkey added',
+  passkey_removed: 'passkey removed',
+};
 
 const SIGN_OUT = '/sign-out';
 
@@ -57,7 +67,8 @@ const after = createAuthMiddleware(async (ctx) => {
     ...info,
     metadata: type === 'session_revoked' ? { endpoint: ctx.path } : undefined,
   });
-  if (type === 'password_changed') void sendSecurityAlert('password changed', userId, info);
+  const alert = ALERTS[type];
+  if (alert) void sendSecurityAlert(alert, userId, info);
 });
 
 export const auditLogPlugin = () =>

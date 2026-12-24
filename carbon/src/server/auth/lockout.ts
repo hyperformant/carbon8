@@ -51,14 +51,14 @@ export async function checkLockout(email: string, ip: string): Promise<Lockout |
   return rows[0]?.lockout ?? null;
 }
 
-export const lockoutBefore = createAuthMiddleware(async (ctx) => {
-  if (ctx.path !== SIGN_IN_PATH) return;
-  const email = emailOf(ctx.body);
-  if (!email) return;
-
+/** Throws the 429 while `email` is locked for this client. Also for passkeys (auth/passkey.ts). */
+export async function refuseWhileLocked(
+  email: string,
+  headers: Headers | undefined
+): Promise<void> {
   let lockout: Lockout | null = null;
   try {
-    lockout = await checkLockout(email, clientIp(ctx.headers));
+    lockout = await checkLockout(email, clientIp(headers));
   } catch (err) {
     // Fail open on a lockout-table outage: the password check still runs,
     // and the per-IP rate limit on /api/auth/sign-in still applies.
@@ -82,6 +82,12 @@ export const lockoutBefore = createAuthMiddleware(async (ctx) => {
     },
     { 'Retry-After': String(lockout.retry_after_seconds ?? minutes * 60) }
   );
+}
+
+export const lockoutBefore = createAuthMiddleware(async (ctx) => {
+  if (ctx.path !== SIGN_IN_PATH) return;
+  const email = emailOf(ctx.body);
+  if (email) await refuseWhileLocked(email, ctx.headers);
 });
 
 export const lockoutAfter = createAuthMiddleware(async (ctx) => {

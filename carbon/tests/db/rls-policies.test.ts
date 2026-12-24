@@ -222,7 +222,7 @@ describe.skipIf(!dbTestsEnabled)('RLS policies (app_user + app.user_id())', () =
   });
 
   it('app_user has no privileges on the auth tables, signed in or not', async () => {
-    for (const table of ['"user"', 'session', 'account', 'verification', 'two_factor']) {
+    for (const table of ['"user"', 'session', 'account', 'verification', 'two_factor', 'passkey']) {
       for (const who of [superAdmin.id, userA.id, null]) {
         await expect(
           asUser(db, who, (c) => c.query(`select 1 from public.${table} limit 1`)),

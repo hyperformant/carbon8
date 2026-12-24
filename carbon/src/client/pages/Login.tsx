@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { AuthCardLayout } from '../components/auth/AuthCardLayout';
 import { syncAdminCookie, useAuth } from '../components/auth/AuthProvider';
 import { FormError } from '../components/auth/FormError';
+import { PasskeyButton } from '../components/auth/PasskeyButton';
 import { Turnstile } from '../components/auth/Turnstile';
 import { Button } from '../components/ui/button';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -312,6 +313,14 @@ export default function Login() {
                     : t('auth.signInAction')}
               </Button>
             </form>
+
+            {!signingUp && (
+              <PasskeyButton
+                onUse={signIn.passkey}
+                label={t('auth.signInWithPasskey')}
+                disabled={loading}
+              />
+            )}
 
             {enabledProviders.length > 0 && (
               <>

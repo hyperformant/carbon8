@@ -192,7 +192,8 @@ export function magicLinkEmail(params: { url: string }): { subject: string; html
 // with a token: the owner signs in the usual way.
 // ---------------------------------------------------------------------------
 
-export type SecurityAlertKind = 'password changed' | 'two-factor disabled' | 'new sign-in';
+export type SecurityAlertKind =
+  'password changed' | 'two-factor disabled' | 'passkey added' | 'passkey removed' | 'new sign-in';
 
 const SECURITY_ALERTS: Record<
   SecurityAlertKind,
@@ -211,6 +212,20 @@ const SECURITY_ALERTS: Record<
     what: 'Two-factor authentication was just turned off for your account, so signing in now needs only your password.',
     ifNotYou:
       "If this wasn't you, reset your password now with Forgot password on the sign-in page, then turn two-factor authentication back on from Settings, Security.",
+  },
+  'passkey added': {
+    subject: `A passkey was added to your ${PROJECT_DISPLAY_NAME} account`,
+    heading: 'A passkey was added',
+    what: 'A new passkey was just added to your account. It can sign in without your password.',
+    ifNotYou:
+      "If this wasn't you, reset your password now with Forgot password on the sign-in page. That removes your passkeys and signs out every session.",
+  },
+  'passkey removed': {
+    subject: `A passkey was removed from your ${PROJECT_DISPLAY_NAME} account`,
+    heading: 'A passkey was removed',
+    what: 'A passkey was just removed from your account and can no longer sign in.',
+    ifNotYou:
+      "If this wasn't you, reset your password now with Forgot password on the sign-in page, then check your passkeys in Settings, Security.",
   },
   'new sign-in': {
     subject: `New sign-in to your ${PROJECT_DISPLAY_NAME} account`,

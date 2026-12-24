@@ -85,6 +85,20 @@ describe('auth endpoint rate limits (per trusted client IP)', () => {
     expect(await hit(path, ip, 4)).toEqual(allowedThenLimited(3));
   });
 
+  it('passkey sign-in: 10 per minute for each of its two calls', async () => {
+    const ip = '203.0.113.30';
+    for (const step of ['generate-authenticate-options', 'verify-authentication']) {
+      expect(await hit(`/api/auth/passkey/${step}`, ip, 11)).toEqual(allowedThenLimited(10));
+    }
+  });
+
+  it('adding and removing passkeys: 3 per 10 seconds', async () => {
+    const ip = '203.0.113.31';
+    for (const step of ['generate-register-options', 'verify-registration', 'delete-passkey']) {
+      expect(await hit(`/api/auth/passkey/${step}`, ip, 4)).toEqual(allowedThenLimited(3));
+    }
+  });
+
   it('everything else under /api/auth: the general 100 per minute', async () => {
     const statuses = await hit('/api/auth/get-session', '203.0.113.7', 101);
     expect(statuses.slice(0, 100).every((s) => s === 200)).toBe(true);

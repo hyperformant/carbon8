@@ -14,7 +14,9 @@ import { useMfaRequired } from '../../hooks/api';
 import { apiFetch, type StepUpReason, setStepUpHandler } from '../../lib/api';
 import { type AuthSession, type AuthUser, authClient } from '../../lib/auth-client';
 import { AuthRequestError, unwrap } from '../../lib/auth-errors';
+import { passkeysSupported } from '../../lib/passkeys';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { PasskeyButton } from './PasskeyButton';
 import { captchaHeaders } from './Turnstile';
 import { TwoFactorCodeForm } from './TwoFactorCodeForm';
 
@@ -119,6 +121,8 @@ type AuthContextType = {
     google: () => Promise<void>;
     microsoft: () => Promise<void>;
     magicLink: (email: string, captchaToken?: string | null) => Promise<void>;
+    /** The browser asks which passkey to use; no email is needed. */
+    passkey: () => Promise<void>;
   };
   /** `signedIn` is false when the address must be verified first. */
   signUp: (
@@ -154,9 +158,27 @@ type AuthContextType = {
     /** Whether the account has a password (it must be given to enroll or disable). */
     hasPassword: () => Promise<boolean>;
   };
+  /** Adding and removing need a recent sign-in, and aal2 once a second factor exists. */
+  passkeys: {
+    list: () => Promise<PasskeyInfo[]>;
+    add: (name: string) => Promise<void>;
+    remove: (id: string) => Promise<void>;
+  };
 };
 
+export type PasskeyInfo = { id: string; name?: string | null; createdAt?: Date | string | null };
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+async function listPasskeys(): Promise<PasskeyInfo[]> {
+  return unwrap(await authClient.passkey.listUserPasskeys()) ?? [];
+}
+
+const hasPasskeys = () =>
+  listPasskeys().then(
+    (keys) => keys.length > 0,
+    () => false
+  );
 
 /** Where social and magic-link sign-ins land (pages/AuthCallback.tsx). */
 const CALLBACK_PATH = '/auth/callback';
@@ -170,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [pendingMfaChallenge, setPendingMfaChallenge] = useState(false);
   const [stepUpOpen, setStepUpOpen] = useState(false);
+  const [stepUpPasskey, setStepUpPasskey] = useState(false);
   const stepUpPending = useRef<{
     promise: Promise<boolean>;
     resolve: (ok: boolean) => void;
@@ -243,7 +266,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const stepUp = useCallback(
     async (reason: StepUpReason): Promise<boolean> => {
-      if (reason === 'enroll') {
+      // The server's "enroll" speaks of the authenticator app only: a passkey
+      // is a second factor too, so an account that has one is asked for it.
+      const passkey = reason !== 'reauth' && passkeysSupported() && (await hasPasskeys());
+      if (reason === 'enroll' && !passkey) {
         navigate('/settings/security?setup=required');
         return false;
       }
@@ -260,6 +286,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resolve = r;
       });
       stepUpPending.current = { promise, resolve };
+      setStepUpPasskey(passkey);
       setStepUpOpen(true);
       return promise;
     },
@@ -345,6 +372,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           errorCallbackURL: '/login?error=magic_link',
         })
       );
+    },
+    passkey: async () => {
+      unwrap(await authClient.signIn.passkey());
+      await refreshSession();
     },
   };
 
@@ -435,6 +466,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
   };
 
+  const passkeys = {
+    list: listPasskeys,
+    add: async (name: string) => {
+      await withStepUp(async () => unwrap(await authClient.passkey.addPasskey({ name })));
+    },
+    remove: async (id: string) => {
+      await withStepUp(async () => unwrap(await authClient.passkey.deletePasskey({ id })));
+    },
+  };
+
+  const stepUpWithPasskey = async () => {
+    await signIn.passkey();
+    finishStepUp(true);
+  };
+
   const stepUpVerify = async (code: string, kind: 'totp' | 'backup') => {
     unwrap(
       kind === 'backup'
@@ -468,6 +514,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       impersonateUser,
       stopImpersonating,
       mfa,
+      passkeys,
     }),
     [
       user,
@@ -488,9 +535,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('auth.stepUp.title')}</DialogTitle>
-            <DialogDescription>{t('auth.stepUp.description')}</DialogDescription>
+            <DialogDescription>
+              {t(hasMfaEnabled ? 'auth.stepUp.description' : 'auth.stepUp.passkeyDescription')}
+            </DialogDescription>
           </DialogHeader>
-          <TwoFactorCodeForm onSubmit={stepUpVerify} submitLabel={t('auth.stepUp.confirm')} />
+          {hasMfaEnabled && (
+            <TwoFactorCodeForm onSubmit={stepUpVerify} submitLabel={t('auth.stepUp.confirm')} />
+          )}
+          {stepUpPasskey && (
+            <PasskeyButton onUse={stepUpWithPasskey} label={t('auth.stepUp.usePasskey')} />
+          )}
         </DialogContent>
       </Dialog>
     </AuthContext.Provider>

@@ -2,7 +2,7 @@ import { APIError } from 'better-auth/api';
 import { and, eq, like, lte } from 'drizzle-orm';
 import { adminDb } from '../db/client';
 import { dbErrorForLog } from '../db/errors';
-import { account, session, twoFactor, user, verification } from '../db/schema';
+import { account, passkey, session, twoFactor, user, verification } from '../db/schema';
 import { logger } from '../lib/logger';
 
 /**
@@ -45,6 +45,7 @@ export async function secureSocialLink(linked: {
       // The password's owner may have enrolled TOTP too; a pending or later
       // second-factor step must not keep their factor on the account.
       await tx.delete(twoFactor).where(eq(twoFactor.userId, linked.userId));
+      await tx.delete(passkey).where(eq(passkey.userId, linked.userId));
       await tx
         .update(user)
         .set({ emailVerified: true, twoFactorEnabled: false })
@@ -288,6 +289,11 @@ async function removeSecondFactor(userId: string, why: string): Promise<void> {
         .delete(twoFactor)
         .where(eq(twoFactor.userId, userId))
         .returning({ id: twoFactor.id });
+      // A passkey signs in on its own, so one nobody proved must go too.
+      const keys = await tx
+        .delete(passkey)
+        .where(eq(passkey.userId, userId))
+        .returning({ id: passkey.id });
       // Trusted-device records: Better Auth stores them in verification
       // with identifier `trust-device-<random>` and the user id as value.
       await tx
@@ -296,7 +302,7 @@ async function removeSecondFactor(userId: string, why: string): Promise<void> {
           and(like(verification.identifier, 'trust-device-%'), eq(verification.value, userId))
         );
       await tx.update(user).set({ twoFactorEnabled: false }).where(eq(user.id, userId));
-      if (removed.length) {
+      if (removed.length || keys.length) {
         logger.warn({ userId }, `${why}: removed a second factor nobody had proved`);
       }
     });
