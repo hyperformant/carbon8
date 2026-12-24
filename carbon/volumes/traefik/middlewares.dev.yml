@@ -42,7 +42,7 @@ http:
           - admin-forward-auth
 
     # ForwardAuth - verifies user is authenticated with super_admin role
-    # Used for sensitive admin tools: n8n, Metabase, Grafana
+    # Used for sensitive admin tools: Grafana
     super-admin-forward-auth:
       forwardAuth:
         address: "http://host.docker.internal:3000/api/_internal/verify-role?role=super_admin"

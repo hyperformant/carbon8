@@ -674,57 +674,13 @@ describe('HA INTEGRITY: every check fails without its handle', () => {
 // Standby add-ons: a missing handle fails, only "no add-on enabled" skips
 // ---------------------------------------------------------------------------
 
-const ADDON_FEATURES = ['n8n', 'metabase'];
+const ADDON_FEATURES = ['redis'];
 const addonBase = { ...sshless, features: ADDON_FEATURES };
 
 const ADDON_HANDLELESS: Record<
   string,
   Array<() => Promise<VerificationResult> | VerificationResult>
 > = {
-  checkStandbyPrimaryOnlyAbsent: [
-    () =>
-      standbyAddons.checkStandbyPrimaryOnlyAbsent({
-        ...addonBase,
-        standbyIp: NODE,
-        sshKeyPath: null,
-      }),
-    () =>
-      standbyAddons.checkStandbyPrimaryOnlyAbsent({
-        ...addonBase,
-        standbyIp: null,
-        sshKeyPath: KEY,
-      }),
-  ],
-  checkPromotedPrimaryOnlyRunning: [
-    () =>
-      standbyAddons.checkPromotedPrimaryOnlyRunning({
-        ...addonBase,
-        primaryIp: NODE,
-        sshKeyPath: null,
-      }),
-    () =>
-      standbyAddons.checkPromotedPrimaryOnlyRunning({
-        ...addonBase,
-        primaryIp: null,
-        sshKeyPath: KEY,
-      }),
-  ],
-  checkN8nKeyShared: [
-    () =>
-      standbyAddons.checkN8nKeyShared({
-        ...addonBase,
-        primaryIp: NODE,
-        standbyIp: NODE,
-        sshKeyPath: null,
-      }),
-    () =>
-      standbyAddons.checkN8nKeyShared({
-        ...addonBase,
-        primaryIp: NODE,
-        standbyIp: null,
-        sshKeyPath: KEY,
-      }),
-  ],
   checkPromotedAddonsReady: [
     () =>
       standbyAddons.checkPromotedAddonsReady({

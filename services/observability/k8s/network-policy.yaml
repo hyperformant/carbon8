@@ -92,7 +92,7 @@ spec:
     # no X-Authenticated-User, so it doesn't authenticate. RESIDUAL RISK: a
     # COMPROMISED app pod could instead send a forged X-Authenticated-User here and
     # reach Grafana's auth-proxy. This is the one remaining forge vector after the
-    # namespace move (n8n/metabase/storage/etc. can no longer reach :3000 at all),
+    # namespace move (storage/etc. can no longer reach :3000 at all),
     # and it's bounded — a compromised app pod already holds the app's least-privilege
     # database role and its own scoped storage key.
     - from:

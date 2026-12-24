@@ -29,9 +29,7 @@ const RESET_SITES = [
   { file: 'services/observability/compose/docker-compose.prod.yml', service: 'grafana' },
   { file: 'services/observability/compose/docker-compose.prod.yml', service: 'prometheus' },
   { file: 'services/observability/compose/docker-compose.prod.yml', service: 'loki' },
-  { file: 'services/n8n/compose/docker-compose.prod.yml', service: 'n8n' },
   { file: 'services/redis/compose/docker-compose.prod.yml', service: 'redis' },
-  { file: 'services/metabase/compose/docker-compose.prod.yml', service: 'metabase' },
 ];
 
 /**
@@ -48,9 +46,7 @@ const LOAD_BEARING_BASE_PUBLICATIONS = [
     // biome-ignore lint/suspicious/noTemplateCurlyInString: literal compose ${VAR:-default} placeholders
     published: ['${DEV_PROMETHEUS_PORT:-9190}:9090', '${DEV_LOKI_PORT:-3100}:3100'],
   },
-  { file: 'services/n8n/compose/docker-compose.yml', published: ['5678:5678'] },
   { file: 'services/redis/compose/docker-compose.yml', published: ['6379:6379'] },
-  { file: 'services/metabase/compose/docker-compose.yml', published: ['3001:3000'] },
 ];
 
 describe('compose overlays clear inherited port publications with !reset, never []', () => {

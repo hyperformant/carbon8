@@ -113,7 +113,15 @@ const vendored = collect(
 describe('k8s probe census', () => {
   it('finds the containers it is meant to police', () => {
     const names = ours.map((f) => f.container.name);
-    for (const name of ['app', 'db', 'traefik', 'registry', 'carbon-autoscaler', 'n8n', 'redis']) {
+    for (const name of [
+      'app',
+      'db',
+      'traefik',
+      'registry',
+      'carbon-autoscaler',
+      'grafana',
+      'redis',
+    ]) {
       expect(names, name).toContain(name);
     }
     expect(vendored.length).toBeGreaterThan(0);
@@ -187,7 +195,7 @@ const healthchecks = composeFiles.flatMap((file) => {
 
 describe('compose healthcheck census', () => {
   it('finds the healthchecks it is meant to police', () => {
-    expect(healthchecks.length).toBeGreaterThanOrEqual(7);
+    expect(healthchecks.length).toBeGreaterThanOrEqual(5);
   });
 
   for (const { where, healthcheck } of healthchecks) {

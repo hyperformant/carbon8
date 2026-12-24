@@ -18,7 +18,6 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from '
 import { join } from 'node:path';
 import { load as loadYaml } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
-import { failoverFenceServices } from '../../../src/lib/deploy/compose/ha.js';
 import { replicasPatchArgv } from '../../../src/lib/deploy/k8s/replicas.js';
 import {
   clearRetiredFence,
@@ -298,7 +297,7 @@ function fakeNode(init: { walg?: string; running?: string[] } = {}) {
     hostMarker: false,
     dbMarker: false,
     walg: init.walg ?? 'primary',
-    running: init.running ?? ['myapp-app', 'myapp-n8n'],
+    running: init.running ?? ['myapp-app'],
     reachable: true,
   };
   const db: Db = { up: true, inRecovery: false, readOnly: false, fileSetting: false };
@@ -545,19 +544,17 @@ describe('reconcileRetiredFence (k8s-ha)', () => {
     expect(cluster.writes).not.toContain('scale app 0');
   });
 
-  it('with n8n and redis on the cluster, the default zeroes the app and both add-ons, and the probe needs all three at 0', async () => {
-    const cluster = fakeCluster({ addons: { n8n: 1, redis: 1 } });
+  it('with redis on the cluster, the default zeroes the app and the add-on, and the probe needs both at 0', async () => {
+    const cluster = fakeCluster({ addons: { redis: 1 } });
     const first = await reconcileRetiredFence(argsFor(cluster));
     expect(first.fenced).toEqual([RETIRED_IP]);
     expect(cluster.writes.filter((w) => w.startsWith('scale '))).toEqual([
       'scale app 0',
-      'scale n8n 0',
       'scale redis 0',
     ]);
     // The count alone: a template patch or set image would roll the pods.
     for (const a of cluster.argvs.filter(
-      (x) =>
-        x.includes('patch') && (x.includes('deployment/n8n') || x.includes('deployment/redis')),
+      (x) => x.includes('patch') && x.includes('deployment/redis'),
     )) {
       expect(JSON.parse(a[a.indexOf('-p') + 1])).toEqual({ spec: { replicas: 0 } });
       expect(a).toContain('--field-manager=flux-client-side-apply');
@@ -579,9 +576,7 @@ describe('reconcileRetiredFence (k8s-ha)', () => {
     expect(result.fenced).toEqual([RETIRED_IP]);
     expect(cluster.writes.filter((w) => w.startsWith('scale '))).toEqual(['scale app 0']);
     const mainRead = cluster.argvs.find((a) => a.includes('configmap/carbon8-config')) ?? [];
-    for (const name of ['n8n', 'redis', 'metabase']) {
-      expect(mainRead).toContain(`deployment/${name}`);
-    }
+    expect(mainRead).toContain('deployment/redis');
   });
 
   it('an unreadable observability namespace still lets the app be zeroed (NotFound scales count as zero)', async () => {
@@ -716,7 +711,7 @@ describe('reconcileRetiredFence (compose-ha)', () => {
   });
 
   it('fences a returning old primary: markers, db read-only, writers down, then the standby role; then idempotent', async () => {
-    const node = fakeNode({ walg: 'primary', running: ['myapp-app', 'myapp-n8n'] });
+    const node = fakeNode({ walg: 'primary', running: ['myapp-app'] });
     const first = await reconcileRetiredFence(argsFor(node));
     expect(first.fenced).toEqual([RETIRED_IP]);
     expect(node.writes).toEqual([
@@ -753,29 +748,11 @@ describe('reconcileRetiredFence (compose-ha)', () => {
     }
   });
 
-  it('the probe watches every writer the planned fence stops (the app and the enabled primary-only add-ons)', async () => {
-    const envConfig = composeSwapped({ n8n: true });
-    const writers = failoverFenceServices(envConfig);
-    expect(writers).toEqual(['app', 'n8n']);
+  it('the probe watches the writer the planned fence stops (the app)', async () => {
     const node = fakeNode();
-    await reconcileRetiredFence({ ...argsFor(node), envConfig });
+    await reconcileRetiredFence({ ...argsFor(node), envConfig: composeSwapped() });
     const probe = node.commands.find((c) => c.includes('PROBE_DONE')) ?? '';
-    for (const svc of writers) expect(probe).toContain(`myapp-${svc}`);
-    expect(probe).not.toContain('myapp-metabase');
-  });
-
-  it('the compose tier refuses to fence without an envConfig (it would shrink the writers to the app)', async () => {
-    const node = fakeNode();
-    const { fenceRetiredNode } = await import('../../../src/lib/deploy/retired-fence.js');
-    await expect(
-      fenceRetiredNode({
-        tier: 'compose-ha',
-        ip: RETIRED_IP,
-        projectName: 'myapp',
-        sshKeyPath: '/k',
-        deps: { ...quiet, run: node.run, psql: node.psql },
-      }),
-    ).rejects.toThrow(/needs envConfig/);
+    expect(probe).toContain('myapp-app');
   });
 
   it('a db that is down gets its PGDATA marker and read-only fence once the role recreate brings it up', async () => {

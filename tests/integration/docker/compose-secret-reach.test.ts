@@ -107,9 +107,6 @@ describeDocker('compose: secrets reach only the services that use them', () => {
       STRIPE_SECRET_KEY: sentinel('STRIPE_SECRET_KEY'),
       REDIS_ENABLED: 'true',
       REDIS_PASSWORD: sentinel('REDIS_PASSWORD'),
-      N8N_DB_PASSWORD: sentinel('N8N_DB_PASSWORD'),
-      N8N_ENCRYPTION_KEY: sentinel('N8N_ENCRYPTION_KEY'),
-      METABASE_DB_PASSWORD: sentinel('METABASE_DB_PASSWORD'),
       OBSERVABILITY_DB_PASSWORD: sentinel('OBSERVABILITY_DB_PASSWORD'),
       VC_ENV: 'prod',
     };
@@ -158,7 +155,7 @@ describeDocker('compose: secrets reach only the services that use them', () => {
   const full = () => render(FULL_FILES());
 
   it('found the add-on overlays', () => {
-    expect(ADDONS).toEqual(expect.arrayContaining(['metabase', 'n8n', 'observability', 'redis']));
+    expect(ADDONS).toEqual(expect.arrayContaining(['observability', 'redis']));
   });
 
   it('base + prod: the app holds no provider token', () => {
@@ -178,15 +175,13 @@ describeDocker('compose: secrets reach only the services that use them', () => {
     }
   });
 
-  it('full deploy set: no provider token reaches app, n8n, metabase or grafana', () => {
+  it('full deploy set: no provider token reaches app or grafana', () => {
     const services = full();
-    for (const name of ['app', 'n8n', 'metabase', 'grafana']) {
+    for (const name of ['app', 'grafana']) {
       expect(services, `${name} missing from the render`).toHaveProperty(name);
     }
     for (const k of providerTokenNames) {
-      const reached = holders(services, sentinel(k)).filter((s) =>
-        ['app', 'n8n', 'metabase', 'grafana'].includes(s),
-      );
+      const reached = holders(services, sentinel(k)).filter((s) => ['app', 'grafana'].includes(s));
       expect(reached, k).toEqual([]);
     }
   });
@@ -214,13 +209,7 @@ describeDocker('compose: secrets reach only the services that use them', () => {
   // credential on the app, so local dev holds the app to app_service too.
   it('base alone (local dev): the app holds no owner or infra database password', () => {
     const services = render(['docker-compose.yml']);
-    for (const k of [
-      'POSTGRES_PASSWORD',
-      'N8N_DB_PASSWORD',
-      'N8N_ENCRYPTION_KEY',
-      'METABASE_DB_PASSWORD',
-      'OBSERVABILITY_DB_PASSWORD',
-    ]) {
+    for (const k of ['POSTGRES_PASSWORD', 'OBSERVABILITY_DB_PASSWORD']) {
       expect(holders(services, sentinel(k)), k).not.toContain('app');
     }
     expect(holders(services, sentinel('POSTGRES_PASSWORD'))).toContain('app-migrate');
@@ -231,12 +220,7 @@ describeDocker('compose: secrets reach only the services that use them', () => {
 
   it('full deploy set: the app gets no infra password, and REDIS_URL still reaches it', () => {
     const services = full();
-    for (const k of [
-      'N8N_DB_PASSWORD',
-      'N8N_ENCRYPTION_KEY',
-      'METABASE_DB_PASSWORD',
-      'OBSERVABILITY_DB_PASSWORD',
-    ]) {
+    for (const k of ['OBSERVABILITY_DB_PASSWORD']) {
       expect(holders(services, sentinel(k)), k).not.toContain('app');
     }
     const appEnv = services.app.environment as Record<string, string>;

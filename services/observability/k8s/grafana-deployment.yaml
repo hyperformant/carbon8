@@ -71,7 +71,7 @@ spec:
         # to reach :3000 for that health poll, so a COMPROMISED app pod could forge
         # X-Authenticated-User → Grafana admin. Bounded (that pod already holds the
         # database role and storage key), and much smaller than before isolation, when EVERY
-        # carbon8-namespace pod (n8n/metabase/storage/…) could reach :3000.
+        # carbon8-namespace pod (storage/…) could reach :3000.
         # Closing even the app-pod vector needs the app's Grafana liveness check
         # moved off :3000 (documented follow-up).
         - name: GF_AUTH_PROXY_WHITELIST

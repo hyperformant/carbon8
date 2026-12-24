@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import type { Logger } from 'pino';
+import { getClientIp } from '../lib/client-ip';
 import { logger } from '../lib/logger';
 
 const REDACTED = '[redacted]';
@@ -25,6 +26,8 @@ export function redactPath(pathname: string): string {
  * Request logger. Unlike hono/logger it never records the query string
  * (reset, magic-link and OAuth tokens travel there) and redacts token path
  * segments, so request logs, Loki and diagnose reports hold no auth tokens.
+ * Each line carries the trusted client IP and, once the session middleware
+ * has run, the user id, so mass activity can be traced to a source.
  */
 export function accessLog(log: Logger = logger): MiddlewareHandler {
   return async (c, next) => {
@@ -36,6 +39,8 @@ export function accessLog(log: Logger = logger): MiddlewareHandler {
         path: redactPath(new URL(c.req.url).pathname),
         status: c.res.status,
         ms: Date.now() - start,
+        ip: getClientIp(c),
+        userId: c.get('user')?.id,
       },
       'request'
     );

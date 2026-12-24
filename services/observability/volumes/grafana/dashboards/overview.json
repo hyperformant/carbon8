@@ -416,7 +416,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "pg_stat_database_numbackends{datname=~\"postgres|n8n\"}",
+          "expr": "pg_stat_database_numbackends{datname=\"postgres\"}",
           "legendFormat": "{{datname}}",
           "refId": "A"
         }

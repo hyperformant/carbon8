@@ -110,15 +110,13 @@ describe('every compose service is classified core or add-on', () => {
 });
 
 describe('backgroundAddons', () => {
-  it('defers observability, n8n and metabase; keeps redis (the app is wired to it) in the core', () => {
+  it('defers observability; keeps redis (the app is wired to it) in the core', () => {
     expect(addonWiresApp('redis')).toBe(true);
-    const names = backgroundAddons(['observability', 'n8n', 'redis', 'metabase']).map(
-      (a) => a.name,
-    );
-    expect(names).toEqual(['observability', 'n8n', 'metabase']);
-    const n8n = backgroundAddons(['n8n'])[0];
-    expect(n8n.services).toEqual(['n8n']);
-    expect(n8n.setup).toEqual(['n8n-setup']);
+    const names = backgroundAddons(['observability', 'redis']).map((a) => a.name);
+    expect(names).toEqual(['observability']);
+    const observability = backgroundAddons(['observability'])[0];
+    expect(observability.services).toContain('grafana');
+    expect(observability.setup).toEqual([]);
   });
 
   it('nothing enabled: nothing deferred', () => {
@@ -131,11 +129,11 @@ describe('parseAddonStatus', () => {
   it('reads the job file, dropping malformed lines', () => {
     expect(
       parseAddonStatus(
-        'observability\trunning\t\nn8n\tfailed\tdid not become healthy: n8n exited 1\nbogus\nx\tweird\t\n',
+        'observability\trunning\t\nworker\tfailed\tdid not become healthy: worker exited 1\nbogus\nx\tweird\t\n',
       ),
     ).toEqual([
       { name: 'observability', state: 'running', reason: '' },
-      { name: 'n8n', state: 'failed', reason: 'did not become healthy: n8n exited 1' },
+      { name: 'worker', state: 'failed', reason: 'did not become healthy: worker exited 1' },
     ]);
   });
 });
@@ -154,7 +152,10 @@ describe('addon-services.sh', () => {
   /** `role`: the node's role file content (null: no file); `env`: a `.env` it must ignore. */
   const run = (role: string | null, env: string | null = null) => {
     const dir = tempDir();
-    writeFileSync(join(dir, ADDON_SERVICES_SCRIPT), renderAddonServicesScript(['grafana', 'n8n']));
+    writeFileSync(
+      join(dir, ADDON_SERVICES_SCRIPT),
+      renderAddonServicesScript(['grafana', 'worker']),
+    );
     if (role !== null) {
       mkdirSync(join(dir, '.carbon8-role'));
       writeFileSync(join(dir, '.carbon8-role', 'walg-role'), role);
@@ -163,17 +164,17 @@ describe('addon-services.sh', () => {
     return execFileSync('sh', [ADDON_SERVICES_SCRIPT], { cwd: dir, encoding: 'utf-8' });
   };
   it('lists the deferred services on a primary or single server', () => {
-    expect(run(null)).toBe('grafana\nn8n\n');
-    expect(run('primary\n')).toBe('grafana\nn8n\n');
+    expect(run(null)).toBe('grafana\nworker\n');
+    expect(run('primary\n')).toBe('grafana\nworker\n');
   });
   it('lists nothing on a compose-ha standby (whole-stack up, as today)', () => {
     expect(run('standby\n')).toBe('');
   });
   it('reads the role file through the shared fragment, never .env', () => {
-    const script = renderAddonServicesScript(['n8n']);
+    const script = renderAddonServicesScript(['worker']);
     expect(script).toContain(WALG_ROLE_PARSE_SH);
     expect(script).not.toContain('.env');
-    expect(run('primary\n', 'WALG_ROLE=standby\n')).toBe('grafana\nn8n\n');
+    expect(run('primary\n', 'WALG_ROLE=standby\n')).toBe('grafana\nworker\n');
     expect(run('standby\n', 'WALG_ROLE=primary\n')).toBe('');
   });
 });
@@ -194,16 +195,16 @@ shift # compose
 while [ "$1" = "-f" ]; do shift 2; done
 case "$1" in
   config)
-    [ -n "$STUB_FAIL_CONFIG" ] && { echo "service n8n refers to undefined volume" >&2; exit 15; }
+    [ -n "$STUB_FAIL_CONFIG" ] && { echo "service worker refers to undefined volume" >&2; exit 15; }
     ${composeConfigStub(dir, COMPOSE_DEPENDS_ON_FIXTURE)}
     exit 0 ;;
   pull) [ -n "$STUB_FAIL_PULL" ] && { echo "toomanyrequests: rate limit"; exit 1; }; exit 0 ;;
   up)
     if [ -n "$STUB_HANG_UP" ]; then sleep 30; fi
-    case "$*" in *--wait*) [ -n "$STUB_FAIL_UP" ] && { echo "container n8n exited (1)"; exit 1; } ;; esac
+    case "$*" in *--wait*) [ -n "$STUB_FAIL_UP" ] && { echo "container worker exited (1)"; exit 1; } ;; esac
     exit 0 ;;
   ps) echo cid; exit 0 ;;
-  logs) echo "n8n | Error: Mismatching encryption keys"; exit 0 ;;
+  logs) echo "worker | Error: boom"; exit 0 ;;
 esac
 exit 0
 `,
@@ -220,7 +221,7 @@ function stageJob(dir: string, flags: string, addons: Parameters<typeof renderAd
 function runJob(dir: string, env: Record<string, string> = {}) {
   stageJob(dir, '-f docker-compose.yml', [
     { name: 'observability', services: ['grafana', 'loki'], setup: [] },
-    { name: 'n8n', services: ['n8n'], setup: ['n8n-setup'] },
+    { name: 'worker', services: ['worker'], setup: ['worker-setup'] },
   ]);
   stubDocker(dir);
   return spawnSync('sh', [ADDON_JOB_SCRIPT], {
@@ -247,12 +248,12 @@ describe('addons-start.sh', () => {
     expect(runJob(dir).status).toBe(0);
     expect(status(dir)).toEqual([
       { name: 'observability', state: 'running', reason: '' },
-      { name: 'n8n', state: 'running', reason: '' },
+      { name: 'worker', state: 'running', reason: '' },
     ]);
     expect(calls(dir)).toMatch(
       /compose -f docker-compose\.yml up -d --no-deps --wait --wait-timeout 900 grafana loki/,
     );
-    expect(calls(dir)).toMatch(/compose -f docker-compose\.yml up -d --no-deps n8n-setup/);
+    expect(calls(dir)).toMatch(/compose -f docker-compose\.yml up -d --no-deps worker-setup/);
     expect(calls(dir)).toMatch(/^wait cid$/m);
     // The job leaves no pid behind once it is done.
     expect(existsSync(join(dir, '.vc-addons', 'job.pid'))).toBe(false);
@@ -283,7 +284,7 @@ describe('addons-start.sh', () => {
     runJob(dir, { STUB_FAIL_CONFIG: '1' });
     expect(status(dir).every((a) => a.state === 'failed')).toBe(true);
     expect(status(dir)[0].reason).toMatch(
-      /could not read the compose config: .*service n8n refers to undefined volume/,
+      /could not read the compose config: .*service worker refers to undefined volume/,
     );
     expect(calls(dir)).not.toMatch(/ pull /);
     expect(calls(dir)).not.toMatch(/ up /);
@@ -292,12 +293,10 @@ describe('addons-start.sh', () => {
   it('a service that never gets healthy is failed, with the reason and its logs', () => {
     const dir = tempDir();
     runJob(dir, { STUB_FAIL_UP: '1' });
-    const n8n = status(dir).find((a) => a.name === 'n8n');
-    expect(n8n?.state).toBe('failed');
-    expect(n8n?.reason).toMatch(/did not become healthy: container n8n exited \(1\)/);
-    expect(readFileSync(join(dir, '.vc-addons', 'n8n.log'), 'utf8')).toContain(
-      'Mismatching encryption keys',
-    );
+    const worker = status(dir).find((a) => a.name === 'worker');
+    expect(worker?.state).toBe('failed');
+    expect(worker?.reason).toMatch(/did not become healthy: container worker exited \(1\)/);
+    expect(readFileSync(join(dir, '.vc-addons', 'worker.log'), 'utf8')).toContain('Error: boom');
   });
 
   it('a failed pull is failed with the pull output', () => {
@@ -310,9 +309,9 @@ describe('addons-start.sh', () => {
   it('a setup that exits non-zero fails its add-on', () => {
     const dir = tempDir();
     runJob(dir, { STUB_SETUP_RC: '3' });
-    const n8n = status(dir).find((a) => a.name === 'n8n');
-    expect(n8n?.state).toBe('failed');
-    expect(n8n?.reason).toMatch(/setup n8n-setup exited 3/);
+    const worker = status(dir).find((a) => a.name === 'worker');
+    expect(worker?.state).toBe('failed');
+    expect(worker?.reason).toMatch(/setup worker-setup exited 3/);
   });
 
   it('a second run supersedes a first one still going (no duplicate jobs)', async () => {
@@ -342,7 +341,7 @@ describe('addons-start.sh', () => {
 });
 
 /**
- * C1: the job must never touch a core service. n8n and metabase declare
+ * C1: the job must never touch a core service. An add-on can declare
  * `depends_on: db`, so an `up` without --no-deps let compose recreate db from
  * the job's file set; and the job's file set was fixed at its start, before
  * compose-ha writes the replication overlay, so that db came back without it
@@ -351,7 +350,7 @@ describe('addons-start.sh', () => {
 describe('addons-start.sh never touches the core stack', () => {
   it('every `up` it runs carries --no-deps', () => {
     const script = renderAddonJobScript('demo', [
-      { name: 'n8n', services: ['n8n'], setup: ['n8n-setup'] },
+      { name: 'worker', services: ['worker'], setup: ['worker-setup'] },
     ]);
     const ups = script.split('\n').filter((l) => /\bdc up\b/.test(l));
     expect(ups.length).toBeGreaterThanOrEqual(2);
@@ -360,7 +359,7 @@ describe('addons-start.sh never touches the core stack', () => {
 
   it('resolves the replication overlay at each call, not once at job start', () => {
     const dir = tempDir();
-    stageJob(dir, '-f docker-compose.yml', [{ name: 'n8n', services: ['n8n'], setup: [] }]);
+    stageJob(dir, '-f docker-compose.yml', [{ name: 'worker', services: ['worker'], setup: [] }]);
     stubDocker(dir);
     // The overlay appears mid-job (compose-ha writes it after the core up).
     writeFileSync(
@@ -502,15 +501,15 @@ describe('addons-start.sh promoted', () => {
   it('starts the add-ons, records them, and runs no setup', () => {
     const dir = tempDir();
     stageJob(dir, '-f docker-compose.yml', [
-      { name: 'n8n', services: ['n8n'], setup: ['n8n-setup'] },
+      { name: 'worker', services: ['worker'], setup: ['worker-setup'] },
     ]);
     stubDocker(dir);
     spawnSync('sh', [ADDON_JOB_SCRIPT, 'promoted'], {
       cwd: dir,
       env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, VC_PROJECT_DIR: dir },
     });
-    expect(status(dir)).toEqual([{ name: 'n8n', state: 'running', reason: '' }]);
-    expect(calls(dir)).not.toContain('n8n-setup');
-    expect(calls(dir)).toMatch(/up -d --no-deps --wait .* n8n$/m);
+    expect(status(dir)).toEqual([{ name: 'worker', state: 'running', reason: '' }]);
+    expect(calls(dir)).not.toContain('worker-setup');
+    expect(calls(dir)).toMatch(/up -d --no-deps --wait .* worker$/m);
   });
 });

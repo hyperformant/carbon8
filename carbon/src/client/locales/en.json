@@ -426,10 +426,6 @@
         "monitoring": {
           "name": "Monitoring",
           "description": "Monitoring & logging"
-        },
-        "tooling": {
-          "name": "Tooling",
-          "description": "Automation & analytics"
         }
       }
     }

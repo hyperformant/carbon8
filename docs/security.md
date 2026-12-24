@@ -347,8 +347,7 @@ owner. The migration runner calls it after every run (every app start and
 deploy), and the init scripts call it in the same transaction as their
 grants, so the order they run in does not matter, and a no-policy table a
 later migration adds is covered with nothing to write. Proven against a real
-database by `carbon/tests/db/addon-init-grants.test.ts` and
-`carbon/tests/db/server-only-tables.test.ts`.
+database by `carbon/tests/db/server-only-tables.test.ts`.
 
 **No public database port.** No firewall rule in any mode or provider opens
 5432 or 6543 to the internet or to the operator CIDRs; `deploy` and `access`

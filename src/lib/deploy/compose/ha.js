@@ -23,11 +23,6 @@ import { socatImageRef } from '../../images.js';
 import { providerIdFor } from '../../providers/index.js';
 import { hasSentinelLine, sentinelLinePayload } from '../../remote-sentinel.js';
 import { addonJobStartCmd, mintAttemptId } from '../../services/addon-start.js';
-import {
-  composePromotionServices,
-  composeWriterServices,
-  enabledAddonNames,
-} from '../../services/standby-policy.js';
 import { shEscape, shJoin } from '../../shell.js';
 import { sshKeyPathFor } from '../../ssh.js';
 import { pushBaseBackupAfterPromote } from '../../walg/post-promote-backup.js';
@@ -835,8 +830,7 @@ async function armComposeWalgRole({ promotedIp, sshKeyPath, projectName, deps = 
  * node still reading `standby` fails instead of passing as a skip. Returns
  * rather than throws: aborting would strand a promoted database behind
  * un-flipped DNS, so the caller fails the command at the end of the flow.
- * `rolePrimary` says whether the file read `primary` (until then
- * standby-scale.sh holds the primary-only add-ons at zero).
+ * `rolePrimary` says whether the file read `primary`.
  *
  * @param {object} args
  * @param {string} args.promotedIp    the new primary (the old standby)
@@ -1040,8 +1034,7 @@ export async function promoteComposeStandby(standbyIp, sshKeyPath, remoteDir, op
 }
 
 /**
- * Stop the old primary's writers (the app and the enabled primary-only
- * add-ons), by CONTAINER name: bare `docker compose stop <svc>` could not
+ * Stop the old primary's writers (the app tier), by CONTAINER name: bare `docker compose stop <svc>` could not
  * resolve an overlay-only service and exited in ~2s having stopped NOTHING
  * (2026-08-09, the compose-invocation census bans that shape). An add-on that
  * is not deployed is skipped (see stopOldPrimaryWriters); only a running
@@ -1063,37 +1056,6 @@ export async function stopOldPrimaryApp(
 }
 
 /**
- * The compose services a planned failover stops on the old primary before its
- * write fence, and that a promoted node runs: the app plus the enabled
- * primary-only add-ons, read from their `standby` declarations. Stopping them
- * is the outward signal; the database fence (fenceDatabaseWrites) is the
- * guarantee. The e2e health check excuses exactly these on the retired node.
- *
- * @param {object} envConfig the environment's persisted config
- * @returns {string[]}
- */
-export function failoverFenceServices(envConfig) {
-  return composeWriterServices(enabledAddonNames(envConfig));
-}
-
-/**
- * The command that starts the primary-only add-ons on a freshly promoted node,
- * or null when there are none. It runs vc-compose, the node's own `-f` set with
- * its replication overlay, so the rendered config matches what the next
- * reconcile hashes. `--no-deps` never touches db, and a node without
- * vc-compose fails the command rather than guessing a set (a guessed one would
- * recreate db).
- *
- * @param {string} projectName
- * @param {string[]} services compose services to start (never the `*-setup` jobs)
- * @returns {string|null}
- */
-export function composeStartPrimaryOnlyCmd(projectName, services) {
-  if (services.length === 0) return null;
-  return `cd /opt/${projectName} && ${VC_COMPOSE} up -d --no-deps ${services.join(' ')}`;
-}
-
-/**
  * The add-on job (services/addon-start.js) on a node a failover promoted,
  * detached: it never ran there (reconcile.sh starts it on the role primary
  * only), so without this the node has no current add-on status. `promoted`
@@ -1110,7 +1072,7 @@ export function composeStartAddonJobCmd(projectName, attemptId) {
  * existing container whose stop fails, fails the call. Every
  * container is tried, so `stopped` names all that did stop even on a failure.
  *
- * @param {string[]} services the writer services (failoverFenceServices)
+ * @param {string[]} services the writer services (APP_TIER_RESTART_SERVICES)
  * @returns {Promise<{ ok: boolean, stopped: string[], reached: boolean }>} the
  *   containers this call stopped, which the un-fence starts again; reached
  *   is true when the loop ran to its end on the node
@@ -1259,7 +1221,7 @@ export function composeFailoverAbortBackend({
   }
   const remoteDir = `/opt/${projectName}`;
   const dbCt = `${projectName}-db`;
-  const writers = failoverFenceServices(envConfig).map((svc) => `${projectName}-${svc}`);
+  const writers = APP_TIER_RESTART_SERVICES.map((svc) => `${projectName}-${svc}`);
   const quiet = { log: () => {}, warn: () => {} };
   const ok = (out, tag) =>
     String(out === false ? '' : (out ?? ''))
@@ -1473,8 +1435,7 @@ export function composeFailoverBackend({ envName, envConfig, projectConfig, deps
   } = deps ?? {};
   const remoteDir = `/opt/${projectName}`;
   const domain = envConfig.domain;
-  const writerServices = failoverFenceServices(envConfig);
-  const promotionServices = composePromotionServices(enabledAddonNames(envConfig));
+  const writerServices = APP_TIER_RESTART_SERVICES;
   const writerContainers = writerServices.map((svc) => `${projectName}-${svc}`).join(' ');
   const dnsAutomated = hasAutomatedDns(envConfig.dns?.provider) && envConfig.dns?.zoneId;
   const readStandby = () => readState(standby.ip, sshKeyPath, remoteDir);
@@ -1660,7 +1621,6 @@ export function composeFailoverBackend({ envName, envConfig, projectConfig, deps
               envName,
               promotedIp: standby.ip,
               detail: health.error?.message ?? 'unknown failure',
-              heldAtZero: health.rolePrimary === false ? promotionServices : [],
             }),
       };
     },
@@ -1727,41 +1687,10 @@ export function composeFailoverBackend({ envName, envConfig, projectConfig, deps
     },
 
     /**
-     * The primary-only add-ons (declared in their manifests) on the promoted
-     * node, only once the old primary's writers are stopped (a planned run
-     * stopped them before the promote; an unreachable one was tried). Started
-     * earlier, both nodes would run n8n and fire the same cron and webhooks.
-     * `--no-deps` never touches db; the one-shot setup jobs and app-migrate
-     * never run. Best-effort and loud: a failed start names the command.
-     * Then the add-on job, so it records every background add-on's state for
-     * `carbon8 status`; not while the old primary still writes, since it
-     * would start the add-ons held back.
+     * The add-on job on the promoted node, so it records every background
+     * add-on's state for `carbon8 status`. Best-effort and loud.
      */
-    async startAddons(s, { oldPrimaryStillWriting }) {
-      const addonStart = composeStartPrimaryOnlyCmd(projectName, promotionServices);
-      if (addonStart && oldPrimaryStillWriting) {
-        p.log.warn(
-          `Not starting the primary-only add-ons on the new primary: the old primary ` +
-            `(${primary.ip}) answered but its writers did not stop, so both would run them. ` +
-            `Once its writers are stopped, start them: ssh root@${standby.ip} '${addonStart}'`,
-        );
-        return;
-      }
-      if (addonStart) {
-        s.start('Starting primary-only add-ons on the new primary');
-        const started = await sshRun(standby.ip, sshKeyPath, addonStart, { timeout: 180_000 });
-        if (started === false) {
-          p.log.warn(
-            `Could not start the primary-only add-ons on the new primary (${standby.ip}). ` +
-              `Start them by hand: ssh root@${standby.ip} '${addonStart}'`,
-          );
-        }
-        s.stop(
-          started === false
-            ? 'Primary-only add-ons NOT started (continuing: see warning)'
-            : 'Primary-only add-ons started',
-        );
-      }
+    async startAddons() {
       const jobStarted = await sshRun(
         standby.ip,
         sshKeyPath,

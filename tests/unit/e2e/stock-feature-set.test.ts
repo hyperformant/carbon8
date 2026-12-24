@@ -8,12 +8,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { testConfig } from '../../config.js';
 import { checkAddonsReady } from '../../e2e/checks/addons-ready.js';
-import {
-  checkN8nKeyShared,
-  checkPromotedAddonsReady,
-  checkPromotedPrimaryOnlyRunning,
-  checkStandbyPrimaryOnlyAbsent,
-} from '../../e2e/checks/standby-addons.js';
+import { checkPromotedAddonsReady } from '../../e2e/checks/standby-addons.js';
 import {
   observabilityPlanForStep,
   provesObservabilityAfterReconverge,
@@ -122,21 +117,18 @@ describe('with the stock set, every add-on check is off or skips', () => {
     }
   });
 
-  it('every standby add-on check skips, even with no SSH handle', async () => {
-    for (const mode of ['compose-ha', 'k8s-ha'] as const) {
-      const run = vi.fn();
-      const opts = { mode, projectName: 'demo', sshKeyPath: null, features: STOCK, run };
-      const results = [
-        await checkStandbyPrimaryOnlyAbsent({ ...opts, standbyIp: null }),
-        await checkPromotedPrimaryOnlyRunning({ ...opts, primaryIp: null }),
-        ...(mode === 'compose-ha'
-          ? [await checkPromotedAddonsReady({ ...opts, primaryIp: null })]
-          : []),
-        await checkN8nKeyShared({ ...opts, primaryIp: null, standbyIp: null }),
-      ];
-      for (const r of results) expect(r.status, `${mode} ${r.checkName}`).toBe('skip');
-      expect(run).not.toHaveBeenCalled();
-    }
+  it('the promoted add-on check skips on compose-ha, even with no SSH handle', async () => {
+    const run = vi.fn();
+    const opts = {
+      mode: 'compose-ha' as const,
+      projectName: 'demo',
+      sshKeyPath: null,
+      features: STOCK,
+      run,
+    };
+    const r = await checkPromotedAddonsReady({ ...opts, primaryIp: null });
+    expect(r.status).toBe('skip');
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('k8s-ha checks its built-in Redis on promotion, so no SSH handle fails it', async () => {
