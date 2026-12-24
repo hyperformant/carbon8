@@ -113,6 +113,17 @@ describe('guard metadata parser (executed, not string-matched)', () => {
     expect(verdict('203.0.113.10')).toBe('no');
     expect(verdict('')).toBe('no');
   });
+
+  it('route_ok finds a route even when `ip` is still writing after the match', () => {
+    // The guard runs under pipefail, so a reader that leaves at the first match
+    // would turn the late write's SIGPIPE into a missing route.
+    const verdict = (network: string) =>
+      sh(`ip() { echo '10.0.0.0/8 via 10.0.0.1 onlink'; sleep 0.3; echo '10.0.0.1 scope link'; }
+PN_NETWORK=${network}
+if route_ok enp7s0; then echo yes; else echo no; fi`);
+    expect(verdict('10.0.0.0/8')).toBe('yes');
+    expect(verdict('10.1.0.0/16')).toBe('no');
+  });
 });
 
 describe('guard shell body is valid bash', () => {

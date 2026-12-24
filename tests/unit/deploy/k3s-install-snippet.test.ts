@@ -4,7 +4,8 @@
  * in bash under the scripts' own `set -euo pipefail`, with curl, sh and
  * sleep stubbed, so what is checked is what a node does: the arguments and
  * environment the install script gets, the retries, and the boot failing
- * after the fifth.
+ * after the fifth. The ready wait that follows it on a master
+ * (`_k3s-ready-wait.sh`) is run the same way.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -103,5 +104,38 @@ describe('k3s_install', () => {
     expect(r.stdout).toContain('k3s install attempt 5 failed');
     expect(r.stdout).not.toContain('after');
     expect(r.stderr).toBe('k3s install failed after 5 attempts - check GitHub CDN status\n');
+  });
+});
+
+describe('k3s ready wait', () => {
+  const wait = (nodes: string) =>
+    spawnSync(
+      'bash',
+      [
+        '-c',
+        `set -euo pipefail
+_m() { :; }
+sleep() { echo waited; }
+systemctl() { :; }
+journalctl() { :; }
+kubectl() { ${nodes}; }
+${readRepoFile('carbon/cloud-init/k3s/_k3s-ready-wait.sh')}
+echo "ready=$K3S_READY"`,
+      ],
+      { encoding: 'utf8' },
+    );
+
+  it('sees a Ready node on the first try while kubectl is still writing', () => {
+    // Under pipefail, a reader that leaves at the first match would turn the
+    // late write's SIGPIPE into a node that is not ready.
+    const r = wait(`echo 'm1 Ready'; command sleep 0.3; echo 'w1 Ready'`);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('ready=true\n');
+  });
+
+  it('stops the boot when no node becomes ready', () => {
+    const r = wait('return 1');
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('FATAL: k3s did not become ready within 3 minutes');
   });
 });

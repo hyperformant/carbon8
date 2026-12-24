@@ -1,7 +1,9 @@
 _m r
 K3S_READY=false
 for i in $(seq 1 36); do
-  if kubectl get nodes 2>/dev/null | grep -q "Ready"; then
+  # Not a pipe: grep -q leaves at the first match, and under pipefail the
+  # writer's SIGPIPE would then read as not ready.
+  if grep -q "Ready" <<<"$(kubectl get nodes 2>/dev/null)"; then
     K3S_READY=true
     break
   fi
