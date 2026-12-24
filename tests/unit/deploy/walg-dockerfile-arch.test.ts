@@ -9,7 +9,7 @@
  *   (c) both stages use the identical digest-pinned postgres Alpine ref;
  *   (d) pg_cron is a pinned tag with a verified checksum, and its toolchain
  *       stays out of the final stage;
- *   (e) versions match across the builder ARG, the db image and DB_IMAGE_TAG.
+ *   (e) DB_IMAGE_TAG names the wal-g the db image pins, never one newer than built.
  * Plus a repo-wide sweep for a new pinned-arch download in any Dockerfile.
  */
 
@@ -21,8 +21,15 @@ import { REPO_ROOT, readRepoFile, sourceFiles } from '../../_shared/source-files
 
 const WALG_BUILDER = join('docker', 'wal-g', 'Dockerfile');
 const DB_IMAGE_DOCKERFILE = join('docker', 'postgres-walg', 'Dockerfile');
-const WALG_VERSION = 'v3.0.9';
-const WALG_IMAGE = `ghcr.io/hyperformant/wal-g:${WALG_VERSION.slice(1)}`;
+/** The version docker/wal-g builds and publishes: `3.0.10`. */
+const WALG_BUILT =
+  readRepoFile(WALG_BUILDER).match(/^ARG WALG_VERSION=v(\d+\.\d+\.\d+)\s*$/m)?.[1] ?? '';
+/** The published version the db image copies in, pinned by digest. */
+const WALG_VERSION =
+  readRepoFile(DB_IMAGE_DOCKERFILE).match(
+    /^FROM ghcr\.io\/hyperformant\/wal-g:(\d+\.\d+\.\d+)@sha256:[a-f0-9]{64} AS walg$/m,
+  )?.[1] ?? '';
+const WALG_IMAGE = `ghcr.io/hyperformant/wal-g:${WALG_VERSION}`;
 // The base is whatever Dependabot last pinned (postgres:<major>.<minor>-
 // alpine<alpine>@<index digest>); the checks below hold every other site to it.
 const PG_BASE_REF =
@@ -68,7 +75,7 @@ describe('docker/wal-g/Dockerfile builds wal-g static (musl-safe)', () => {
   const buildLayer = instructions.find((i) => /^RUN\b/.test(i) && i.includes('go build')) ?? '';
 
   it('pins the wal-g version as an ARG', () => {
-    expect(dockerfile).toMatch(new RegExp(`^ARG WALG_VERSION=${WALG_VERSION}\\s*$`, 'm'));
+    expect(WALG_BUILT).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('builds with CGO disabled — a static binary is the musl guard (replaces RCA 2026-05-30 glibc pin)', () => {
@@ -208,12 +215,19 @@ describe(`${DB_IMAGE_DOCKERFILE} is the one db image`, () => {
 });
 
 describe('version lockstep across the delivery chain', () => {
+  it('the db image never carries a wal-g newer than the one built here', () => {
+    // Behind is fine for the time between the two merges of a bump: the db
+    // image can pin the new digest only once the new wal-g is published.
+    expect(WALG_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(WALG_VERSION.localeCompare(WALG_BUILT, 'en', { numeric: true })).toBeLessThanOrEqual(0);
+  });
+
   it('src/lib/images.js DB_IMAGE_TAG carries the same base version and wal-g version', () => {
     // Tag scheme: <PG_VERSION>-walg<WALG_VERSION>-r<N> — e.g. 17.11-walg3.0.9-r1.
     // Every mode pulls ghcr.io/hyperformant/postgres:<DB_IMAGE_TAG>, built from
     // docker/postgres-walg/Dockerfile, so the tag must describe that image.
     // -r<N> is our own revision (moved by db-image-fingerprint.test.ts's guard).
-    const escaped = escapeRegExp(`${PG_VERSION}-walg${WALG_VERSION.slice(1)}`);
+    const escaped = escapeRegExp(`${PG_VERSION}-walg${WALG_VERSION}`);
     expect(DB_IMAGE_TAG).toMatch(new RegExp(`^${escaped}-r[1-9]\\d*$`));
   });
 });
