@@ -50,6 +50,7 @@ const WORKFLOWS = [
   join('.github', 'workflows', 'scorecard.yml'),
   join('.github', 'workflows', 'test.yml'),
   join('.github', 'workflows', 'version-channel.yml'),
+  join('.github', 'workflows', 'walg-bucket-check.yml'),
   join('carbon', '.github', 'workflows', 'carbon8-build.yml'),
 ];
 

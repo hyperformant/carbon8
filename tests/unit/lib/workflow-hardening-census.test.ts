@@ -119,6 +119,7 @@ describe('a job with credentials, or one it waits for, restores no Actions cache
         'release.yml release',
         'e2e-residue-audit.yml audit',
         'e2e-us-perf.yml matrix',
+        'walg-bucket-check.yml check',
         'e2e-us-perf.yml publish-perf',
         'version-channel.yml publish',
         'version-channel.yml plan',

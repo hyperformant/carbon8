@@ -313,7 +313,11 @@ Binaries installed into images are *executed* in the same build layer
 (`walg-dockerfile-arch.test.ts`). The last gap in this class (asserting a backup
 object actually *lands* in S3) is now closed by the backup-evidence e2e check
 below, which forces a WAL boundary and then reads the named segment back out of
-the bucket.
+the bucket. Whether a cleanup really *deletes* is a property of the provider's
+storage, so the **WAL-G Bucket Check** workflow
+(`.github/workflows/walg-bucket-check.yml`, by hand, no servers) proves it on all
+five: it backs up, cleans up and restores with the shipped wal-g and a candidate,
+and lists the bucket to judge each step. Run it before a wal-g bump.
 
 **4. Declared-but-unexercised claims.** `engines.node >=20` shipped broken against an
 EOL runtime; both ghcr images published `linux/arm64` for months without the arm64
