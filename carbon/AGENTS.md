@@ -315,6 +315,8 @@ Helpers live in `tests/_helpers/`:
 - TanStack Query: wrap with a fresh `QueryClient` per render (`retry: false`). See `tests/component/use-auth-settings.test.tsx`.
 - Rate limiter: `vi.mock('@server/lib/rate-limiter', () => ({ createRateLimiter: () => async (_c, next) => { await next(); } }))`: the real module starts a 60s setInterval at module load.
 
+**Component tests are required for logic.** A client component or hook that queries, mutates, fetches, calls the auth client, reads `useAuth`, submits a form, or uses a hook that does needs a test under `tests/component/` that imports it (not just mocks it); `tests/structural/component-test-census.test.ts` enforces this, and its `UNTESTED` list only shrinks.
+
 See `TESTING.md` for the full guide. The `test-maintainer` agent reads the tier directories to learn project conventions and will follow them automatically.
 
 ## Agent Orchestration
