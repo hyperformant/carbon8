@@ -153,7 +153,9 @@ current_ip() {
 
 route_ok() {
   [ -n "$PN_NETWORK" ] || return 0
-  ip -4 route show dev "$1" 2>/dev/null | grep -q "^$PN_NETWORK "
+  # Not a pipe: grep -q leaves at the first match, and under pipefail the
+  # writer's SIGPIPE would then read as a missing route.
+  grep -q "^$PN_NETWORK " <<<"$(ip -4 route show dev "$1" 2>/dev/null)"
 }
 
 # A surviving address with a dropped route into the network range is the same
