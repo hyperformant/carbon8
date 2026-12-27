@@ -63,13 +63,15 @@ export function sshOutput(
   sshKeyPath: string,
   remote: string,
   timeoutMs: number,
-  { transportRetry = true }: { transportRetry?: boolean } = {},
+  { transportRetry = true, input = '' }: { transportRetry?: boolean; input?: string } = {},
 ): Promise<string> {
   // bash -c: `remote` is one shell command line, as root's login shell got it
   // before. An empty stdin ends at once, so nothing remote waits on it.
+  // `input` is the command's stdin: the way to hand it a secret, since a
+  // failed command is printed whole and its stdin is not.
   return sshRun(ip, sshKeyPath, ['bash', '-c', remote], {
     timeout: timeoutMs,
-    input: '',
+    input,
     transportRetry,
   });
 }
