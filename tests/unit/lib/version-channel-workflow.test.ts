@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { load as loadYaml } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
+import { KEY_SLOTS } from '../../../scripts/server-list.mjs';
 import { amd64Child, planOutputs } from '../../../scripts/version-channel.mjs';
 import { bundledImageSet } from '../../../src/lib/images.js';
 import { CHANNEL_SCHEMA } from '../../../src/lib/version-channel.js';
@@ -78,7 +79,9 @@ describe('version-channel workflow', () => {
     }
     // A job with always() in its `if` runs past a skipped plan unless it says so.
     for (const [name, job] of Object.entries(jobs)) {
-      if (job.if?.includes('always()')) expect(name).toBe('escalate');
+      if (!job.if?.includes('always()')) continue;
+      expect(['escalate', 'sign']).toContain(name);
+      expect(job.if, name).toContain("github.ref == 'refs/heads/main'");
     }
   });
 
@@ -96,6 +99,7 @@ describe('version-channel workflow', () => {
       'escalate:issues',
       'mirror:packages',
       'publish:contents',
+      'sign:contents',
     ]);
   });
 
@@ -169,13 +173,55 @@ describe('version-channel workflow', () => {
     expect(k3sSmokeTests().sort()).toEqual(onRelease.sort());
   });
 
-  it('only publish writes the branch, without force, after the CLI validator', () => {
-    const others = Object.entries(jobs).filter(([name]) => name !== 'publish');
+  it('only publish and sign write the branch, without force, publish after the CLI validator', () => {
+    const others = Object.entries(jobs).filter(([name]) => !['publish', 'sign'].includes(name));
     for (const [name, job] of others) expect(runs(job), name).not.toContain('git push');
+    expect(runs(jobs.sign)).toContain('git push origin HEAD:channel');
+    expect(runs(jobs.sign)).not.toMatch(/--force|-f\b/);
     const script = runs(jobs.publish);
     expect(script).toContain('git push origin HEAD:channel');
     expect(script).not.toMatch(/--force|-f\b/);
     expect(script.indexOf('version-channel.mjs write')).toBeLessThan(script.indexOf('git push'));
+  });
+
+  describe('the job that signs servers.txt', () => {
+    const steps = () => jobs.sign.steps ?? [];
+    it('is the only job that reads the signing keys, in one step', () => {
+      const text = readFileSync('.github/workflows/version-channel.yml', 'utf-8');
+      expect(text.match(/secrets\.CHANNEL_SIGNING_KEY_[AB]\b/g)).toHaveLength(2);
+      const holders = steps().filter((s) =>
+        JSON.stringify(s.env ?? {}).includes('CHANNEL_SIGNING'),
+      );
+      expect(holders).toHaveLength(1);
+      expect(holders[0].run).toBe('node scripts/server-list.mjs sign published');
+      expect(Object.keys(holders[0].env ?? {}).sort()).toEqual([...KEY_SLOTS].sort());
+    });
+    it('installs nothing and runs no action but checkout: the keys sit beside our own code only', () => {
+      const uses = steps().flatMap((s) => (s.uses ? [s.uses.split('@')[0]] : []));
+      expect(uses).toEqual(['actions/checkout', 'actions/checkout']);
+      expect(runs(jobs.sign)).not.toMatch(/pnpm|npm |npx|corepack|curl|wget/);
+    });
+    it('reads its keys from the environment only runs on main can read', () => {
+      expect((jobs.sign as { environment?: string }).environment).toBe('channel');
+      for (const [name, job] of Object.entries(jobs)) {
+        if (name !== 'sign')
+          expect((job as { environment?: string }).environment, name).toBeUndefined();
+      }
+    });
+    it('signs the lists as published: after publish, or when publish had nothing to do', () => {
+      expect(needs(jobs.sign).sort()).toEqual(['plan', 'publish']);
+      expect(jobs.sign.if).toContain("needs.plan.result == 'success'");
+      expect(jobs.sign.if).toContain(
+        "(needs.publish.result == 'success' || needs.publish.result == 'skipped')",
+      );
+    });
+    it('commits only when the file changed', () => {
+      const script = runs(jobs.sign);
+      expect(script.indexOf('git diff --cached --quiet')).toBeLessThan(
+        script.indexOf('git commit'),
+      );
+      expect(script.indexOf('server-list.mjs sign')).toBeLessThan(script.indexOf('git push'));
+    });
   });
 
   it('plans and publishes both lists: channel.json for released CLIs, lines.json for the rest', () => {
@@ -212,7 +258,7 @@ describe('version-channel workflow', () => {
   it('a new minor or major gets one issue, a failed run gets one issue, and neither is a new one each day', () => {
     const script = runs(jobs.escalate);
     expect(needs(jobs.escalate).sort()).toEqual(
-      ['plan', 'mirror', 'pull-check', 'compose-smoke', 'k3s-smoke', 'publish'].sort(),
+      ['plan', 'mirror', 'pull-check', 'compose-smoke', 'k3s-smoke', 'publish', 'sign'].sort(),
     );
     expect(jobs.escalate.steps?.[0].env?.WAITING).toContain('needs.plan.outputs.waiting');
     // The rule the issue asks a person to act on: only a release moves a minor.

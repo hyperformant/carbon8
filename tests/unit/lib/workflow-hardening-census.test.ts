@@ -39,6 +39,8 @@ const KEEPS_CREDENTIALS: Record<string, string> = {
     'semantic-release pushes the release commit and tag with the checkout token',
   '.github/workflows/version-channel.yml publish published':
     'pushes the lists to the channel branch, the one write the job exists for',
+  '.github/workflows/version-channel.yml sign published':
+    'pushes servers.txt to the channel branch; the job runs our own script and installs nothing',
   'carbon/.github/workflows/carbon8-build.yml deploy-branch .':
     "fetches main and the deploy branch from the project's repo, which may be private; it pushes with its deploy key",
 };

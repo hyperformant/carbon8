@@ -85,6 +85,17 @@ Every server runs a small reporter that says whether it needs a restart to finis
 - **Why the master's cloud-init does not carry it:** Hetzner rejects user data over 32 KiB, and a unit test (`tests/unit/deploy/private-net-guard.test.ts`) trips every Hetzner render at 28 KiB so nobody hits that cap in the middle of a deploy. The master's user data is already close to that 28 KiB tripwire, so the master leaves the reporter out, and `tests/unit/deploy/host-reporter-census.test.ts` asserts the master carries none. The SSH sessions above reach the master anyway.
 - **Existing clusters** show "not reporting yet" until the next `deploy` or `update` installs the reporter.
 
+### Self-update
+
+A Docker Compose server moves its Traefik to the newest listed patch on its own. Once the CLI ships a signing key, every compose deploy installs the updater in the same SSH session as the host reporter.
+
+- **Source:** one POSIX `sh` snippet, `carbon/cloud-init/_self-update.sh`, loaded through `src/lib/self-update.js`. It writes `/usr/local/lib/carbon8/self-update.sh`, the accepted public keys in `/usr/local/lib/carbon8/channel-keys/`, and `carbon8-self-update.service` with its timer (six hours after the timer starts, then every six hours, spread over an hour).
+- **A run:** read `servers.txt` from the channel branch over HTTPS, verify a signature with `openssl`, pick the newest higher patch of the repository and minor Traefik runs, check `https://<domain>/api/health` on `127.0.0.1`, start the new image with `vc-compose up -d --no-deps traefik`, check again, then write the new reference to `/opt/<project>/.env`. A failed check starts the old image again.
+- **State:** `/var/lib/carbon8/self-update/history` (the last 50 moves) and `failed` (versions this server went back from, cleared by a deploy). The journal has each run: `journalctl -u carbon8-self-update`.
+- **Beside a deploy:** a deploy waits up to five minutes for a run to end before it writes the project directory and before `reconcile.sh` changes a container. The updater does not start while `reconcile.sh` runs.
+- **Off:** `CARBON8_SELF_UPDATE=off` in `.env`.
+- **After a self-update,** a `scale` writes the image the last deploy recorded to the new server, which then updates itself within six hours.
+
 ---
 
 ## Getting Started

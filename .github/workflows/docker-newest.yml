@@ -80,7 +80,7 @@ jobs:
       # VC_DIND_IMAGE: the layer delta's server side and the server's daemon
       # config run in dind, so they float as well, or a new major would never
       # reach them here.
-      - name: Layer delta, server image store, and Traefik on its file routes
+      - name: Layer delta, server image store, Traefik on its file routes, and a server's self-update
         env:
           DOCKER_INTEGRATION: 'true'
           VC_DIND_IMAGE: docker:dind
@@ -91,6 +91,7 @@ jobs:
           tests/integration/docker/layer-delta-roundtrip.test.ts
           tests/integration/docker/server-image-store.test.ts
           tests/integration/docker/traefik-file-routes.test.ts
+          tests/integration/docker/self-update.test.ts
 
   escalate:
     name: Open or update the issue
