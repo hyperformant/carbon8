@@ -22,6 +22,7 @@ import {
   planChannel,
   setOf,
   systemImagesProblem,
+  urgentFixes,
 } from '../../../scripts/version-channel.mjs';
 import {
   bundledImageSet,
@@ -67,6 +68,9 @@ function upstream(overrides: Record<string, unknown> = {}) {
       digest: digest('a'),
       index: digest(tag.replace(/\D/g, '').slice(-1) || 'b'),
     }),
+    published: async () => '2020-01-01T00:00:00Z',
+    k3sPublished: async () => '2020-01-01T00:00:00Z',
+    fixes: async () => [] as string[],
     k3sChannels: async () => ({ stable: K3S_VERSION, [`v1.${MINOR}`]: K3S_VERSION }),
     k3sImages: async () => IMAGES_TXT,
     ...overrides,
@@ -100,7 +104,7 @@ const tagsFor = (repo: string, ...more: string[]) =>
 describe('pickImage', () => {
   it('takes the newest patch, and leaves a new minor for a CLI release, named', () => {
     expect(pickImage('v3.7.17', ['v3.7.17', 'v3.7.18', 'v3.8.0', 'v3.9.1'])).toEqual({
-      next: 'v3.7.18',
+      patches: ['v3.7.18'],
       minor: 'v3.9.1',
       major: null,
     });
@@ -108,7 +112,7 @@ describe('pickImage', () => {
 
   it('leaves a new major and names it', () => {
     expect(pickImage('v3.7.17', ['v3.7.17', 'v4.0.0', 'v4.1.0'])).toEqual({
-      next: null,
+      patches: [],
       minor: null,
       major: 'v4.1.0',
     });
@@ -116,7 +120,7 @@ describe('pickImage', () => {
 
   it('moves the patch and still names the major', () => {
     expect(pickImage('1.8.1.3', ['1.8.1.4', '2.0.0.0'])).toEqual({
-      next: '1.8.1.4',
+      patches: ['1.8.1.4'],
       minor: null,
       major: '2.0.0.0',
     });
@@ -124,7 +128,7 @@ describe('pickImage', () => {
 
   it('counts every part past the minor as patch', () => {
     expect(pickImage('1.8.1.3', ['1.8.1.4', '1.8.2.0', '1.9.0.0'])).toEqual({
-      next: '1.8.2.0',
+      patches: ['1.8.2.0', '1.8.1.4'],
       minor: '1.9.0.0',
       major: null,
     });
@@ -138,12 +142,12 @@ describe('pickImage', () => {
     ['a name', 'latest'],
     ['shell text', 'v3.8.0;reboot'],
   ])('ignores %s', (_what, tag) => {
-    expect(pickImage('v3.7.17', [tag])).toEqual({ next: null, minor: null, major: null });
+    expect(pickImage('v3.7.17', [tag])).toEqual({ patches: [], minor: null, major: null });
   });
 
   it('never goes back', () => {
     expect(pickImage('v3.7.17', ['v3.7.16', 'v3.6.99', 'v2.0.0'])).toEqual({
-      next: null,
+      patches: [],
       minor: null,
       major: null,
     });
@@ -297,6 +301,43 @@ describe('k3sAhead', () => {
   });
 });
 
+describe('urgentFixes', () => {
+  const OPEN = 'CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N';
+  const advisory = (over: object) => ({
+    severity: 'high',
+    cvss_severities: { cvss_v4: { vector_string: OPEN } },
+    vulnerabilities: [{ patched_versions: 'v3.7.23' }, { patched_versions: 'v3.8.3' }],
+    ...over,
+  });
+  const scored = (vector_string: string | null) => ({
+    cvss_severities: { cvss_v4: { vector_string } },
+  });
+
+  it.each([
+    ['high and open to anyone', {}, ['3.7.23', '3.8.3']],
+    [
+      'critical, whatever its score',
+      { severity: 'critical', ...scored(null) },
+      ['3.7.23', '3.8.3'],
+    ],
+    ['the reviewed shape', { vulnerabilities: [{ first_patched_version: '1.37.5' }] }, ['1.37.5']],
+    ['no fix yet', { vulnerabilities: [{ patched_versions: null }] }, []],
+    ['medium', { severity: 'medium' }, []],
+    ['withdrawn', { withdrawn_at: '2026-12-01T00:00:00Z' }, []],
+    ['high but needs a rare setup', scored(OPEN.replace('AT:N', 'AT:P')), []],
+    ['high but needs a login', scored(OPEN.replace('PR:N', 'PR:L')), []],
+    ['high but unscored', scored(null), []],
+  ])('%s', (_what, over, fixes) => {
+    expect(urgentFixes([advisory(over)])).toEqual(fixes);
+  });
+
+  it('believes CVSS 4 over an older score that cannot say a setup is needed', () => {
+    const cvss = { vector_string: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H' };
+    expect(urgentFixes([advisory({ cvss, cvss_severities: undefined })])).not.toEqual([]);
+    expect(urgentFixes([advisory({ cvss, ...scored(OPEN.replace('AT:N', 'AT:P')) })])).toEqual([]);
+  });
+});
+
 describe('planChannel', () => {
   type Published = {
     channel: { images: Record<string, string>; kubernetes: Record<string, string> };
@@ -352,6 +393,53 @@ describe('planChannel', () => {
       index: expect.stringMatching(/^sha256:/),
     });
     expect(out.refs).toContain(ref);
+  });
+
+  describe('the seven-day wait', () => {
+    const NEXT = bump(TRAEFIK_PATCH, 2);
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const traefik = async (ages: Record<string, number>, fixes: string[] = []) => {
+      const out = await plan({
+        tags: tagsFor('library/traefik', ...Object.keys(ages)),
+        published: async (_image: Image, tag: string) => daysAgo(ages[tag]),
+        fixes: async (name: string) => (name === 'library/traefik' ? fixes : []),
+      });
+      return { version: versionOf(mainSet(out).images.traefik), notes: out.notes };
+    };
+
+    it('holds a six-day-old patch, and says so', async () => {
+      const { version, notes } = await traefik({ [TRAEFIK_PATCH]: 6 });
+      expect(version).toBe(TRAEFIK_MIRROR.tag);
+      expect(notes.join()).toContain(`${TRAEFIK_PATCH} waits`);
+    });
+
+    it('takes the newest patch that is old enough, past a newer one that is not', async () => {
+      expect((await traefik({ [TRAEFIK_PATCH]: 8, [NEXT]: 1 })).version).toBe(TRAEFIK_PATCH);
+    });
+
+    it('takes the named fix at once, and not a newer version nobody named', async () => {
+      const fix = [TRAEFIK_PATCH.slice(1)];
+      expect((await traefik({ [TRAEFIK_PATCH]: 1, [NEXT]: 0 }, fix)).version).toBe(TRAEFIK_PATCH);
+    });
+
+    it('holds a version whose date does not parse', async () => {
+      const out = await plan({
+        tags: tagsFor('library/traefik', TRAEFIK_PATCH),
+        published: async () => undefined,
+      });
+      expect(out.changed).toBe(false);
+    });
+
+    it('holds k3s the same way, and takes it when it is the named fix', async () => {
+      const k3s = `v1.${MINOR}.99+k3s1`;
+      const over = {
+        k3sChannels: async () => ({ stable: k3s }),
+        k3sPublished: async () => daysAgo(1),
+      };
+      expect(mainSet(await plan(over)).kubernetes.k3s).toBe(K3S_VERSION);
+      const fixed = await plan({ ...over, fixes: async () => [`1.${MINOR}.99`] });
+      expect(mainSet(fixed).kubernetes.k3s).toBe(k3s);
+    });
   });
 
   it('a new major leaves the lists alone and is reported', async () => {

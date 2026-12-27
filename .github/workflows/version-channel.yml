@@ -1,7 +1,7 @@
 name: Version channel
 
-# A patched image reaches customer deploys with no CLI release. Once a day this
-# reads upstream, copies what is new into ghcr.io/hyperformant, smoke-tests it,
+# A patched image reaches customer deploys with no CLI release. Every six
+# hours this reads upstream, copies what is new into ghcr.io/hyperformant, smoke-tests it,
 # and publishes two lists on the `channel` branch: lines.json, one set per line
 # set a release bundles, which every CLI from v0.56 on reads, and channel.json,
 # the one set releases up to v0.55.2 read, kept on their lines. Deploys read
@@ -21,6 +21,10 @@ name: Version channel
 #   k3s-smoke      one k3s node with the flags in master-init.sh, its system
 #                  images coming only from our mirror
 #
+# A new version waits seven days before the plan takes it, unless an
+# advisory names it as the fix for a flaw anyone can use (FIXES_FROM). That is why this runs
+# more than once a day. A run with nothing to take stops after the plan.
+#
 # What moves is decided in scripts/version-channel.mjs: patches only, on every
 # line a release bundles, read from the release tags (hence the full fetch
 # below: commits, trees and tags, no file contents until a tag's file is read).
@@ -34,7 +38,7 @@ name: Version channel
 # thing that writes the `channel` branch.
 on:
   schedule:
-    - cron: '17 4 * * *'
+    - cron: '17 4,10,16,22 * * *'
   workflow_dispatch:
 
 permissions:
@@ -92,6 +96,8 @@ jobs:
 
       - id: plan
         name: Plan
+        env:
+          GH_TOKEN: ${{ github.token }}   # reads public releases and advisories
         run: node scripts/version-channel.mjs plan published
 
   mirror:

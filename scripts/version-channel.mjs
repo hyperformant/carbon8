@@ -10,7 +10,10 @@
  * minor, only once every CCM/CSI driver's go.mod and every release's
  * registries.yaml support it. Upstream is untrusted: tags must match the
  * current shape, digests come from bytes, and lists pass the CLI validator.
+ * A patch waits WAIT_DAYS after it was pushed, unless FIXES_FROM names it as
+ * the fix for a serious flaw.
  * Why: docs/decisions/2026-12-02-every-released-cli-keeps-its-own-minor-s-patches-after-main.md
+ * and docs/decisions/2026-12-26-a-new-version-waits-seven-days.md
  *
  * Usage:
  *   node scripts/version-channel.mjs plan <published dir>
@@ -87,15 +90,73 @@ const CRD_ONLY_PATH = /^client\/config\/crd\//;
  */
 const RENDERED_DRIVER = /^# Rendered from https:\/\/github\.com\/([\w.-]+\/[\w.-]+) (v\d[\d.]*)$/gm;
 
+/** Days a new version is public before the lists take it: most hijacked releases are caught sooner. */
+export const WAIT_DAYS = 7;
+
+const advisoriesOf = (repo) => `repos/${repo}/security-advisories?state=published&per_page=100`;
+
+/**
+ * The GitHub advisory lists whose fixes can skip the wait, never the tests.
+ * Traefik faces the internet and Docker reviews and builds its image, so its
+ * makers' word is enough: the reviewed database can lag it by weeks. k3s has no
+ * second builder, so only the reviewed database counts. Any other image waits.
+ */
+export const FIXES_FROM = Object.freeze({
+  'library/traefik': 'repos/traefik/traefik/security-advisories?state=published&per_page=100',
+  k3s: 'advisories?type=reviewed&ecosystem=go&affects=k8s.io/kubernetes&per_page=100',
+});
+
+/** `v3.8.4`, `3.8.4` and `v1.37.5+k3s1` as the bare version an advisory names. */
+const bare = (version) => version.replace(/^v/, '').replace(/\+.*$/, '');
+
+/** A flaw anyone on the internet can use: no login, no victim's click, no special setup (AT, CVSS 4 only). */
+const openToAnyone = (vector) =>
+  ['AV:N', 'AC:L', 'PR:N', 'UI:N'].every((metric) => vector.split('/').includes(metric)) &&
+  !vector.includes('/AT:P');
+
+/**
+ * The versions a list of GitHub advisories names as the fix of a flaw that is
+ * a bigger risk than a week-old update: critical, or high and open to anyone.
+ * Most high advisories need a rare setup, and an unscored one is not proof, so
+ * those wait. A repository's own list says `patched_versions`, the reviewed
+ * database `first_patched_version`.
+ * @param {any[]} advisories
+ * @returns {string[]}
+ */
+export function urgentFixes(advisories) {
+  const urgent = ({ severity, withdrawn_at, cvss, cvss_severities: scores }) => {
+    const vectors = [cvss, scores?.cvss_v4, scores?.cvss_v3].map((score) => score?.vector_string);
+    // CVSS 4 first: it alone says when a flaw needs a special setup.
+    const vector = vectors.find((v) => v?.startsWith('CVSS:4')) ?? vectors.find(Boolean) ?? '';
+    return !withdrawn_at && (severity === 'critical' || (severity === 'high' && openToAnyone(vector)));
+  };
+  return advisories
+    .filter(urgent)
+    .flatMap((a) => a.vulnerabilities ?? [])
+    .flatMap((v) => (v.patched_versions ?? v.first_patched_version ?? '').match(/\d+(?:\.\d+)+/g) ?? []);
+}
+
+/**
+ * Whether the lists may take this version now: it has been public long enough,
+ * or it is itself the version an advisory names as the fix. A date that does
+ * not parse waits.
+ * @param {string} version
+ * @param {{ published: string, fixes: string[], now: number }} o
+ */
+export function mayTake(version, { published, fixes, now }) {
+  const days = (now - Date.parse(published)) / 86_400_000;
+  return days >= WAIT_DAYS || fixes.includes(bare(version));
+}
+
 const major = (version) => Number(version.replace(/^v/, '').split('.')[0]);
 const minor = (version) => Number(version.replace(/^v/, '').split('.')[1]);
 
 /**
- * The next tag of one image: its newest patch. A newer minor or major is
- * named, for the issue, and never taken.
+ * The next tags of one image: its newer patches, newest first. A newer minor
+ * or major is named, for the issue, and never taken.
  * @param {string} current
  * @param {string[]} tags
- * @returns {{ next: string | null, minor: string | null, major: string | null }}
+ * @returns {{ patches: string[], minor: string | null, major: string | null }}
  */
 export function pickImage(current, tags) {
   const newer = newerTags(current, tags);
@@ -104,7 +165,7 @@ export function pickImage(current, tags) {
   const otherMinor = sameMajor.filter((tag) => channelStep(tag, current) === 'ahead');
   const otherMajor = newer.filter((tag) => major(tag) !== major(current));
   return {
-    next: patch.at(-1) ?? null,
+    patches: patch.reverse(),
     minor: otherMinor.at(-1) ?? null,
     major: otherMajor.at(-1) ?? null,
   };
@@ -217,9 +278,16 @@ export function k3sAhead(current, channels) {
  * every system image the k3s release names.
  * @returns {Promise<{ k3s: string | null, system?: Array<{repo: string, tag: string}>, notes: string[] }>}
  */
-async function pickKubernetesSet({ current, channels, upstream, drivers, tables }) {
+async function pickKubernetesSet({ current, channels, upstream, drivers, tables, now }) {
   const notes = [];
   for (const k3s of k3sCandidates(current, channels)) {
+    if (k3s !== current) {
+      const published = await upstream.k3sPublished(k3s);
+      if (!mayTake(k3s, { published, fixes: await upstream.fixes('k3s'), now })) {
+        notes.push(`k3s ${k3s} waits: published ${published}`);
+        continue;
+      }
+    }
     const m = minor(k3s);
     const behind = drivers.filter((driver) => driver.minor < m).map((d) => `${d.repo} ${d.tag}`);
     const system = parseK3sImages(await upstream.k3sImages(k3s));
@@ -498,11 +566,16 @@ function asked(upstream) {
     manifest: (image, tag) =>
       once(`manifest ${upstreamRef({ ...image, tag })}`, () => upstream.manifest(image, tag)),
     k3sImages: (version) => once(`k3s ${version}`, () => upstream.k3sImages(version)),
+    published: (image, tag) =>
+      once(`published ${upstreamRef({ ...image, tag })}`, () => upstream.published(image, tag)),
+    k3sPublished: (version) =>
+      once(`k3s published ${version}`, () => upstream.k3sPublished(version)),
+    fixes: (name) => once(`fixes ${name}`, () => upstream.fixes(name)),
   };
 }
 
 /**
- * One set: every key at the newest patch on the lines of `releases` (all on
+ * One set: every key at the newest patch it may take (mayTake) on the lines of `releases` (all on
  * the same lines). Each key starts from the newest of their bundled refs and
  * the published entries on that line, so it is never below any of their
  * floors, and a list from before a release moved a line goes onto it.
@@ -510,10 +583,11 @@ function asked(upstream) {
  * @returns {Promise<{ set: ImageSet, images: MirroredImage[], system: Array<{repo: string, tag: string}>,
  *   systemImages: () => Promise<MirroredImage[]>, waiting: object[], notes: string[] }>}
  */
-async function planSet({ releases, published, upstream, channels, drivers, reportsWaiting }) {
+async function planSet({ releases, published, upstream, channels, drivers, reportsWaiting, now }) {
   const [first] = releases;
   const listed = setsOnLines(published, setOf(first));
   const waiting = [];
+  const notes = [];
   /** Every image a ref of this set can name, with its pinned index where one is known. */
   const known = new Map(
     releases.flatMap((r) =>
@@ -539,6 +613,15 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
       digest: ref.slice(ref.indexOf('@') + 1),
     };
 
+  const newestToTake = async (image, patches) => {
+    for (const tag of patches) {
+      const published = await upstream.published(image, tag);
+      if (mayTake(tag, { published, fixes: await upstream.fixes(image.repo), now })) return tag;
+      notes.push(`${image.repo} ${tag} waits: published ${published}`);
+    }
+    return null;
+  };
+
   const images = {};
   for (const [key, image] of Object.entries(first.images)) {
     const current = seed('images', key);
@@ -546,7 +629,8 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
     for (const newest of reportsWaiting ? [pick.minor, pick.major].filter(Boolean) : []) {
       waiting.push({ name: image.repo, current: versionOf(current), newest });
     }
-    images[key] = pick.next ? await moved(image, pick.next) : current;
+    const tag = await newestToTake(image, pick.patches);
+    images[key] = tag ? await moved(image, tag) : current;
   }
 
   const k3s = seed('kubernetes', 'k3s');
@@ -558,12 +642,15 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
     upstream,
     drivers,
     tables: releases.map((r) => r.system),
+    now,
   });
   const kubernetes = { k3s: picked.k3s ?? k3s };
   for (const [key, image] of Object.entries(first.kubernetes)) {
     const current = seed('kubernetes', key);
     // The set moves together: no complete k3s, no patch for the rest of it.
-    const tag = picked.k3s ? pickImage(versionOf(current), await upstream.tags(image)).next : null;
+    const tag = picked.k3s
+      ? await newestToTake(image, pickImage(versionOf(current), await upstream.tags(image)).patches)
+      : null;
     kubernetes[key] = tag ? await moved(image, tag) : current;
   }
 
@@ -593,7 +680,7 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
     system: system.map(({ repo, tag }) => ({ repo, tag })),
     systemImages,
     waiting,
-    notes: picked.notes,
+    notes: [...notes, ...picked.notes],
   };
 }
 
@@ -603,13 +690,14 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
  * @param {object} o
  * @param {{ channel: unknown, lines: unknown }} o.published - the two files as they stand (lines null before its first publish)
  * @param {{ tip?: Release, legacy: Release, current: Release[] }} o.releases - readReleases()
- * @param {object} o.upstream - tags, manifest, k3sChannels, k3sImages
+ * @param {object} o.upstream - tags, manifest, published, fixes, k3sChannels, k3sImages, k3sPublished
  * @param {Array<{ repo: string, tag: string, minor: number }>} o.drivers
+ * @param {number} [o.now]
  * @returns {Promise<{ channel: object, lines: object, tip: ImageSet, changed: boolean,
  *   include: object[], refs: string[], waiting: Array<{ name: string, current: string, newest: string }>,
  *   notes: string[] }>}
  */
-export async function planChannel({ published, releases, upstream, drivers }) {
+export async function planChannel({ published, releases, upstream, drivers, now = Date.now() }) {
   const { tip = MAIN, legacy, current } = releases;
   // A failure here is a list only this job should have written.
   const sets = publishedSets(published);
@@ -637,6 +725,7 @@ export async function planChannel({ published, releases, upstream, drivers }) {
         channels,
         drivers,
         reportsWaiting: onLines.includes(tip),
+        now,
       }),
     );
   }
@@ -700,6 +789,15 @@ export function amd64Child(name, bytes) {
   };
 }
 
+/** A GET as JSON; GitHub's API takes the job's token, for its rate limit. */
+async function getJson(url) {
+  const token = url.startsWith('https://api.github.com/') && process.env.GH_TOKEN;
+  const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new Error(`${res.status} reading ${url}`);
+  return res.json();
+}
+const github = (path) => getJson(`https://api.github.com/${path}`);
+
 /** The real upstreams. */
 const liveUpstream = {
   tags(image) {
@@ -708,6 +806,27 @@ const liveUpstream = {
   async manifest(image, tag) {
     const ref = upstreamRef({ ...image, tag });
     return amd64Child(ref, await fetchIndex(ref.split('/')[0], image.repo, tag));
+  },
+  // The registry's own date, never one from inside the image: its maker writes
+  // those. A tag pushed again starts its wait again.
+  async published(image, tag) {
+    if (image.upstream === DOCKERHUB_UPSTREAM_REGISTRY) {
+      const url = `https://hub.docker.com/v2/repositories/${image.repo}/tags/${tag}`;
+      return (await getJson(url)).tag_last_pushed;
+    }
+    // registry.k8s.io gives no date; its release on GitHub does.
+    if (image.repo === 'autoscaling/cluster-autoscaler') {
+      const release = `cluster-autoscaler-${bare(tag)}`;
+      return (await github(`repos/kubernetes/autoscaler/releases/tags/${release}`)).published_at;
+    }
+    throw new Error(`no publish date known for ${upstreamRef({ ...image, tag })}`);
+  },
+  async k3sPublished(version) {
+    const tag = encodeURIComponent(version);
+    return (await github(`repos/k3s-io/k3s/releases/tags/${tag}`)).published_at;
+  },
+  async fixes(name) {
+    return FIXES_FROM[name] ? urgentFixes(await github(FIXES_FROM[name])) : [];
   },
   async k3sChannels() {
     const res = await fetch('https://update.k3s.io/v1-release/channels', {
@@ -743,7 +862,8 @@ async function liveDrivers() {
  * Upstream answered from a fixture file, for a local dry run of `plan`: no
  * lookup reaches the network. `tags` per repo (default: the current tag only),
  * `k3sChannels`, `k3sImages` per k3s release (default: main's system table)
- * and `drivers`. Digests are made up, from the repo and the tag.
+ * and `drivers`. Digests are made up, from the repo and the tag, and every
+ * version is old enough to take.
  * @param {{ tags?: Record<string, string[]>, k3sChannels?: Record<string, string>,
  *   k3sImages?: Record<string, string> }} fixture
  */
@@ -755,6 +875,9 @@ export function dryRunUpstream(fixture) {
       digest: made(`${image.repo}:${tag}`),
       index: made(`index ${image.repo}:${tag}`),
     }),
+    published: async () => '2020-01-01T00:00:00Z',
+    k3sPublished: async () => '2020-01-01T00:00:00Z',
+    fixes: async () => [],
     k3sChannels: async () => fixture.k3sChannels ?? {},
     k3sImages: async (version) =>
       fixture.k3sImages?.[version] ??
