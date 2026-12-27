@@ -7,7 +7,8 @@
  * SECURITY: every remote command is built from trusted test fixtures
  * (scenario configs with server IPs and SSH key paths), never from external
  * user input, and runs through the harness's one ssh call (utils/ssh.ts
- * sshOutput): no local shell.
+ * sshOutput): no local shell. The Redis password goes to the server on stdin, never on a
+ * command line: a failed command is printed whole in the run's log.
  */
 
 import { readFileSync } from 'node:fs';
@@ -57,35 +58,20 @@ export async function runRedisChecks(
       }
     }
   }
-  const authFlag = redisPassword ? `-a '${redisPassword}' --no-auth-warning` : '';
-
-  // Build the redis-cli command based on deploy mode.
-  // Compose: docker exec into the Redis container
-  // K8s: kubectl exec into the Redis pod
-  let redisCliPrefix: string;
-  if (isCompose) {
-    const containerCmd = 'docker ps -qf "name=redis"';
-    redisCliPrefix = `docker exec \\$(${containerCmd}) redis-cli`;
-  } else {
-    const podCmd =
-      'kubectl get pod -n carbon8 -l app=redis -o jsonpath="{.items[0].metadata.name}" 2>/dev/null';
-    redisCliPrefix = `kubectl exec -n carbon8 \\$(${podCmd}) -- redis-cli`;
-  }
-
   results.push(
     await checkRedisPing(
       hasSSH ? serverIp : undefined,
       hasSSH ? sshKeyPath : undefined,
-      authFlag,
-      redisCliPrefix,
+      redisPassword,
+      isCompose,
     ),
   );
   results.push(
     await checkRedisSetGet(
       hasSSH ? serverIp : undefined,
       hasSSH ? sshKeyPath : undefined,
-      authFlag,
-      redisCliPrefix,
+      redisPassword,
+      isCompose,
     ),
   );
 
@@ -105,11 +91,12 @@ export async function runRedisChecks(
 export async function checkRedisPing(
   serverIp?: string,
   sshKeyPath?: string,
-  authFlag = '',
-  redisCliPrefix = 'redis-cli',
+  password = '',
+  isCompose = true,
 ): Promise<VerificationResult> {
   const start = performance.now();
 
+  const cli = (args: string) => redisCommand(isCompose, args);
   // Primary: SSH-based PING (with retries — Redis may still be starting)
   if (serverIp && sshKeyPath) {
     const MAX_ATTEMPTS = 4;
@@ -118,9 +105,8 @@ export async function checkRedisPing(
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
-        const pingCmd = `${redisCliPrefix} ${authFlag} PING`;
         // One attempt per PING: this loop is the wait for Redis to answer.
-        const stdout = await runSSH(serverIp, sshKeyPath, pingCmd, ONE_ATTEMPT);
+        const stdout = await runSSH(serverIp, sshKeyPath, cli('PING'), password, ONE_ATTEMPT);
 
         if (stdout.trim() === 'PONG') {
           return {
@@ -171,11 +157,11 @@ export async function checkRedisPing(
  * SSH handle is a precondition gap, not a Redis defect, so it must not redden
  * the run (and must not read as a green pass either).
  */
-async function checkRedisSetGet(
+export async function checkRedisSetGet(
   serverIp?: string,
   sshKeyPath?: string,
-  authFlag = '',
-  redisCliPrefix = 'redis-cli',
+  password = '',
+  isCompose = true,
 ): Promise<VerificationResult> {
   const start = performance.now();
 
@@ -188,13 +174,11 @@ async function checkRedisSetGet(
     };
   }
 
+  const run = (args: string) =>
+    runSSH(serverIp, sshKeyPath, redisCommand(isCompose, args), password);
   try {
     // SET
-    const setResult = await runSSH(
-      serverIp,
-      sshKeyPath,
-      `${redisCliPrefix} ${authFlag} SET e2e_test "hello"`,
-    );
+    const setResult = await run('SET e2e_test hello');
 
     if (setResult.trim() !== 'OK') {
       return {
@@ -207,15 +191,11 @@ async function checkRedisSetGet(
     }
 
     // GET
-    const getResult = await runSSH(
-      serverIp,
-      sshKeyPath,
-      `${redisCliPrefix} ${authFlag} GET e2e_test`,
-    );
+    const getResult = await run('GET e2e_test');
 
     if (getResult.trim() !== 'hello') {
       // Clean up even on failure
-      await trySSH(serverIp, sshKeyPath, `${redisCliPrefix} ${authFlag} DEL e2e_test`);
+      await run('DEL e2e_test').catch(() => {});
 
       return {
         checkName: 'redis_set_get',
@@ -227,7 +207,7 @@ async function checkRedisSetGet(
     }
 
     // DEL (cleanup)
-    await runSSH(serverIp, sshKeyPath, `${redisCliPrefix} ${authFlag} DEL e2e_test`);
+    await run('DEL e2e_test');
 
     return {
       checkName: 'redis_set_get',
@@ -250,21 +230,28 @@ async function checkRedisSetGet(
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** One command on the server over ssh, on a 10 s limit. Throws on failure. */
+/**
+ * The command a server runs for one redis-cli call. Its first line of stdin is
+ * the password, which redis-cli takes from REDISCLI_AUTH inside the container.
+ * Compose: the Redis container. k8s: the Redis pod.
+ */
+export function redisCommand(isCompose: boolean, args: string): string {
+  const cli = isCompose
+    ? 'docker exec -e REDISCLI_AUTH "$(docker ps -qf name=redis)" redis-cli'
+    : 'KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl exec -n carbon8 deploy/redis -- env "REDISCLI_AUTH=$REDISCLI_AUTH" redis-cli';
+  return `IFS= read -r REDISCLI_AUTH; export REDISCLI_AUTH; ${cli} --no-auth-warning ${args}`;
+}
+
+/** One command on the server over ssh, on a 10 s limit, the password on stdin. Throws on failure. */
 function runSSH(
   serverIp: string,
   sshKeyPath: string,
   remoteCmd: string,
-  options?: { transportRetry?: boolean },
+  password: string,
+  options: { transportRetry?: boolean } = {},
 ): Promise<string> {
-  return sshOutput(serverIp, sshKeyPath, remoteCmd, SSH_TIMEOUT_MS, options);
-}
-
-/** runSSH for best-effort cleanup: a failure is swallowed. */
-async function trySSH(serverIp: string, sshKeyPath: string, remoteCmd: string): Promise<void> {
-  try {
-    await runSSH(serverIp, sshKeyPath, remoteCmd);
-  } catch {
-    // Intentionally swallowed -- used for cleanup
-  }
+  return sshOutput(serverIp, sshKeyPath, remoteCmd, SSH_TIMEOUT_MS, {
+    ...options,
+    input: `${password}\n`,
+  });
 }
