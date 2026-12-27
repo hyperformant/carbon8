@@ -129,6 +129,7 @@ import {
 } from '../replication.js';
 import { RLS_AUDIT_SQL, rlsAuditFailureMessage } from '../rls-audit.js';
 import { fingerprintSecret, secretHmac } from '../secret-fingerprint.js';
+import { copyShippedManifest, TRAEFIK_CRDS_MANIFEST } from '../shipped-manifests.js';
 import { withStableFlowLabel } from '../stable-flowlabel.js';
 import { caSlug, tlsSnapshotS3Prefix } from '../tls-snapshot.js';
 import {
@@ -3106,13 +3107,21 @@ function renderK8sPlaceholders(dir, values, label, { minVolumeGi = 0 } = {}) {
 }
 
 /**
- * Copy `k8s/infra/traefik-crds` with its Traefik tag filled in.
+ * Copy `k8s/infra/traefik-crds` with the CLI's Traefik CRDs beside its
+ * kustomization, which lists them by file name.
  *
  * @param {string} dir
  * @returns {string} the rendered temp copy to pass to applyKustomization
  */
 export function renderTraefikCrds(dir) {
-  return renderK8sPlaceholders(dir, manifestImageValues(), 'crds');
+  const tmpDir = renderK8sPlaceholders(dir, manifestImageValues(), 'crds');
+  try {
+    copyShippedManifest(TRAEFIK_CRDS_MANIFEST, tmpDir);
+  } catch (err) {
+    removeTempDir(tmpDir);
+    throw err;
+  }
+  return tmpDir;
 }
 
 /** The in-cluster registry manifest, relative to `k8s/base`. */
@@ -4435,9 +4444,8 @@ export async function applyK3sManifests({
       description: 'applyK3sManifests: apply cert-manager-resources',
     }),
   );
-  // The CRD URL carries the Traefik tag this deploy resolved, so it is filled
-  // in BEFORE `kubectl kustomize` fetches it, on a temp copy: a redeploy must
-  // not leave the operator's git tree dirty.
+  // The CRDs are the CLI's own file, placed beside the kustomization on a
+  // temp copy: a redeploy must not leave the operator's git tree dirty.
   const traefikCrdsDir = renderTraefikCrds(join(projectDir, 'k8s/infra/traefik-crds'));
   try {
     await perfAsync(`deploy.${perfPrefix}.traefikCrds`, () =>

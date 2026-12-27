@@ -77,9 +77,9 @@ const deployment = (docs: Doc[], name: string) =>
 const upstream = () => (loadAll(readFileSync(FIXTURE, 'utf-8')) as Doc[]).filter(Boolean);
 
 describe('cert-manager controller flags', () => {
-  it('applies the upstream release by default', () => {
+  it('applies the shipped release by default, which upstream published at this URL', () => {
     const k = JSON.parse(renderCertManagerKustomization());
-    expect(k.resources).toEqual([CERT_MANAGER_URL]);
+    expect(k.resources).toEqual(['cert-manager.yaml']);
     expect(CERT_MANAGER_URL).toBe(
       `https://github.com/cert-manager/cert-manager/releases/download/${CERT_MANAGER_VERSION}/cert-manager.yaml`,
     );

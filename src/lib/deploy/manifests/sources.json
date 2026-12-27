@@ -1,0 +1,14 @@
+{
+  "cert-manager.yaml": {
+    "version": "v1.21.3",
+    "url": "https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.yaml",
+    "sha256": "c04a51295adda2b1a775146751f973e787190778c7f35180861d9678876e5c74",
+    "license": "Apache-2.0, The cert-manager Authors"
+  },
+  "traefik-crds.yaml": {
+    "version": "v3.8.3",
+    "url": "https://raw.githubusercontent.com/traefik/traefik/v3.8.3/docs/content/reference/dynamic-configuration/kubernetes-crd-definition-v1.yml",
+    "sha256": "738e117f2ef0b8301c12eb05046515a7466c6d95bc46b1365f6801cfa39dbaeb",
+    "license": "MIT, Traefik Labs"
+  }
+}

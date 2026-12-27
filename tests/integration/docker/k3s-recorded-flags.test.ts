@@ -8,19 +8,20 @@
  * Flags come from master-init.sh and registries.yaml from a node's snippet,
  * so every system image must come from our ghcr mirror, by tag, with no
  * credential: a missing or private one fails a pod. It also installs the
- * Traefik CRDs about to be published.
+ * Traefik CRDs the CLI ships on the k3s about to be published.
  *
  * One address plays public and private; this test removes the taint a real
  * CCM removes. Every container and network is named vctest-* and removed in
  * afterAll.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MANIFESTS_DIR, TRAEFIK_CRDS_MANIFEST } from '../../../src/lib/deploy/shipped-manifests.js';
 import { loadCloudInit } from '../../../src/lib/iac/cloud-init.js';
-import { K3S_SYSTEM_REGISTRY, k3sVersion, traefikImageRef } from '../../../src/lib/images.js';
+import { K3S_SYSTEM_REGISTRY, k3sVersion } from '../../../src/lib/images.js';
 import { dockerRunner, waitFor } from '../../_shared/docker-sync.js';
 import { k3sServerFlags } from '../../_shared/k3s-server-flags.js';
 import { readRepoFile } from '../../_shared/source-files.js';
@@ -32,9 +33,6 @@ const describeDocker =
 
 const VERSION = process.env.VC_K3S_VERSION || k3sVersion();
 const IMAGE = `rancher/k3s:${VERSION.replace('+', '-')}`;
-const TRAEFIK_TAG = (process.env.VC_TRAEFIK_IMAGE || traefikImageRef()).match(
-  /:(v[\d.]+)@/,
-)?.[1] as string;
 const NODE = `vctest-k3s-${process.pid}`;
 const NET = `vctest-k3s-net-${process.pid}`;
 // The address master-init.sh names as the advertise address.
@@ -181,17 +179,18 @@ describeDocker(`k3s ${VERSION} with the flags in master-init.sh`, () => {
   );
 
   it(
-    'the Traefik CRDs of the Traefik about to go out install',
+    'the Traefik CRDs the CLI ships install',
     () => {
-      const kustomization = readRepoFile(
-        'carbon/k8s/infra/traefik-crds/kustomization.yaml',
-      ).replaceAll('{{TRAEFIK_VERSION}}', TRAEFIK_TAG);
       must('docker', ['exec', NODE, 'mkdir', '-p', '/tmp/traefik-crds']);
-      must(
-        'docker',
-        ['exec', '-i', NODE, 'sh', '-c', 'cat > /tmp/traefik-crds/kustomization.yaml'],
-        { input: kustomization },
-      );
+      const files = {
+        'kustomization.yaml': readRepoFile('carbon/k8s/infra/traefik-crds/kustomization.yaml'),
+        [TRAEFIK_CRDS_MANIFEST]: readFileSync(join(MANIFESTS_DIR, TRAEFIK_CRDS_MANIFEST), 'utf-8'),
+      };
+      for (const [name, input] of Object.entries(files)) {
+        must('docker', ['exec', '-i', NODE, 'sh', '-c', `cat > /tmp/traefik-crds/${name}`], {
+          input,
+        });
+      }
       kubectl('apply', '-k', '/tmp/traefik-crds');
       kubectl(
         'wait',

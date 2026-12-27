@@ -1122,9 +1122,7 @@ export function k3sVersion() {
 }
 
 /**
- * The tag a Traefik ref carries. The CRDs come from the same Traefik tag
- * (k8s/infra/traefik-crds): a field newer than the CRD schema is pruned
- * silently, so the two move together.
+ * The tag of the Traefik this deploy runs.
  * @returns {string} e.g. "v3.8.0"
  */
 export function traefikVersion() {
@@ -1141,7 +1139,6 @@ export function traefikVersion() {
 export function manifestImageValues() {
   return {
     TRAEFIK_IMAGE: traefikImageRef(),
-    TRAEFIK_VERSION: traefikVersion(),
     REGISTRY_IMAGE: registryImageRef(),
     SOCAT_IMAGE: socatImageRef(),
     KUBECTL_IMAGE: alpineK8sImageRef(),
