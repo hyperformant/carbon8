@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { generateKeyPairSync } from 'node:crypto';
+import { createPublicKey, generateKeyPairSync } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -275,7 +275,11 @@ describe('signList', () => {
       'note: CHANNEL_SIGNING_KEY_B is not a key the CLI ships yet, not signing with it',
     ]);
   });
-  it('the keys file ships none today', () => {
-    expect(channelKeys()).toEqual([]);
+  it('every key the CLI ships is an Ed25519 public key, one a signing secret at most', () => {
+    const shipped = channelKeys();
+    expect(shipped.length).toBeGreaterThan(0);
+    expect(shipped.length).toBeLessThanOrEqual(KEY_SLOTS.length);
+    expect(new Set(shipped).size).toBe(shipped.length);
+    for (const pem of shipped) expect(createPublicKey(pem).asymmetricKeyType).toBe('ed25519');
   });
 });

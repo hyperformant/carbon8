@@ -130,6 +130,7 @@ describe('setupComposeBackupCron', () => {
       setupComposeBackupCron('10.0.0.1', '/tmp/key', 'myapp', undefined, {
         runScript,
         domain: 'app.example.com',
+        updateKeys: [],
       });
       const bin = join(scratch, 'bin');
       mkdirSync(bin, { recursive: true });
