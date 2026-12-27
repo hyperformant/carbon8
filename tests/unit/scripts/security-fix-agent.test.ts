@@ -1,7 +1,8 @@
 /**
  * The one question the version channel asks Claude, on a fake client: what
  * counts as a yes, and that every other outcome leaves the patch waiting.
- * Nothing here reaches the API.
+ * Then how it signs in, on the real client over a fake network: as the job,
+ * with no stored key. Nothing here reaches the API.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,8 +32,71 @@ function client(...replies: Array<Reply | Error>) {
   return { create, claude: { beta: { messages: { create } } } };
 }
 
-beforeEach(() => vi.stubEnv('ANTHROPIC_API_KEY', 'test-key'));
-afterEach(() => vi.unstubAllEnvs());
+/** What the workflow gives the plan step, and what the runner adds for `id-token: write`. */
+const SIGN_IN = {
+  ANTHROPIC_FEDERATION_RULE_ID: 'fdrl_test',
+  ANTHROPIC_ORGANIZATION_ID: '00000000-0000-0000-0000-000000000000',
+  ANTHROPIC_SERVICE_ACCOUNT_ID: 'svac_test',
+  ANTHROPIC_WORKSPACE_ID: 'wrkspc_test',
+  ACTIONS_ID_TOKEN_REQUEST_URL: 'https://runner.example/token?api-version=2.0',
+  ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'runner-token',
+};
+
+beforeEach(() => {
+  for (const [name, value] of Object.entries(SIGN_IN)) vi.stubEnv(name, value);
+  // A key or another host left in the environment must change nothing.
+  vi.stubEnv('ANTHROPIC_API_KEY', 'sk-left-over');
+  vi.stubEnv('ANTHROPIC_AUTH_TOKEN', undefined);
+  vi.stubEnv('ANTHROPIC_BASE_URL', undefined);
+  vi.stubEnv('ANTHROPIC_PROFILE', undefined);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+const json = (body: object, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const message = (answer: object) => ({
+  id: 'msg_1',
+  type: 'message',
+  role: 'assistant',
+  model: 'claude-opus-5-6',
+  content: [{ type: 'text', text: JSON.stringify(answer) }],
+  stop_reason: 'end_turn',
+  usage: { input_tokens: 1, output_tokens: 1 },
+});
+
+/** A network of three hosts: GitHub's token endpoint, Anthropic's sign-in, the API. */
+function network({
+  github,
+  exchange = () => json({ access_token: 'short-lived', token_type: 'Bearer', expires_in: 600 }),
+}: {
+  github?: () => Response;
+  exchange?: () => Response;
+} = {}) {
+  const calls: Array<{ to: string; url: URL; headers: Headers; body: Record<string, unknown> }> =
+    [];
+  // A new token each time it is asked, as GitHub gives.
+  const token = () =>
+    json({ value: `github-jwt-${calls.filter((c) => c.to === 'github').length}` });
+  const fetch = vi.fn(async (input: string | URL | Request, init: RequestInit = {}) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const to =
+      url.host === 'runner.example'
+        ? 'github'
+        : url.pathname === '/v1/oauth/token'
+          ? 'exchange'
+          : 'messages';
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
+    calls.push({ to, url, headers: new Headers(init.headers), body });
+    if (to === 'github') return (github ?? token)();
+    if (to === 'exchange') return exchange();
+    return json(message(yes()));
+  });
+  vi.stubGlobal('fetch', fetch);
+  return { calls, fetch, sent: (to: string) => calls.filter((c) => c.to === to) };
+}
 
 describe('askSecurityFix', () => {
   it("a yes with a source on the maker's site is a fix", async () => {
@@ -121,15 +185,83 @@ describe('askSecurityFix', () => {
     );
   });
 
-  it('asks nothing without a key, or about a component with no sources', async () => {
+  it('asks nothing about a component with no sources', async () => {
     const { claude, create } = client();
     expect(await askSecurityFix({ ...PATCH, name: 'alpine/socat' }, claude)).toEqual({
       fix: false,
     });
-    vi.stubEnv('ANTHROPIC_API_KEY', '');
-    expect(await askSecurityFix(PATCH, claude)).toEqual({ fix: false });
     expect(create).not.toHaveBeenCalled();
   });
+
+  it('signs in as the job: a new GitHub token addressed to Anthropic, traded under the rule', async () => {
+    const { sent } = network();
+    expect(await askSecurityFix(PATCH)).toEqual({ fix: true, source: SOURCE });
+
+    const [asked] = sent('github');
+    expect(asked.url.searchParams.get('audience')).toBe('https://api.anthropic.com');
+    expect(asked.url.searchParams.get('api-version')).toBe('2.0');
+    expect(asked.headers.get('authorization')).toBe('Bearer runner-token');
+
+    const [traded] = sent('exchange');
+    expect(traded.url.origin).toBe('https://api.anthropic.com');
+    expect(traded.body).toEqual({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: 'github-jwt-1',
+      federation_rule_id: 'fdrl_test',
+      organization_id: '00000000-0000-0000-0000-000000000000',
+      service_account_id: 'svac_test',
+      workspace_id: 'wrkspc_test',
+    });
+
+    const [question] = sent('messages');
+    expect(question.url.origin + question.url.pathname).toBe(
+      'https://api.anthropic.com/v1/messages',
+    );
+    expect(question.headers.get('authorization')).toBe('Bearer short-lived');
+    expect(question.headers.get('x-api-key')).toBeNull();
+    expect(question.body.model).toBe('claude-opus-5-6');
+  });
+
+  // GitHub's token is good for one sign-in: a second question needs a second one.
+  it('asks GitHub again for each question, never the same token twice', async () => {
+    const { sent } = network();
+    await askSecurityFix(PATCH);
+    await askSecurityFix(PATCH);
+    expect(sent('exchange').map((c) => c.body.assertion)).toEqual(['github-jwt-1', 'github-jwt-2']);
+  });
+
+  it.each([
+    ['no rule is named', 'ANTHROPIC_FEDERATION_RULE_ID'],
+    ['the job may not ask GitHub who it is (no request URL)', 'ACTIONS_ID_TOKEN_REQUEST_URL'],
+    ['the job may not ask GitHub who it is (no request token)', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN'],
+  ])('asks nothing, of anyone, when %s', async (_what, name) => {
+    // An unset repository variable reaches the step as an empty string.
+    vi.stubEnv(name, '');
+    const { fetch } = network();
+    expect(await askSecurityFix(PATCH)).toEqual({ fix: false });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Parameters<typeof network>[0], string]>([
+    [
+      'GitHub refuses the token',
+      { github: () => json({ message: 'secret detail' }, 403) },
+      'GitHub identity token 403',
+    ],
+    ['GitHub answers with no token', { github: () => json({}) }, 'GitHub identity token 200'],
+    [
+      'Anthropic refuses the trade',
+      { exchange: () => json({ error: { message: 'secret detail' } }, 401) },
+      'WorkloadIdentityError 401',
+    ],
+  ])(
+    'a sign-in that fails because %s is a problem by status, and no question is sent',
+    async (_what, net, problem) => {
+      const { sent } = network(net);
+      expect(await askSecurityFix(PATCH)).toEqual({ fix: false, problem });
+      expect(sent('messages')).toEqual([]);
+    },
+  );
 
   it('has sources for every core component, and for nothing else', () => {
     expect(Object.keys(SOURCES).sort()).toEqual([...CORE].sort());

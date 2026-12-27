@@ -28,8 +28,10 @@ name: Version channel
 #
 # For a core patch that still waits and no advisory list names, the plan asks
 # Claude whether it is a security fix (scripts/security-fix-agent.mjs). The
-# model runs on Anthropic's servers and reaches nothing of this job. Without
-# the ANTHROPIC_API_KEY secret the question is not asked and the patch waits.
+# model runs on Anthropic's servers and reaches nothing of this job. The plan
+# signs in to Claude as this job (id-token), under a rule that admits this
+# workflow on main: no key is stored. Until the repository variables name
+# that rule the question is not asked and the patch waits.
 #
 # What moves is decided in scripts/version-channel.mjs: patches only, on every
 # line a release bundles, read from the release tags (hence the full fetch
@@ -63,6 +65,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write   # says which job this is, to sign in to Claude with no stored key
     outputs:
       changed: ${{ steps.plan.outputs.changed }}
       channel: ${{ steps.plan.outputs.channel }}
@@ -105,7 +110,13 @@ jobs:
         name: Plan
         env:
           GH_TOKEN: ${{ github.token }}   # reads public releases and advisories
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # the security-fix question
+          # The security-fix question. These name the sign-in rule and are not
+          # secrets: only a token GitHub signs for this workflow on main
+          # passes it. Unset, nothing is asked.
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
         run: node scripts/version-channel.mjs plan published
 
   mirror:

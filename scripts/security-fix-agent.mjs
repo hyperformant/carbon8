@@ -11,6 +11,11 @@
  * Why: docs/decisions/2026-12-26-an-agent-names-security-fixes.md
  */
 import Anthropic from '@anthropic-ai/sdk';
+import { oidcFederationProvider } from '@anthropic-ai/sdk/lib/credentials/oidc-federation';
+
+const API = 'https://api.anthropic.com';
+/** Each sign-in request, to GitHub or to Anthropic, gets this long. */
+const SIGN_IN_TIMEOUT_MS = 30_000;
 
 const INDEPENDENT = ['nvd.nist.gov', 'cve.org', 'osv.dev'];
 const tag = (repo, prefix = '') => (version) =>
@@ -71,6 +76,64 @@ const ANSWER = {
   additionalProperties: false,
 };
 
+/** GitHub gave no identity token: the status, or none when it did not answer. */
+class IdentityTokenError extends Error {
+  constructor(status) {
+    super(`GitHub identity token ${status ?? 'unreachable'}`);
+  }
+}
+
+/**
+ * Whether this run can sign in to Claude: the rule is named (a repository
+ * variable) and the job may ask GitHub who it is (`id-token: write`).
+ */
+const canSignIn = (env) =>
+  Boolean(env.ANTHROPIC_FEDERATION_RULE_ID && env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN);
+
+/**
+ * GitHub's signed statement of which repository, branch and workflow this job
+ * is, addressed to Anthropic. Asked for anew each time: one is good for a few
+ * minutes and for one sign-in, and the plan can reach its question later.
+ * @returns {() => Promise<string>}
+ */
+function githubIdentityToken(env) {
+  return async () => {
+    const url = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
+    url.searchParams.set('audience', API);
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
+      signal: AbortSignal.timeout(SIGN_IN_TIMEOUT_MS),
+    }).catch(() => null);
+    const token = res?.ok ? (await res.json().catch(() => null))?.value : null;
+    if (typeof token !== 'string' || !token) throw new IdentityTokenError(res?.status);
+    return token;
+  };
+}
+
+/**
+ * A client with no stored key. Anthropic trades GitHub's token for a
+ * ten-minute one of its own, under the rule the variables name: this
+ * workflow, on main. The SDK makes the trade again when that one runs out.
+ * Why: docs/decisions/2026-12-27-the-agent-signs-in-as-the-job.md
+ */
+function signedInClient(env) {
+  return new Anthropic({
+    // One retry, two minutes each: the plan job must end well inside its limit.
+    maxRetries: 1,
+    timeout: 120_000,
+    credentials: oidcFederationProvider({
+      identityTokenProvider: githubIdentityToken(env),
+      federationRuleId: env.ANTHROPIC_FEDERATION_RULE_ID,
+      organizationId: env.ANTHROPIC_ORGANIZATION_ID ?? '',
+      // An unset repository variable arrives as an empty string: send none.
+      serviceAccountId: env.ANTHROPIC_SERVICE_ACCOUNT_ID || undefined,
+      workspaceId: env.ANTHROPIC_WORKSPACE_ID || undefined,
+      baseURL: API,
+      fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(SIGN_IN_TIMEOUT_MS) }),
+    }),
+  });
+}
+
 /** Paused server-tool turns sent back before giving up. */
 const MAX_RESUMES = 3;
 
@@ -90,9 +153,8 @@ function onSites(source, sites) {
  */
 export async function askSecurityFix({ name, current, version }, client) {
   const about = SOURCES[name];
-  if (!about || !process.env.ANTHROPIC_API_KEY) return { fix: false };
-  // One retry, two minutes each: the plan job must end well inside its limit.
-  const claude = client ?? new Anthropic({ maxRetries: 1, timeout: 120_000 });
+  if (!about || !canSignIn(process.env)) return { fix: false };
+  const claude = client ?? signedInClient(process.env);
   const sites = [...about.sites, ...INDEPENDENT];
   const messages = [
     {
@@ -133,7 +195,12 @@ export async function askSecurityFix({ name, current, version }, client) {
     const source = onSites(String(answer.source), sites);
     return answer.security_fix === true && source ? { fix: true, source } : { fix: false };
   } catch (error) {
-    if (error instanceof Anthropic.APIError) return { fix: false, problem: `${error.constructor.name} ${error.status ?? ''}`.trim() };
+    if (error instanceof IdentityTokenError) return { fix: false, problem: error.message };
+    // A refused sign-in is the SDK's WorkloadIdentityError, with a statusCode.
+    if (error instanceof Anthropic.AnthropicError) {
+      const status = error.status ?? error.statusCode ?? '';
+      return { fix: false, problem: `${error.constructor.name} ${status}`.trim() };
+    }
     if (error instanceof SyntaxError) return { fix: false, problem: 'the answer was not JSON' };
     throw error;
   }
