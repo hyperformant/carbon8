@@ -540,16 +540,18 @@ export class S3CompatibleProvider {
    * finding the bucket means we got a success on at least one region;
    * finding it nowhere means it doesn't exist anywhere we own. We
    * deliberately don't retry transients here because findBucketRegion is
-   * itself a fallback called from createBucket's BucketAlreadyExists branch
+   * itself a fallback called from createBucket's "the name is taken" branches
    * — a per-region blip just means "try the next region", not "give up".
    * The answer only names where the bucket is: this instance stays at its
    * own region, createBucket reports the found one in its result, and a
    * caller reaches that bucket through `forRegion(found)`.
    * @param {string} bucketName
+   * @param {string[]} [regions] - the regions to ask, in order (default: all)
    * @returns {Promise<string|null>} The region where the bucket was found, or null
    */
-  async findBucketRegion(bucketName) {
-    for (const [region, endpoint] of Object.entries(this.constructor.ENDPOINTS)) {
+  async findBucketRegion(bucketName, regions = Object.keys(this.constructor.ENDPOINTS)) {
+    for (const region of regions) {
+      const endpoint = this.constructor.ENDPOINTS[region];
       try {
         const client = new S3Client({
           // Same signing-region seam as getClient — the walked `region`
@@ -679,7 +681,8 @@ export class S3CompatibleProvider {
   /**
    * Create a new bucket. BucketAlreadyExists is retried with backoff (names
    * stay reserved a while after a delete) before it counts as another
-   * account's; BucketAlreadyOwnedByYou is success. `ready` is
+   * account's; BucketAlreadyOwnedByYou is success, in whichever region of
+   * this store holds the bucket. `ready` is
    * waitForBucketVisible's answer: callers whose next step needs the bucket
    * refuse on `ready: false` rather than provision against it (#138).
    * @param {string} bucketName - Bucket name (must be globally unique)
@@ -724,11 +727,20 @@ export class S3CompatibleProvider {
         return { name: bucketName, created: true, ready, ...here };
       } catch (error) {
         if (error.name === 'BucketAlreadyOwnedByYou') {
+          // Ours, and the HEAD above did not find it here. Hetzner gives this
+          // answer from every region for a bucket that lives in one of them
+          // (measured 2026-12-27; it used to say BucketAlreadyExists), so ask
+          // the other regions these keys reach. Not this one: it answered a
+          // moment ago, and found nowhere else means another run made it here.
+          const elsewhere = this.addressableRegions().filter((r) => r !== this.region);
+          const foundRegion = await this.findBucketRegion(bucketName, elsewhere);
           return {
             name: bucketName,
             created: false,
             ready: true,
-            ...here,
+            ...(foundRegion
+              ? { region: foundRegion, endpoint: this.constructor.ENDPOINTS[foundRegion] }
+              : here),
             message: 'Bucket already exists',
           };
         }
