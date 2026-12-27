@@ -42,13 +42,9 @@ updates:
       vitest:
         applies-to: version-updates
         patterns: ["vitest", "@vitest/*"]
-      production-patches:
+      # One PR a week for everything but majors.
+      patches-and-minors:
         applies-to: version-updates
-        dependency-type: production
-        update-types: [patch]
-      development-patches-and-minors:
-        applies-to: version-updates
-        dependency-type: development
         exclude-patterns: ["vitest", "@vitest/*"]
         update-types: [patch, minor]
       security-fixes:
@@ -97,15 +93,10 @@ updates:
       vitest:
         applies-to: version-updates
         patterns: ["vitest", "@vitest/*"]
-      template-patches:
+      template-patches-and-minors:
         applies-to: version-updates
         exclude-patterns: ["vitest", "@vitest/*"]
-        update-types: [patch]
-      template-dev-minors:
-        applies-to: version-updates
-        dependency-type: development
-        exclude-patterns: ["vitest", "@vitest/*"]
-        update-types: [minor]
+        update-types: [patch, minor]
       template-security:
         applies-to: security-updates
         patterns: ["*"]
