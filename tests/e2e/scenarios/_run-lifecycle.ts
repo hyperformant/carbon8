@@ -102,6 +102,7 @@ import {
   runHaFirewallChecks,
   runScaleHaChecks,
 } from '../checks/scale-ha.js';
+import { checkSelfUpdate } from '../checks/self-update.js';
 import { checkPromotedAddonsReady } from '../checks/standby-addons.js';
 import { checkStateCopy } from '../checks/state-copy.js';
 import {
@@ -1749,6 +1750,19 @@ export async function runLifecycle(
               ip: sshCheckMasterIp,
               sshKeyPath: sshKeyPath ?? null,
               attemptId: addonAttemptId(config.projectDir, config.envPrefix),
+            }),
+          );
+        }
+
+        // A compose server takes a patch through its own updater: after the
+        // add-ons, so no background start is running, and once a scenario.
+        if (isCompose && stepName === 'verify-deploy') {
+          allResults.push(
+            await checkSelfUpdate({
+              mode: config.mode,
+              projectName: config.projectName,
+              ip: sshCheckMasterIp,
+              sshKeyPath: sshKeyPath ?? null,
             }),
           );
         }
