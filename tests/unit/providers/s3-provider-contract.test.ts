@@ -98,7 +98,7 @@ describe.each(ENTRIES)('S3 provider region is fixed at construction: %s', (_id, 
   type Internals = S3CompatibleProvider & {
     bucketExists: (b: string) => Promise<boolean>;
     _send: (c: unknown, o?: unknown) => Promise<unknown>;
-    findBucketRegion: (b: string) => Promise<string | null>;
+    findBucketRegion: (b: string, regions?: string[]) => Promise<string | null>;
     waitForBucketVisible: (b: string) => Promise<boolean>;
   };
   const make = () => new S3Class('AKCONTRACT', 'SKCONTRACT', own) as Internals;
@@ -162,19 +162,56 @@ describe.each(ENTRIES)('S3 provider region is fixed at construction: %s', (_id, 
     });
   });
 
-  it('a bucket we already own here (BucketAlreadyOwnedByYou) reports this region', async () => {
+  // Hetzner answers BucketAlreadyOwnedByYou from every region for a bucket
+  // that lives in one of them (measured 2026-12-27, CI run 52167923963: the
+  // state bucket was in fsn1, the deploy asked nbg1, recorded nbg1, and every
+  // read after that was NoSuchBucket).
+  const ownedByUs = (found: string | null) => {
     const store = make();
     store.bucketExists = vi.fn(async () => false);
     store._send = vi.fn(async () => {
       throw s3Error('BucketAlreadyOwnedByYou', 409);
     });
-    await expect(store.createBucket('mine-bucket')).resolves.toMatchObject({
+    const search = vi.fn(async (_b: string, _regions?: string[]) => found);
+    store.findBucketRegion = search;
+    return { store, search };
+  };
+  const reachesOthers = S3Class.keyRegions === 'all';
+
+  it('a bucket we own that no other region holds (BucketAlreadyOwnedByYou) reports this region', async () => {
+    const { store, search } = ownedByUs(null);
+    await expect(store.createBucket('mine-bucket')).resolves.toEqual({
+      name: 'mine-bucket',
       created: false,
       ready: true,
       region: own,
       endpoint: S3Class.ENDPOINTS[own],
+      message: 'Bucket already exists',
     });
+    // Asked once, and never this region: it answered the HEAD a moment ago.
+    expect(search).toHaveBeenCalledTimes(1);
+    const asked = search.mock.calls[0][1] as string[];
+    expect(asked).not.toContain(own);
+    expect(asked).toEqual(
+      reachesOthers ? Object.keys(S3Class.ENDPOINTS).filter((r) => r !== own) : [],
+    );
   });
+
+  it.runIf(reachesOthers)(
+    'a bucket we own in another region (BucketAlreadyOwnedByYou) is reported there',
+    async () => {
+      const { store } = ownedByUs(other);
+      await expect(store.createBucket('mine-elsewhere')).resolves.toEqual({
+        name: 'mine-elsewhere',
+        created: false,
+        ready: true,
+        region: other,
+        endpoint: S3Class.ENDPOINTS[other],
+        message: 'Bucket already exists',
+      });
+      expect(store.region).toBe(own);
+    },
+  );
 
   it('a bucket this call created reports this region', async () => {
     const quiet = S3Class.bucketQuietMs;

@@ -423,7 +423,7 @@ describe('a second storage region never moves another bucket region', () => {
 
   it('a state bucket that is not where its record says is found, and the step records where it is', async () => {
     // The record says nbg1; the state bucket really lives in fsn1. The state
-    // create asks nbg1 (HEAD 404, then BucketAlreadyExists) and finds it in
+    // create asks nbg1 (HEAD 404, then BucketAlreadyOwnedByYou) and finds it in
     // fsn1 by its own search: nothing is created and nothing else moves.
     s3.seed(STAGING_APP, 'fsn1');
     s3.seed(BACKUPS, 'fsn1');

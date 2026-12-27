@@ -1300,7 +1300,7 @@ export async function executeDeployment(args, gatheredConfig) {
       // web-facing: no CORS, not public.
       // A state bucket the environment has on record is asked in the region
       // recorded for it, so a redeploy finds it with one HEAD there instead of
-      // a CreateBucket from the requested region (answered BucketAlreadyExists,
+      // a CreateBucket from the requested region (answered that the name is taken,
       // then a search). A new one is created at the requested region, through
       // the same client as always (forRegion of its own region is itself).
       const recordedS3 = envConfig.s3;

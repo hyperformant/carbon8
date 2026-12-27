@@ -3,8 +3,9 @@
  * for `@aws-sdk/client-s3`, to drive the real S3CompatibleProvider across
  * regions. Bucket names are global; a request's region is its endpoint host;
  * HeadBucket is 200 only in the owning region; CreateBucket on a taken name is
- * BucketAlreadyOwnedByYou there and BucketAlreadyExists elsewhere; object and
- * CORS calls from another region are NoSuchBucket 404.
+ * BucketAlreadyOwnedByYou from every region (measured on Hetzner 2026-12-27:
+ * one account owns every bucket here); object and CORS calls from another
+ * region are NoSuchBucket 404.
  *
  *   const s3 = await vi.hoisted(async () =>
  *     (await import('../helpers/fake-regional-s3.js')).createRegionalS3World(),
@@ -85,9 +86,7 @@ export function createRegionalS3World() {
       case 'CreateBucket': {
         const existing = buckets.get(String(bucketName));
         if (existing) {
-          throw existing.region === region
-            ? s3Error('BucketAlreadyOwnedByYou', 409)
-            : s3Error('BucketAlreadyExists', 409);
+          throw s3Error('BucketAlreadyOwnedByYou', 409);
         }
         seed(String(bucketName), region);
         return {};
