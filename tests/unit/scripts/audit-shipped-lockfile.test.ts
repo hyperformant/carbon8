@@ -169,7 +169,10 @@ describe('on a pull request', () => {
   ) => {
     const dir = createTempDir('audit-scope-');
     const git = (...args: string[]) => {
-      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+      // No background maintenance: it can write to .git/objects after a test removed it.
+      const quiet = ['-c', 'gc.auto=0', '-c', 'maintenance.auto=false'];
+      const who = ['-c', 'user.name=t', '-c', 'user.email=t@example.com'];
+      execFileSync('git', [...quiet, ...who, ...args], {
         cwd: dir,
         env: gitScrubbedEnv({ isolateConfig: true }),
         stdio: 'pipe',
