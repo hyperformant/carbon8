@@ -17,14 +17,17 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CERT_MANAGER_MANIFEST, copyShippedManifest } from '../shipped-manifests.js';
 
 /**
- * The cert-manager release. Re-cut the fixture
- * tests/fixtures/cert-manager-<version>-deployments.upstream.txt from the new
- * manifest when bumping, so the render test proves the patches still land.
+ * The cert-manager release. When bumping, run `pnpm manifests:refresh` (the
+ * CLI ships the manifest) and re-cut the fixture
+ * tests/fixtures/cert-manager-<version>-deployments.upstream.txt from it, so
+ * the render test proves the patches still land.
  */
 export const CERT_MANAGER_VERSION = 'v1.21.3';
 
+/** Where `pnpm manifests:refresh` gets the manifest. No deploy fetches it. */
 export const CERT_MANAGER_URL = `https://github.com/cert-manager/cert-manager/releases/download/${CERT_MANAGER_VERSION}/cert-manager.yaml`;
 
 /**
@@ -88,11 +91,11 @@ const CONTROL_PLANE_PIN = Object.freeze({
  * The pin is a strategic merge, which keeps upstream's
  * `kubernetes.io/os: linux` selector beside ours.
  *
- * @param {{ resource?: string }} [options] - the manifest to patch; the
- *   upstream release by default (tests pass a local fixture)
+ * @param {{ resource?: string }} [options] - the manifest to patch, a file
+ *   beside the kustomization: the shipped one by default
  * @returns {string}
  */
-export function renderCertManagerKustomization({ resource = CERT_MANAGER_URL } = {}) {
+export function renderCertManagerKustomization({ resource = CERT_MANAGER_MANIFEST } = {}) {
   const container = '/spec/template/spec/containers/0';
   const controllerArgs = [
     { op: 'test', path: `${container}/name`, value: 'cert-manager-controller' },
@@ -131,7 +134,8 @@ export function renderCertManagerKustomization({ resource = CERT_MANAGER_URL } =
 }
 
 /**
- * Write the kustomization into `dir` (created when absent).
+ * Write the kustomization into `dir` (created when absent), and the shipped
+ * manifest beside it unless the caller names its own.
  *
  * @param {string} dir
  * @param {{ resource?: string }} [options]
@@ -139,6 +143,7 @@ export function renderCertManagerKustomization({ resource = CERT_MANAGER_URL } =
  */
 export function writeCertManagerKustomization(dir, options) {
   mkdirSync(dir, { recursive: true });
+  if (!options?.resource) copyShippedManifest(CERT_MANAGER_MANIFEST, dir);
   const path = join(dir, 'kustomization.yaml');
   writeFileSync(path, renderCertManagerKustomization(options));
   return path;

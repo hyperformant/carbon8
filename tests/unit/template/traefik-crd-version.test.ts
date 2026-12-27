@@ -1,10 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderTraefikCrds } from '../../../src/lib/deploy/k8s/k3s.js';
-import { manifestImageValues, traefikImageRef, traefikVersion } from '../../../src/lib/images.js';
+import {
+  shippedManifestSources,
+  TRAEFIK_CRDS_MANIFEST,
+} from '../../../src/lib/deploy/shipped-manifests.js';
+import { bundledImageSet, traefikImageRef, traefikVersion } from '../../../src/lib/images.js';
 
 /**
  * Traefik CRD / runtime lockstep guard.
@@ -18,8 +22,9 @@ import { manifestImageValues, traefikImageRef, traefikVersion } from '../../../s
  * This drifted once already: CRDs sat at v3.3.6 while Traefik ran v3.6.11
  * (same 10 CRD kinds, but v3.3.6's schemas are ~700 lines shorter). Nothing
  * broke visibly, which is exactly why it went unnoticed through several
- * Traefik image bumps. The tag now comes from the deploy's version set, so a
- * channel move carries the CRDs along.
+ * Traefik image bumps. The CLI now ships the CRDs of its bundled Traefik tag,
+ * so a deploy downloads nothing; a patch the channel moves Traefik to runs on
+ * the same minor's CRDs.
  */
 
 const repo = (rel: string) =>
@@ -44,12 +49,12 @@ describe('Traefik CRD version matches the running Traefik version', () => {
     expect(traefikVersion()).toBe(imageTag(COMPOSE));
   });
 
-  it('the CRD URL carries the tag of the Traefik this deploy runs', () => {
-    // A channel move takes the CRDs with it: one token, no second tag to forget.
-    expect(repo(CRD_KUSTOMIZATION)).toContain(
-      'raw.githubusercontent.com/traefik/traefik/{{TRAEFIK_VERSION}}/',
-    );
-    expect(manifestImageValues().TRAEFIK_VERSION).toBe(traefikVersion());
+  it('the shipped CRDs are the bundled Traefik tag’s', () => {
+    // A bundled Traefik bump fails here until `pnpm manifests:refresh` runs.
+    expect(repo(CRD_KUSTOMIZATION)).toContain(`- ${TRAEFIK_CRDS_MANIFEST}`);
+    expect(repo(CRD_KUSTOMIZATION)).not.toMatch(/^\s*- https?:/m);
+    const { version } = shippedManifestSources()[TRAEFIK_CRDS_MANIFEST];
+    expect(bundledImageSet().images.traefik).toContain(`:${version}@sha256:`);
     expect(traefikImageRef()).toContain(`:${traefikVersion()}@sha256:`);
   });
 
@@ -59,7 +64,7 @@ describe('Traefik CRD version matches the running Traefik version', () => {
     expect(['main', 'master', 'latest']).not.toContain(tag);
   });
 
-  it('renderTraefikCrds fills a copy and leaves the project file alone', () => {
+  it('renderTraefikCrds puts the CRDs in a copy and leaves the project directory alone', () => {
     const project = mkdtempSync(join(tmpdir(), 'crds-'));
     try {
       const source = join(project, 'traefik-crds');
@@ -69,11 +74,9 @@ describe('Traefik CRD version matches the running Traefik version', () => {
       try {
         expect(copy).not.toBe(source);
         const rendered = readFileSync(join(copy, 'kustomization.yaml'), 'utf8');
-        expect(rendered).toContain(`/traefik/traefik/${traefikVersion()}/`);
-        expect(rendered).not.toContain('{{');
-        expect(readFileSync(join(source, 'kustomization.yaml'), 'utf8')).toContain(
-          '{{TRAEFIK_VERSION}}',
-        );
+        expect(rendered).toBe(repo(CRD_KUSTOMIZATION));
+        expect(readdirSync(copy)).toContain(TRAEFIK_CRDS_MANIFEST);
+        expect(readdirSync(source)).toEqual(['kustomization.yaml']);
       } finally {
         rmSync(copy, { recursive: true, force: true });
       }

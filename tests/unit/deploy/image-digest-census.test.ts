@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path';
 import { load as loadYaml } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import { BINFMT_IMAGE } from '../../../src/lib/deploy/platform.js';
+import { CERT_MANAGER_VERSION } from '../../../src/lib/deploy/renderers/render-cert-manager.mjs';
 import { bootPullImages } from '../../../src/lib/iac/compose-cloud-init.js';
 import {
   CSI_SIDECAR_MIRRORS,
@@ -166,6 +167,7 @@ const WORKFLOWS = ALL_FILES.filter(
   (f) => isYaml(f) && /^(carbon\/)?\.github\/workflows\/[^/]+$/.test(f),
 );
 const KNOWN_YAML = new Set([...COMPOSE_FILES, ...K8S_FILES, ...CLOUD_INIT_FILES, ...WORKFLOWS]);
+const SHIPPED_CERT_MANAGER = 'src/lib/deploy/manifests/cert-manager.yaml';
 /** The backstop: every other YAML file in the repo. */
 const OTHER_YAML = ALL_FILES.filter((f) => isYaml(f) && !KNOWN_YAML.has(f));
 
@@ -420,7 +422,20 @@ describe('every shipped image ref is pinned by digest', () => {
     // tool config). A new compose/k8s location lands here until it is
     // given a proper home in the census and in .github/dependabot.yml.
     expect(OTHER_YAML.length).toBeGreaterThan(0);
-    expect(offenders(OTHER_YAML.flatMap(yamlImageSites))).toEqual([]);
+    const ours = OTHER_YAML.filter((f) => f !== SHIPPED_CERT_MANAGER);
+    expect(ours.length).toBeLessThan(OTHER_YAML.length);
+    expect(offenders(ours.flatMap(yamlImageSites))).toEqual([]);
+  });
+
+  it('the shipped cert-manager manifest is upstream’s YAML: its three images, at its release tag', () => {
+    // As with a CSI render, the file is upstream's bytes (sources.json holds
+    // their sha256), so its images run at upstream's tag, as they did when
+    // every deploy downloaded it.
+    expect(yamlImageSites(SHIPPED_CERT_MANAGER).map(({ ref }) => ref)).toEqual(
+      ['cainjector', 'controller', 'webhook'].map(
+        (name) => `quay.io/jetstack/cert-manager-${name}:${CERT_MANAGER_VERSION}`,
+      ),
+    );
   });
 
   it('src/ and scripts/ have no unpinned literal on a docker/ctr/crictl run or pull', () => {

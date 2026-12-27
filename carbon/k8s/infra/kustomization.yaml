@@ -3,21 +3,14 @@ kind: Kustomization
 
 # cert-manager installation — applied directly by the deploy script, NOT via kustomize.
 #
-# NOT because kustomize can't fetch it. An earlier version of this comment claimed
-# "kustomize v5 no longer supports raw HTTP remote resources in `resources:`" — that
-# is false, and the sibling traefik-crds/kustomization.yaml disproves it in this very
-# tree: it lists a raw https:// URL and is applied in production. Verified again with
-# kubectl v1.35.0 / Kustomize v5.7.1 — `kubectl kustomize k8s/infra/traefik-crds`
-# builds and emits the CRDs, exit 0.
-#
-# The real reason is ordering and readiness, which a single kustomize build cannot
+# The reason is ordering and readiness, which a single kustomize build cannot
 # express: cert-manager's CRDs must be Established, and its webhook must be serving,
 # BEFORE any ClusterIssuer is applied. The deploy script therefore applies
 # cert-manager, waits on the webhook, then applies k8s/infra/cert-manager-resources/
 # as a separate step. See src/lib/deploy/k8s/k3s.js.
 #
-# cert-manager is rendered by the carbon8 CLI: the upstream release
-# manifest with the controller flags and the control-plane pin patched in, applied once
+# cert-manager is rendered by the carbon8 CLI: the release manifest it ships,
+# with the controller flags and the control-plane pin patched in, applied once
 # with `kubectl apply -k` by the CLI deploy, on a GitOps cluster too (Flux never applies it).
 #
 # To upgrade cert-manager: update CERT_MANAGER_VERSION in the carbon8 CLI (src/lib/deploy/renderers/render-cert-manager.mjs)

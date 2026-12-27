@@ -95,6 +95,8 @@ describe('cert-manager Deployments are never changed after their apply', () => {
 /** The upstream release manifest URL: a bare apply of it bypasses the render. */
 const UPSTREAM_MANIFEST = /releases\/download\/[^\s'"`]*cert-manager\.yaml/;
 const RENDERER = 'src/lib/deploy/renderers/render-cert-manager.mjs';
+/** The record of where the manifest the CLI ships came from; nothing applies it. */
+const RECORD = 'src/lib/deploy/manifests/sources.json';
 const URL_ROOTS = ['src', 'carbon', 'scripts', '.github'];
 
 /** Lines naming the upstream manifest URL. */
@@ -118,7 +120,7 @@ describe('the upstream cert-manager manifest is named only by the renderer', () 
     for (const root of URL_ROOTS) {
       for (const path of everyFile(join(REPO_ROOT, root))) {
         const rel = relative(REPO_ROOT, path);
-        if (rel === RENDERER) continue;
+        if (rel === RENDERER || rel === RECORD) continue;
         for (const line of upstreamManifestLines(readFileSync(path, 'utf-8'))) {
           hits.push(`${rel}: ${line}`);
         }
