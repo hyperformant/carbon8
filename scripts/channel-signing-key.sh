@@ -17,7 +17,8 @@ cd "$(dirname "$0")/.."
 gh api --silent -X PUT "repos/$repo/environments/channel" --input - <<'JSON'
 {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 JSON
-if ! gh api "repos/$repo/environments/channel/deployment-branch-policies" --jq '.branch_policies[].name' | grep -qx main; then
+branches=$(gh api "repos/$repo/environments/channel/deployment-branch-policies" --jq '.branch_policies[].name')
+if ! grep -qx main <<<"$branches"; then
   gh api --silent -X POST "repos/$repo/environments/channel/deployment-branch-policies" -f name=main -f type=branch
 fi
 

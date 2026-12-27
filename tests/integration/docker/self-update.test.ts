@@ -43,7 +43,7 @@ const BROKEN = later(FROM, 1);
 const updater = () => {
   const script = selfUpdateScript();
   if (offered) return script;
-  const registry = (FROM.match(REF)?.[1] ?? '').replace(/[./]/g, '\\$&');
+  const registry = (FROM.match(REF)?.[1] ?? '').replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
   const ours = /\/\^\S+?(?=\[a-z0-9\]\[a-z0-9-\]\*:)/;
   expect(script).toMatch(ours);
   return script.replace(ours, `/^${registry}`);
