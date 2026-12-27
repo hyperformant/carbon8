@@ -279,6 +279,8 @@ Your environment's servers keep themselves patched, but only up to a point. Some
 
 **What installs by itself, every day.** Every server runs Ubuntu's unattended-upgrades, which installs Ubuntu's security updates from Ubuntu's own sources. It never restarts anything.
 
+**What a Docker Compose server will also install by itself.** Patches of Traefik, the container that takes every request from the internet. Every six hours the server reads carbon8's signed list of tested patches and moves to the newest one for the version it runs. It never takes a new minor version, and it accepts no list that carbon8's key did not sign. Traefik restarts, so requests fail for a few seconds. The server first checks that your app answers, checks again after the move, and goes back to the previous image when it does not. `journalctl -u carbon8-self-update` shows each run. To turn it off, set `CARBON8_SELF_UPDATE=off` in `.env` and deploy. This starts with the first carbon8 release that ships the signing key. Kubernetes clusters do not do this yet: there, these patches arrive with your next deploy.
+
 **What waits for `carbon8 update <env>`.**
 
 - Restarts. When an update needs one, Ubuntu leaves a marker (`/var/run/reboot-required`, with the package names in `/var/run/reboot-required.pkgs`) and nothing more happens until you act.
@@ -287,7 +289,7 @@ Your environment's servers keep themselves patched, but only up to a point. Some
 
 `update` shows its plan first: each server in the order it will go, whether it restarts, and how long people using your app should expect it to be offline. It changes nothing until you confirm (`-y` confirms for you). It installs the security updates on every server at once, then goes one server at a time, standby side first, for Docker and the restarts. A failed install stops the run before anything restarts, and a failed step after that stops it at that server. See the `update` section of the CLI docs for the plan and the downtime for each mode.
 
-**Why nothing restarts on its own.** A restart takes the app offline for 60 to 180 seconds when it is the single server on Docker Compose, and for 60 to 240 seconds when it is the master on Kubernetes, since k3s and the pods on it have to start again. Requests that need the database fail for as long while the database node restarts. A Kubernetes worker is drained first, so restarting one causes no outage. A Docker-only update takes 30 to 60 seconds. You should pick that moment, not a timer. If a package you did not expect asks for a restart during a run, `update` asks first. With `-y` it does not restart that server, and tells you to run `update` again.
+**Why no server restarts on its own.** A restart takes the app offline for 60 to 180 seconds when it is the single server on Docker Compose, and for 60 to 240 seconds when it is the master on Kubernetes, since k3s and the pods on it have to start again. Requests that need the database fail for as long while the database node restarts. A Kubernetes worker is drained first, so restarting one causes no outage. A Docker-only update takes 30 to 60 seconds. You should pick that moment, not a timer. If a package you did not expect asks for a restart during a run, `update` asks first. With `-y` it does not restart that server, and tells you to run `update` again.
 
 **Where a due restart shows up.**
 

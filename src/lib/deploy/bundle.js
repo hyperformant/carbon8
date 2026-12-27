@@ -15,6 +15,7 @@ import { environmentForStack } from '../environment-name.js';
 import { dockerSocketProxyImageRef, resolveDbImage, traefikImageRef } from '../images.js';
 import { perfTimer } from '../perf.js';
 import { readShippedEnvText } from '../project.js';
+import { SELF_UPDATE_WAIT } from '../self-update.js';
 import {
   ADDON_JOB_SCRIPT,
   ADDON_SERVICES_SCRIPT,
@@ -75,6 +76,9 @@ set -e
 
 PROJECT_DIR="\${VC_PROJECT_DIR:-/opt/${projectName}}"
 cd "$PROJECT_DIR"
+
+# The server's self-updater may be in the middle of a Traefik change: let it end.
+${SELF_UPDATE_WAIT}
 
 echo "Reconciling project: ${projectName}..."
 

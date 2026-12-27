@@ -242,9 +242,55 @@ jobs:
           git commit -m 'chore: publish the version lists'
           git push origin HEAD:channel
 
+  # servers.txt, the list a server updates itself from, made from the two
+  # lists as they stand on the branch: only the images the registry serves
+  # under their tags go in it, then it is signed. This job holds the signing
+  # keys, so it installs nothing: scripts/server-list.mjs runs on Node's own
+  # modules, with the runner's Node. It runs on every schedule, also when the
+  # lists did not move, and commits only when the file changed. While the CLI
+  # ships no public key (src/lib/channel-keys.pem) it writes nothing.
+  # Why: docs/decisions/2026-12-26-a-server-updates-itself-from-a-signed-list.md
+  sign:
+    name: Sign the list servers read
+    needs: [plan, publish]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.plan.result == 'success' && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Its secrets are the signing keys, which only runs on main can read.
+    environment: channel
+    permissions:
+      contents: write   # servers.txt on the channel branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: channel
+          path: published
+
+      - name: Write and sign servers.txt
+        env:
+          CHANNEL_SIGNING_KEY_A: ${{ secrets.CHANNEL_SIGNING_KEY_A }}
+          CHANNEL_SIGNING_KEY_B: ${{ secrets.CHANNEL_SIGNING_KEY_B }}
+        run: node scripts/server-list.mjs sign published
+
+      # No force: if the branch moved, this fails rather than writing over it.
+      - name: Push it when it changed
+        working-directory: published
+        run: |
+          set -euo pipefail
+          if [ ! -e servers.txt ]; then exit 0; fi
+          git add servers.txt
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore: sign the list servers read'
+          git push origin HEAD:channel
+
   escalate:
     name: Open or update the issues
-    needs: [plan, mirror, pull-check, compose-smoke, k3s-smoke, publish]
+    needs: [plan, mirror, pull-check, compose-smoke, k3s-smoke, publish, sign]
     if: ${{ always() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

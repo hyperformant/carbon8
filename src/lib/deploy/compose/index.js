@@ -20,6 +20,7 @@ import { perfAsync, perfTimer } from '../../perf.js';
 import { redactCredentials } from '../../redact-credentials.js';
 import { hasSentinelLine } from '../../remote-sentinel.js';
 import { pollUntil } from '../../retry.js';
+import { SELF_UPDATE_WAIT, withSelfUpdate } from '../../self-update.js';
 import {
   ADDON_SERVICES_SCRIPT,
   attemptEnv,
@@ -608,9 +609,11 @@ export async function setupServerFiles(ip, sshKeyPath, projectName, options = {}
       // included, every path token shEscaped), and runWithTransportRetry
       // retries ONLY provably-never-started transport drops — the remote
       // command (mkdir/tar/cp/daemon-reload) is idempotent anyway.
+      // The server's self-updater may be in the middle of a Traefik change:
+      // the new .env lands after it, never under it (SELF_UPDATE_WAIT).
       const uploadScript =
         // shell-safety-ignore: opts from composeSshOptsString (shEscaped); data flows via positionals
-        `cat "$1" | ssh ${composeSshOptsString(sshKeyPath)} -i "$2" "root@$3" "mkdir -p $4/backups && tar --no-xattrs --no-same-owner -xzf - -C $4 && cp $4/$5.service /etc/systemd/system/ && systemctl daemon-reload"`;
+        `cat "$1" | ssh ${composeSshOptsString(sshKeyPath)} -i "$2" "root@$3" "mkdir -p $4/backups && { ${SELF_UPDATE_WAIT}; } && tar --no-xattrs --no-same-owner -xzf - -C $4 && cp $4/$5.service /etc/systemd/system/ && systemctl daemon-reload"`;
       await perfAsync('deploy.bundle.extract', () =>
         runWithTransportRetry(() =>
           runCommandAsync(
@@ -1296,9 +1299,11 @@ export async function backupCompose(ip, sshKeyPath, projectName, options = {}) {
  *   line and validated with the CLI's hostname rule.
  * @param {(ip: string, key: string, script: string, o: object) => unknown} [opts.runScript=sshRunScript]
  *   Injectable script runner, overridden in unit tests.
+ * @param {string[]} [opts.updateKeys] The public keys the self-updater accepts.
+ *   Defaults to the ones the CLI ships; overridden in unit tests.
  */
 export async function setupComposeBackupCron(ip, sshKeyPath, projectName, backupConfig, opts = {}) {
-  const { runScript = sshRunScript, domain = null } = opts;
+  const { runScript = sshRunScript, domain = null, updateKeys } = opts;
   if (domain) {
     const problem = validateDomain(domain);
     if (problem)
@@ -1344,8 +1349,10 @@ export async function setupComposeBackupCron(ip, sshKeyPath, projectName, backup
   ].join('\n');
 
   // Every compose deploy and scale passes here on every server, so it also
-  // installs the host reporter (../../host-reporter.js) in the same session.
-  await runScript(ip, sshKeyPath, withHostReporter(installScript), { timeout: 60_000 });
+  // installs the host reporter (../../host-reporter.js) and the self-updater
+  // (../../self-update.js) in the same session.
+  const script = withSelfUpdate(withHostReporter(installScript), remoteDir, updateKeys);
+  await runScript(ip, sshKeyPath, script, { timeout: 60_000 });
 }
 
 /**
