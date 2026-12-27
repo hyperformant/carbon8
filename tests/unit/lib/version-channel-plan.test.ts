@@ -16,13 +16,13 @@ import {
   k3sCandidates,
   k8sMinorOfGoMod,
   MAIN,
+  namedFixes,
   parseK3sImages,
   parseRelease,
   pickImage,
   planChannel,
   setOf,
   systemImagesProblem,
-  urgentFixes,
 } from '../../../scripts/version-channel.mjs';
 import {
   bundledImageSet,
@@ -301,40 +301,31 @@ describe('k3sAhead', () => {
   });
 });
 
-describe('urgentFixes', () => {
-  const OPEN = 'CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N';
+describe('namedFixes', () => {
   const advisory = (over: object) => ({
-    severity: 'high',
-    cvss_severities: { cvss_v4: { vector_string: OPEN } },
+    severity: 'medium',
     vulnerabilities: [{ patched_versions: 'v3.7.23' }, { patched_versions: 'v3.8.3' }],
     ...over,
   });
-  const scored = (vector_string: string | null) => ({
-    cvss_severities: { cvss_v4: { vector_string } },
-  });
 
   it.each([
-    ['high and open to anyone', {}, ['3.7.23', '3.8.3']],
+    ['a repository list, any severity', {}, ['3.7.23', '3.8.3']],
     [
-      'critical, whatever its score',
-      { severity: 'critical', ...scored(null) },
-      ['3.7.23', '3.8.3'],
+      'several in one field',
+      { vulnerabilities: [{ patched_versions: 'v3.7.13, v2.11.57' }] },
+      ['3.7.13', '2.11.57'],
     ],
     ['the reviewed shape', { vulnerabilities: [{ first_patched_version: '1.37.5' }] }, ['1.37.5']],
     ['no fix yet', { vulnerabilities: [{ patched_versions: null }] }, []],
-    ['medium', { severity: 'medium' }, []],
     ['withdrawn', { withdrawn_at: '2026-12-01T00:00:00Z' }, []],
-    ['high but needs a rare setup', scored(OPEN.replace('AT:N', 'AT:P')), []],
-    ['high but needs a login', scored(OPEN.replace('PR:N', 'PR:L')), []],
-    ['high but unscored', scored(null), []],
+    [
+      'a range, which names the flawed version',
+      { vulnerabilities: [{ patched_versions: '> 3.1.4' }] },
+      [],
+    ],
+    ['a prerelease', { vulnerabilities: [{ patched_versions: 'v3.8.0-rc.2' }] }, []],
   ])('%s', (_what, over, fixes) => {
-    expect(urgentFixes([advisory(over)])).toEqual(fixes);
-  });
-
-  it('believes CVSS 4 over an older score that cannot say a setup is needed', () => {
-    const cvss = { vector_string: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H' };
-    expect(urgentFixes([advisory({ cvss, cvss_severities: undefined })])).not.toEqual([]);
-    expect(urgentFixes([advisory({ cvss, ...scored(OPEN.replace('AT:N', 'AT:P')) })])).toEqual([]);
+    expect(namedFixes([advisory(over)])).toEqual(fixes);
   });
 });
 
@@ -395,31 +386,46 @@ describe('planChannel', () => {
     expect(out.refs).toContain(ref);
   });
 
-  describe('the seven-day wait', () => {
+  describe('the wait', () => {
     const NEXT = bump(TRAEFIK_PATCH, 2);
+    const SOCAT = CHANNEL_IMAGES.socat;
+    const SOCAT_PATCH = bump(SOCAT.tag, 2);
     const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
-    const traefik = async (ages: Record<string, number>, fixes: string[] = []) => {
+    const patched = async (
+      key: 'traefik' | 'socat',
+      ages: Record<string, number>,
+      fixes: string[] = [],
+    ) => {
+      const repo = CHANNEL_IMAGES[key].repo;
       const out = await plan({
-        tags: tagsFor('library/traefik', ...Object.keys(ages)),
+        tags: tagsFor(repo, ...Object.keys(ages)),
         published: async (_image: Image, tag: string) => daysAgo(ages[tag]),
-        fixes: async (name: string) => (name === 'library/traefik' ? fixes : []),
+        fixes: async (name: string) => (name === repo ? fixes : []),
       });
-      return { version: versionOf(mainSet(out).images.traefik), notes: out.notes };
+      return { version: versionOf(mainSet(out).images[key]), notes: out.notes };
     };
 
-    it('holds a six-day-old patch, and says so', async () => {
-      const { version, notes } = await traefik({ [TRAEFIK_PATCH]: 6 });
+    it('holds a core patch for two days, and says so', async () => {
+      const { version, notes } = await patched('traefik', { [TRAEFIK_PATCH]: 1 });
       expect(version).toBe(TRAEFIK_MIRROR.tag);
       expect(notes.join()).toContain(`${TRAEFIK_PATCH} waits`);
+      expect((await patched('traefik', { [TRAEFIK_PATCH]: 3 })).version).toBe(TRAEFIK_PATCH);
+    });
+
+    it('holds a small publisher for seven', async () => {
+      expect((await patched('socat', { [SOCAT_PATCH]: 6 })).version).toBe(SOCAT.tag);
+      expect((await patched('socat', { [SOCAT_PATCH]: 8 })).version).toBe(SOCAT_PATCH);
     });
 
     it('takes the newest patch that is old enough, past a newer one that is not', async () => {
-      expect((await traefik({ [TRAEFIK_PATCH]: 8, [NEXT]: 1 })).version).toBe(TRAEFIK_PATCH);
+      const { version } = await patched('traefik', { [TRAEFIK_PATCH]: 3, [NEXT]: 1 });
+      expect(version).toBe(TRAEFIK_PATCH);
     });
 
     it('takes the named fix at once, and not a newer version nobody named', async () => {
       const fix = [TRAEFIK_PATCH.slice(1)];
-      expect((await traefik({ [TRAEFIK_PATCH]: 1, [NEXT]: 0 }, fix)).version).toBe(TRAEFIK_PATCH);
+      const { version } = await patched('traefik', { [TRAEFIK_PATCH]: 0, [NEXT]: 0 }, fix);
+      expect(version).toBe(TRAEFIK_PATCH);
     });
 
     it('holds a version whose date does not parse', async () => {

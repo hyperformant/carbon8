@@ -21,9 +21,10 @@ name: Version channel
 #   k3s-smoke      one k3s node with the flags in master-init.sh, its system
 #                  images coming only from our mirror
 #
-# A new version waits seven days before the plan takes it, unless an
-# advisory names it as the fix for a flaw anyone can use (FIXES_FROM). That is why this runs
-# more than once a day. A run with nothing to take stops after the plan.
+# A new version waits before the plan takes it: two days for a core component,
+# seven for an image with one small publisher. A core component's security fix
+# does not wait (FIXES_FROM), which is why this runs more than once a day. A
+# run with nothing to take stops after the plan.
 #
 # What moves is decided in scripts/version-channel.mjs: patches only, on every
 # line a release bundles, read from the release tags (hence the full fetch
