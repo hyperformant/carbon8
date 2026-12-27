@@ -3,8 +3,10 @@
 When a core component's new patch still waits its two days and no advisory
 list names it, the version channel asks Claude one question: does this version
 fix a security flaw the current one has? A yes lets the patch skip the wait.
-The smoke tests always run. Without the `ANTHROPIC_API_KEY` secret the
-question is not asked.
+The smoke tests always run. The plan signs in to Claude as the job, with no
+stored key
+([2026-12-27](2026-12-27-the-agent-signs-in-as-the-job.md)). Until the
+repository variables name the sign-in rule the question is not asked.
 
 **Why:** Brandon ruled that a security fix should not wait and that nobody
 should have to approve one. Lists cover Traefik, the registry and k3s, but

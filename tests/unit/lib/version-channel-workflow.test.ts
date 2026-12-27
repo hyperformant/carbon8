@@ -98,9 +98,35 @@ describe('version-channel workflow', () => {
       'compose-smoke:issues',
       'escalate:issues',
       'mirror:packages',
+      'plan:id-token',
       'publish:contents',
       'sign:contents',
     ]);
+  });
+
+  // The plan asks Claude one question. It signs in as this job: GitHub says
+  // which job it is, and a rule at Anthropic admits this workflow on main.
+  it('the plan signs in to Claude as the job, with no stored key', () => {
+    expect(jobs.plan.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+    const signIn = Object.fromEntries(
+      Object.entries(jobs).flatMap(([name, job]) =>
+        (job.steps ?? []).flatMap((step) =>
+          Object.entries(step.env ?? {})
+            .filter(([key]) => key.startsWith('ANTHROPIC_'))
+            .map(([key, value]) => [`${name}/${step.id}:${key}`, value]),
+        ),
+      ),
+    );
+    // biome-ignore-start lint/suspicious/noTemplateCurlyInString: workflow expressions, not JS templates
+    expect(signIn).toEqual({
+      'plan/plan:ANTHROPIC_FEDERATION_RULE_ID': '${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}',
+      'plan/plan:ANTHROPIC_ORGANIZATION_ID': '${{ vars.ANTHROPIC_ORGANIZATION_ID }}',
+      'plan/plan:ANTHROPIC_SERVICE_ACCOUNT_ID': '${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}',
+      'plan/plan:ANTHROPIC_WORKSPACE_ID': '${{ vars.ANTHROPIC_WORKSPACE_ID }}',
+    });
+    // biome-ignore-end lint/suspicious/noTemplateCurlyInString: end
+    // The plan step holds no secret at all: its one token is the run's own.
+    expect(JSON.stringify(jobs.plan)).not.toMatch(/\bsecrets\./);
   });
 
   it('nothing is published before the copies exist and every smoke test passed', () => {

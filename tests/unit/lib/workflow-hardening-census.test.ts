@@ -45,6 +45,26 @@ const KEEPS_CREDENTIALS: Record<string, string> = {
     "fetches main and the deploy branch from the project's repo, which may be private; it pushes with its deploy key",
 };
 
+/**
+ * `<file> <job>`: the jobs that may ask GitHub for a signed statement of which
+ * job they are. Whoever trusts that statement (Sigstore, npm, Anthropic) acts
+ * for the job, so each one is here with what it is traded for.
+ */
+const ASKS_FOR_ITS_IDENTITY: Record<string, string> = {
+  '.github/workflows/native-multiarch-image.yml merge': 'signs image attestations (Sigstore)',
+  '.github/workflows/publish-db-image.yml publish-walg': 'calls the merge job above',
+  '.github/workflows/publish-db-image.yml build-db': 'calls the merge job above',
+  '.github/workflows/publish-db-image-dev.yml build-walg': 'calls the merge job above',
+  '.github/workflows/publish-db-image-dev.yml build-db': 'calls the merge job above',
+  '.github/workflows/publish-node-runtime-image.yml build-runtime': 'calls the merge job above',
+  '.github/workflows/publish-images.yml publish': 'signs image attestations (Sigstore)',
+  '.github/workflows/publish-images.yml publish-netprobe': 'signs image attestations (Sigstore)',
+  '.github/workflows/release.yml release': 'publishes to npm with provenance and no npm token',
+  '.github/workflows/scorecard.yml analysis': 'publishes the Scorecard result',
+  '.github/workflows/version-channel.yml plan':
+    'signs in to Claude for the security-fix question, under a rule that admits this workflow on main only',
+};
+
 /** `<file> <job>`: workflow_run checkouts of the triggering run's ref. None today. */
 const CHECKS_OUT_TRIGGERING_RUN: Record<string, string> = {};
 
@@ -218,6 +238,30 @@ describe('workflow hardening census', () => {
       }
     });
   }
+
+  it('only the listed jobs may ask GitHub who they are, and no workflow lets every job', () => {
+    const asking = FILES.flatMap((file) => {
+      const wf = read(file);
+      // read-all and an absent block grant none; write-all would grant it to every job.
+      const scopes = (given: unknown) =>
+        given === 'write-all' ? { 'id-token': 'write' } : typeof given === 'object' ? given : {};
+      expect(scopes(wf.permissions), `${file}: grant id-token per job`).not.toHaveProperty(
+        'id-token',
+      );
+      return Object.entries(wf.jobs)
+        .filter(([, job]) => 'id-token' in ((scopes(job.permissions) ?? {}) as object))
+        .map(([id]) => `${file} ${id}`);
+    });
+    expect(asking.sort()).toEqual(Object.keys(ASKS_FOR_ITS_IDENTITY).sort());
+  });
+
+  // Claude is reached as the job (the plan entry above), never with a key a
+  // workflow could print, a fork could ask for, or a person must rotate.
+  it('no workflow holds an Anthropic key', () => {
+    for (const file of FILES) {
+      expect(text(file), file).not.toMatch(/ANTHROPIC_(API_KEY|AUTH_TOKEN)/);
+    }
+  });
 
   it('lists only checkouts that exist', () => {
     const all = new Set(
