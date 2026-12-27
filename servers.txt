@@ -1,0 +1,10 @@
+carbon8-servers 1
+ghcr.io/hyperformant/alpine:3.24.4@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b
+ghcr.io/hyperformant/alpine:3.25.1@sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1
+ghcr.io/hyperformant/docker-socket-proxy:3.4@sha256:6a9d3a916d06d0390c69a1795e48d709d84cbeeb34d24c250ca2dd36a81b103a
+ghcr.io/hyperformant/docker-socket-proxy:v0.5.0@sha256:753044cb0851ce53ab44c2504872ff02ae37be9c294fa8abea3754074e61eab4
+ghcr.io/hyperformant/registry:3.1.5@sha256:95c869e56b878d8b286aaac5ae39772c9ce0bb4fbfff740ab105ed4e3495f78e
+ghcr.io/hyperformant/socat:1.8.1.3@sha256:e8016eb5ba03a525ba74490e5a94d3853675e7f1550882ec80851ecd96b2f780
+ghcr.io/hyperformant/traefik:v3.7.23@sha256:ba775bcc536876fbb0e2ee9953fe5e2d6bc8e8b2c71f35ca5b6fb253e6317745
+ghcr.io/hyperformant/traefik:v3.8.3@sha256:dcd30d229a11fabc2294845349b5a5b12b9d7a7a7fba5fde72c799394e1de56d
+sig 2Mn53TqWjIE7UTu/49BXDEb/5ZategD9mc9nWhTzuH97U1UB5rWAWs0GXDqaZ73otNFakiJxOfuF2vV6sie9Dg==
