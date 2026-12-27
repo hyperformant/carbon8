@@ -238,6 +238,7 @@ describe('version-channel workflow', () => {
         { name: 'k3s', current: 'v1.37.2+k3s1', newest: 'v1.38.0+k3s1' },
       ],
       notes: [],
+      agent: ['library/traefik v3.8.4: AuthenticationError 401'],
     });
     expect(Object.keys(out).sort()).toEqual(Object.keys(jobs.plan.outputs ?? {}).sort());
     for (const [key, value] of Object.entries(out)) expect(value, key).not.toContain('\n');

@@ -26,6 +26,11 @@ name: Version channel
 # does not wait (FIXES_FROM), which is why this runs more than once a day. A
 # run with nothing to take stops after the plan.
 #
+# For a core patch that still waits and no advisory list names, the plan asks
+# Claude whether it is a security fix (scripts/security-fix-agent.mjs). The
+# model runs on Anthropic's servers and reaches nothing of this job. Without
+# the ANTHROPIC_API_KEY secret the question is not asked and the patch waits.
+#
 # What moves is decided in scripts/version-channel.mjs: patches only, on every
 # line a release bundles, read from the release tags (hence the full fetch
 # below: commits, trees and tags, no file contents until a tag's file is read).
@@ -57,7 +62,7 @@ jobs:
     # here needs this job, so this one line gates them all.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     outputs:
       changed: ${{ steps.plan.outputs.changed }}
       channel: ${{ steps.plan.outputs.channel }}
@@ -68,6 +73,7 @@ jobs:
       traefik_image: ${{ steps.plan.outputs.traefik_image }}
       docker_socket_proxy_image: ${{ steps.plan.outputs.docker_socket_proxy_image }}
       waiting: ${{ steps.plan.outputs.waiting }}
+      agent: ${{ steps.plan.outputs.agent }}
     steps:
       # The release tags say which lines are served. Blobless: a tag's file is
       # fetched only when the plan reads it.
@@ -99,6 +105,7 @@ jobs:
         name: Plan
         env:
           GH_TOKEN: ${{ github.token }}   # reads public releases and advisories
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # the security-fix question
         run: node scripts/version-channel.mjs plan published
 
   mirror:
@@ -250,6 +257,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           WAITING: ${{ needs.plan.outputs.waiting }}
+          AGENT: ${{ needs.plan.outputs.agent }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
           set -euo pipefail
@@ -265,6 +273,10 @@ jobs:
           if [ -n "$WAITING" ]; then
             open_or_update 'A new minor or major is waiting for a CLI release' \
               "The version channel moves patches only: an installed CLI takes a channel version only on the major and minor it bundles. Waiting: $WAITING. Moving one is a change to src/lib/images.js and a CLI release, because the templates may need to change with it. Once main bundles it, the channel follows that minor's patches too, and older CLIs keep getting their own minor's patches."
+          fi
+          if [ -n "$AGENT" ]; then
+            open_or_update 'The security-fix agent could not answer' \
+              "The version channel asks Claude whether a waiting core patch is a security fix. It got no answer, so the patch waits its two days as usual. $AGENT. Run: $RUN_URL"
           fi
           if [ "$FAILED" = 'true' ]; then
             open_or_update 'The version channel did not publish' \

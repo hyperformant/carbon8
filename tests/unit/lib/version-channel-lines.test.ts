@@ -58,6 +58,7 @@ function upstream({
     published: async () => '2020-01-01T00:00:00Z',
     k3sPublished: async () => '2020-01-01T00:00:00Z',
     fixes: async () => [] as string[],
+    securityFix: async () => ({ fix: false }),
     k3sChannels: async () => k3sChannels,
     k3sImages: async (version: string) => k3sImages[version] ?? table(MAIN.system),
   };

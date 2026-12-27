@@ -11,7 +11,7 @@
  * registries.yaml support it. Upstream is untrusted: tags must match the
  * current shape, digests come from bytes, and lists pass the CLI validator.
  * A patch waits (waitDays) after it was pushed, unless an advisory in
- * FIXES_FROM names it as a fix.
+ * FIXES_FROM names it as a fix, or the agent finds one (agentTakes).
  * Why: docs/decisions/2026-12-02-every-released-cli-keeps-its-own-minor-s-patches-after-main.md
  * and docs/decisions/2026-12-26-a-new-version-waits-seven-days.md
  *
@@ -48,6 +48,7 @@ import {
   versionOf,
 } from '../src/lib/version-channel.js';
 import { fetchIndex, listTags, newerTags } from './mirror-drift.mjs';
+import { askSecurityFix } from './security-fix-agent.mjs';
 
 /**
  * In k3s-images.txt and never pulled here: `--disable traefik`, `--disable
@@ -157,6 +158,20 @@ export function namedFixes(advisories) {
 export function mayTake(version, { published, fixes, now, wait }) {
   const days = (now - Date.parse(published)) / 86_400_000;
   return days >= wait || fixes.includes(bare(version));
+}
+
+/**
+ * Whether the agent names a waiting patch a security fix, for what no list in
+ * FIXES_FROM covers yet. Core components only, and only a patch with a date:
+ * the agent shortens a two-day wait, nothing else.
+ * @returns {Promise<boolean>}
+ */
+async function agentTakes(upstream, { name, current, version, published }, { notes, problems }) {
+  if (!CORE.has(name) || Number.isNaN(Date.parse(published))) return false;
+  const { fix, source, problem } = await upstream.securityFix(name, current, version);
+  if (problem) problems.push(`${name} ${version}: ${problem}`);
+  if (fix) notes.push(`${name} ${version} taken early, a security fix: ${source}`);
+  return fix;
 }
 
 const major = (version) => Number(version.replace(/^v/, '').split('.')[0]);
@@ -289,12 +304,17 @@ export function k3sAhead(current, channels) {
  * every system image the k3s release names.
  * @returns {Promise<{ k3s: string | null, system?: Array<{repo: string, tag: string}>, notes: string[] }>}
  */
-async function pickKubernetesSet({ current, channels, upstream, drivers, tables, now }) {
+async function pickKubernetesSet({ current, channels, upstream, drivers, tables, now, problems }) {
   const notes = [];
   for (const k3s of k3sCandidates(current, channels)) {
     if (k3s !== current) {
       const published = await upstream.k3sPublished(k3s);
-      if (!mayTake(k3s, { published, fixes: await upstream.fixes('k3s'), now, wait: waitDays('k3s') })) {
+      const fixes = await upstream.fixes('k3s');
+      const patch = { name: 'k3s', current, version: k3s, published };
+      if (
+        !mayTake(k3s, { published, fixes, now, wait: waitDays('k3s') }) &&
+        !(await agentTakes(upstream, patch, { notes, problems }))
+      ) {
         notes.push(`k3s ${k3s} waits: published ${published}`);
         continue;
       }
@@ -582,6 +602,10 @@ function asked(upstream) {
     k3sPublished: (version) =>
       once(`k3s published ${version}`, () => upstream.k3sPublished(version)),
     fixes: (name) => once(`fixes ${name}`, () => upstream.fixes(name)),
+    securityFix: (name, current, version) =>
+      once(`agent ${name} ${current} ${version}`, () =>
+        upstream.securityFix(name, current, version),
+      ),
   };
 }
 
@@ -599,6 +623,7 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
   const listed = setsOnLines(published, setOf(first));
   const waiting = [];
   const notes = [];
+  const problems = [];
   /** Every image a ref of this set can name, with its pinned index where one is known. */
   const known = new Map(
     releases.flatMap((r) =>
@@ -624,11 +649,13 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
       digest: ref.slice(ref.indexOf('@') + 1),
     };
 
-  const newestToTake = async (image, patches) => {
+  const newestToTake = async (image, current, patches) => {
     for (const tag of patches) {
       const published = await upstream.published(image, tag);
       const fixes = await upstream.fixes(image.repo);
       if (mayTake(tag, { published, fixes, now, wait: waitDays(image.repo) })) return tag;
+      const patch = { name: image.repo, current: versionOf(current), version: tag, published };
+      if (await agentTakes(upstream, patch, { notes, problems })) return tag;
       notes.push(`${image.repo} ${tag} waits: published ${published}`);
     }
     return null;
@@ -641,7 +668,7 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
     for (const newest of reportsWaiting ? [pick.minor, pick.major].filter(Boolean) : []) {
       waiting.push({ name: image.repo, current: versionOf(current), newest });
     }
-    const tag = await newestToTake(image, pick.patches);
+    const tag = await newestToTake(image, current, pick.patches);
     images[key] = tag ? await moved(image, tag) : current;
   }
 
@@ -655,13 +682,18 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
     drivers,
     tables: releases.map((r) => r.system),
     now,
+    problems,
   });
   const kubernetes = { k3s: picked.k3s ?? k3s };
   for (const [key, image] of Object.entries(first.kubernetes)) {
     const current = seed('kubernetes', key);
     // The set moves together: no complete k3s, no patch for the rest of it.
     const tag = picked.k3s
-      ? await newestToTake(image, pickImage(versionOf(current), await upstream.tags(image)).patches)
+      ? await newestToTake(
+          image,
+          current,
+          pickImage(versionOf(current), await upstream.tags(image)).patches,
+        )
       : null;
     kubernetes[key] = tag ? await moved(image, tag) : current;
   }
@@ -693,6 +725,7 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
     systemImages,
     waiting,
     notes: [...notes, ...picked.notes],
+    problems,
   };
 }
 
@@ -707,7 +740,7 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
  * @param {number} [o.now]
  * @returns {Promise<{ channel: object, lines: object, tip: ImageSet, changed: boolean,
  *   include: object[], refs: string[], waiting: Array<{ name: string, current: string, newest: string }>,
- *   notes: string[] }>}
+ *   notes: string[], agent: string[] }>} `agent` is what the agent could not answer
  */
 export async function planChannel({ published, releases, upstream, drivers, now = Date.now() }) {
   const { tip = MAIN, legacy, current } = releases;
@@ -779,6 +812,7 @@ export async function planChannel({ published, releases, upstream, drivers, now 
     refs: [...new Set(refs)],
     waiting: outs.flatMap((out) => out.waiting),
     notes: [...new Set(outs.flatMap((out) => out.notes))],
+    agent: [...new Set(outs.flatMap((out) => out.problems))],
   };
 }
 
@@ -837,6 +871,7 @@ const liveUpstream = {
     const tag = encodeURIComponent(version);
     return (await github(`repos/k3s-io/k3s/releases/tags/${tag}`)).published_at;
   },
+  securityFix: (name, current, version) => askSecurityFix({ name, current, version }),
   async fixes(name) {
     return namedFixes((await Promise.all((FIXES_FROM[name] ?? []).map(github))).flat());
   },
@@ -890,6 +925,7 @@ export function dryRunUpstream(fixture) {
     published: async () => '2020-01-01T00:00:00Z',
     k3sPublished: async () => '2020-01-01T00:00:00Z',
     fixes: async () => [],
+    securityFix: async () => ({ fix: false }),
     k3sChannels: async () => fixture.k3sChannels ?? {},
     k3sImages: async (version) =>
       fixture.k3sImages?.[version] ??
@@ -915,6 +951,7 @@ export function planOutputs(out) {
     traefik_image: out.tip.images.traefik,
     docker_socket_proxy_image: out.tip.images.dockerSocketProxy,
     waiting: out.waiting.map((m) => `${m.name} ${m.current} to ${m.newest}`).join('; '),
+    agent: out.agent.join('; '),
   };
 }
 

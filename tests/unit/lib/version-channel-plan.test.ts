@@ -71,6 +71,7 @@ function upstream(overrides: Record<string, unknown> = {}) {
     published: async () => '2020-01-01T00:00:00Z',
     k3sPublished: async () => '2020-01-01T00:00:00Z',
     fixes: async () => [] as string[],
+    securityFix: async () => ({ fix: false }),
     k3sChannels: async () => ({ stable: K3S_VERSION, [`v1.${MINOR}`]: K3S_VERSION }),
     k3sImages: async () => IMAGES_TXT,
     ...overrides,
@@ -426,6 +427,69 @@ describe('planChannel', () => {
       const fix = [TRAEFIK_PATCH.slice(1)];
       const { version } = await patched('traefik', { [TRAEFIK_PATCH]: 0, [NEXT]: 0 }, fix);
       expect(version).toBe(TRAEFIK_PATCH);
+    });
+
+    describe('the agent', () => {
+      const source = 'https://github.com/traefik/traefik/releases/tag/x';
+      const asked = (answer: object) => vi.fn(async () => answer);
+
+      it('takes a waiting core patch it names a security fix, and says why', async () => {
+        const securityFix = asked({ fix: true, source });
+        const out = await plan({
+          tags: tagsFor('library/traefik', TRAEFIK_PATCH),
+          published: async () => daysAgo(0),
+          securityFix,
+        });
+        expect(versionOf(mainSet(out).images.traefik)).toBe(TRAEFIK_PATCH);
+        expect(securityFix).toHaveBeenCalledWith(
+          'library/traefik',
+          TRAEFIK_MIRROR.tag,
+          TRAEFIK_PATCH,
+        );
+        expect(out.notes.join()).toContain(`taken early, a security fix: ${source}`);
+        expect(out.agent).toEqual([]);
+      });
+
+      it('leaves the patch waiting on a no, and reports an agent that could not answer', async () => {
+        const out = await plan({
+          tags: tagsFor('library/traefik', TRAEFIK_PATCH),
+          published: async () => daysAgo(0),
+          securityFix: asked({ fix: false, problem: 'AuthenticationError 401' }),
+        });
+        expect(out.changed).toBe(false);
+        expect(out.agent).toEqual([`library/traefik ${TRAEFIK_PATCH}: AuthenticationError 401`]);
+      });
+
+      it('is never asked about a small publisher, a patch with no date, or one old enough', async () => {
+        const securityFix = asked({ fix: true, source });
+        const over = { securityFix };
+        await plan({
+          ...over,
+          tags: tagsFor(SOCAT.repo, SOCAT_PATCH),
+          published: async () => daysAgo(1),
+        });
+        await plan({
+          ...over,
+          tags: tagsFor('library/traefik', TRAEFIK_PATCH),
+          published: async () => undefined,
+        });
+        await plan({
+          ...over,
+          tags: tagsFor('library/traefik', TRAEFIK_PATCH),
+          published: async () => daysAgo(3),
+        });
+        expect(securityFix).not.toHaveBeenCalled();
+      });
+
+      it('can take k3s early too', async () => {
+        const k3s = `v1.${MINOR}.99+k3s1`;
+        const out = await plan({
+          k3sChannels: async () => ({ stable: k3s }),
+          k3sPublished: async () => daysAgo(1),
+          securityFix: asked({ fix: true, source }),
+        });
+        expect(mainSet(out).kubernetes.k3s).toBe(k3s);
+      });
     });
 
     it('holds a version whose date does not parse', async () => {
