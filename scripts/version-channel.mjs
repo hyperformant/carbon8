@@ -10,8 +10,8 @@
  * minor, only once every CCM/CSI driver's go.mod and every release's
  * registries.yaml support it. Upstream is untrusted: tags must match the
  * current shape, digests come from bytes, and lists pass the CLI validator.
- * A patch waits WAIT_DAYS after it was pushed, unless FIXES_FROM names it as
- * the fix for a serious flaw.
+ * A patch waits (waitDays) after it was pushed, unless an advisory in
+ * FIXES_FROM names it as a fix.
  * Why: docs/decisions/2026-12-02-every-released-cli-keeps-its-own-minor-s-patches-after-main.md
  * and docs/decisions/2026-12-26-a-new-version-waits-seven-days.md
  *
@@ -90,50 +90,61 @@ const CRD_ONLY_PATH = /^client\/config\/crd\//;
  */
 const RENDERED_DRIVER = /^# Rendered from https:\/\/github\.com\/([\w.-]+\/[\w.-]+) (v\d[\d.]*)$/gm;
 
-/** Days a new version is public before the lists take it: most hijacked releases are caught sooner. */
+/** Days a new version is public before the lists take it: a hijacked release that is noticed at all is mostly noticed sooner. */
 export const WAIT_DAYS = 7;
 
-const advisoriesOf = (repo) => `repos/${repo}/security-advisories?state=published&per_page=100`;
+/**
+ * Core components wait less: billions of pulls, and a second party between
+ * their maker and the image (Docker builds the official images, Kubernetes
+ * promotes its own by review), or for k3s a release half the industry installs
+ * the same day. One stolen login publishes none of the first two kinds. An
+ * image that is not here has one small publisher and waits WAIT_DAYS.
+ */
+export const CORE_WAIT_DAYS = 2;
+export const CORE = new Set([
+  'library/traefik',
+  'library/alpine',
+  'library/registry',
+  'autoscaling/cluster-autoscaler',
+  'k3s',
+]);
+
+/** @param {string} name - an image's repo, or `k3s` */
+export const waitDays = (name) => (CORE.has(name) ? CORE_WAIT_DAYS : WAIT_DAYS);
+
+const reviewed = (module) => `advisories?type=reviewed&ecosystem=go&affects=${module}&per_page=100`;
 
 /**
- * The GitHub advisory lists whose fixes can skip the wait, never the tests.
- * Traefik faces the internet and Docker reviews and builds its image, so its
- * makers' word is enough: the reviewed database can lag it by weeks. k3s has no
- * second builder, so only the reviewed database counts. Any other image waits.
+ * The GitHub advisory lists whose fixes skip the wait, never the tests: a
+ * known flaw is a bigger risk than a new version of a core component. Traefik's
+ * own list counts, because Docker builds its image and the reviewed database
+ * can lag Traefik by weeks. The others count through the reviewed database.
+ * Alpine has no list that names an image version, so it only waits less.
  */
 export const FIXES_FROM = Object.freeze({
-  'library/traefik': 'repos/traefik/traefik/security-advisories?state=published&per_page=100',
-  k3s: 'advisories?type=reviewed&ecosystem=go&affects=k8s.io/kubernetes&per_page=100',
+  'library/traefik': ['repos/traefik/traefik/security-advisories?state=published&per_page=100'],
+  'library/registry': [reviewed('github.com/distribution/distribution/v3')],
+  k3s: [reviewed('k8s.io/kubernetes'), reviewed('github.com/k3s-io/k3s')],
 });
 
 /** `v3.8.4`, `3.8.4` and `v1.37.5+k3s1` as the bare version an advisory names. */
 const bare = (version) => version.replace(/^v/, '').replace(/\+.*$/, '');
 
-/** A flaw anyone on the internet can use: no login, no victim's click, no special setup (AT, CVSS 4 only). */
-const openToAnyone = (vector) =>
-  ['AV:N', 'AC:L', 'PR:N', 'UI:N'].every((metric) => vector.split('/').includes(metric)) &&
-  !vector.includes('/AT:P');
-
 /**
- * The versions a list of GitHub advisories names as the fix of a flaw that is
- * a bigger risk than a week-old update: critical, or high and open to anyone.
- * Most high advisories need a rare setup, and an unscored one is not proof, so
- * those wait. A repository's own list says `patched_versions`, the reviewed
- * database `first_patched_version`.
+ * The versions a list of GitHub advisories names as a fix. A repository's own
+ * list says `patched_versions`, the reviewed database `first_patched_version`.
+ * Only an exact version counts: `> 3.1.4` names the flawed one.
  * @param {any[]} advisories
  * @returns {string[]}
  */
-export function urgentFixes(advisories) {
-  const urgent = ({ severity, withdrawn_at, cvss, cvss_severities: scores }) => {
-    const vectors = [cvss, scores?.cvss_v4, scores?.cvss_v3].map((score) => score?.vector_string);
-    // CVSS 4 first: it alone says when a flaw needs a special setup.
-    const vector = vectors.find((v) => v?.startsWith('CVSS:4')) ?? vectors.find(Boolean) ?? '';
-    return !withdrawn_at && (severity === 'critical' || (severity === 'high' && openToAnyone(vector)));
-  };
+export function namedFixes(advisories) {
   return advisories
-    .filter(urgent)
-    .flatMap((a) => a.vulnerabilities ?? [])
-    .flatMap((v) => (v.patched_versions ?? v.first_patched_version ?? '').match(/\d+(?:\.\d+)+/g) ?? []);
+    .filter((advisory) => !advisory.withdrawn_at)
+    .flatMap((advisory) => advisory.vulnerabilities ?? [])
+    .flatMap((v) => (v.patched_versions ?? v.first_patched_version ?? '').split(','))
+    .map((version) => version.trim())
+    .filter((version) => /^v?\d+(?:\.\d+)+$/.test(version))
+    .map(bare);
 }
 
 /**
@@ -141,11 +152,11 @@ export function urgentFixes(advisories) {
  * or it is itself the version an advisory names as the fix. A date that does
  * not parse waits.
  * @param {string} version
- * @param {{ published: string, fixes: string[], now: number }} o
+ * @param {{ published: string, fixes: string[], now: number, wait: number }} o
  */
-export function mayTake(version, { published, fixes, now }) {
+export function mayTake(version, { published, fixes, now, wait }) {
   const days = (now - Date.parse(published)) / 86_400_000;
-  return days >= WAIT_DAYS || fixes.includes(bare(version));
+  return days >= wait || fixes.includes(bare(version));
 }
 
 const major = (version) => Number(version.replace(/^v/, '').split('.')[0]);
@@ -283,7 +294,7 @@ async function pickKubernetesSet({ current, channels, upstream, drivers, tables,
   for (const k3s of k3sCandidates(current, channels)) {
     if (k3s !== current) {
       const published = await upstream.k3sPublished(k3s);
-      if (!mayTake(k3s, { published, fixes: await upstream.fixes('k3s'), now })) {
+      if (!mayTake(k3s, { published, fixes: await upstream.fixes('k3s'), now, wait: waitDays('k3s') })) {
         notes.push(`k3s ${k3s} waits: published ${published}`);
         continue;
       }
@@ -616,7 +627,8 @@ async function planSet({ releases, published, upstream, channels, drivers, repor
   const newestToTake = async (image, patches) => {
     for (const tag of patches) {
       const published = await upstream.published(image, tag);
-      if (mayTake(tag, { published, fixes: await upstream.fixes(image.repo), now })) return tag;
+      const fixes = await upstream.fixes(image.repo);
+      if (mayTake(tag, { published, fixes, now, wait: waitDays(image.repo) })) return tag;
       notes.push(`${image.repo} ${tag} waits: published ${published}`);
     }
     return null;
@@ -826,7 +838,7 @@ const liveUpstream = {
     return (await github(`repos/k3s-io/k3s/releases/tags/${tag}`)).published_at;
   },
   async fixes(name) {
-    return FIXES_FROM[name] ? urgentFixes(await github(FIXES_FROM[name])) : [];
+    return namedFixes((await Promise.all((FIXES_FROM[name] ?? []).map(github))).flat());
   },
   async k3sChannels() {
     const res = await fetch('https://update.k3s.io/v1-release/channels', {
