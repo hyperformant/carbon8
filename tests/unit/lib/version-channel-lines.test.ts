@@ -55,6 +55,9 @@ function upstream({
   return {
     tags: async (image: Image) => tags[image.repo] ?? [image.tag],
     manifest: async () => ({ digest: digest('a'), index: digest('b') }),
+    published: async () => '2020-01-01T00:00:00Z',
+    k3sPublished: async () => '2020-01-01T00:00:00Z',
+    fixes: async () => [] as string[],
     k3sChannels: async () => k3sChannels,
     k3sImages: async (version: string) => k3sImages[version] ?? table(MAIN.system),
   };
