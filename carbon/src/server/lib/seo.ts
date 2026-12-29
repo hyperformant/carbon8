@@ -38,6 +38,20 @@ function serializeJsonLd(jsonLd: Record<string, unknown>): string {
   return JSON.stringify(jsonLd).replace(/</g, '\\u003c');
 }
 
+/** An ETag from the content itself. */
+export function contentEtag(content: string): string {
+  return `"${createHash('sha256').update(content).digest('hex').slice(0, 32)}"`;
+}
+
+/** Whether the browser already holds the version `etag` names, so a 304 is the whole answer. */
+export function isCurrent(c: Context, etag: string): boolean {
+  const ifNoneMatch = c.req.header('If-None-Match');
+  return (
+    ifNoneMatch !== undefined &&
+    (ifNoneMatch.trim() === '*' || ifNoneMatch.split(',').some((tag) => tag.trim() === etag))
+  );
+}
+
 function replaceMetaContent(html: string, attr: string, key: string, value: string): string {
   const pattern = new RegExp(
     `(<meta ${attr}="${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" content=")[^"]*(")`
@@ -168,7 +182,7 @@ export function createSeoShell(
     let entry = rendered.get(key);
     if (!entry) {
       const html = applyClientSettings(meta ? injectSeo(shell, meta) : shell, settings);
-      entry = { html, etag: `"${createHash('sha256').update(html).digest('hex').slice(0, 32)}"` };
+      entry = { html, etag: contentEtag(html) };
       rendered.set(key, entry);
     }
     return { ...entry, visibility };
@@ -187,14 +201,7 @@ export function createSeoShell(
       if (result.visibility === 'missing') return c.html(result.html, 404);
       if (result.visibility === 'private') c.header('X-Robots-Tag', 'noindex');
       c.header('ETag', result.etag);
-      const ifNoneMatch = c.req.header('If-None-Match');
-      if (
-        ifNoneMatch &&
-        (ifNoneMatch.trim() === '*' ||
-          ifNoneMatch.split(',').some((tag) => tag.trim() === result.etag))
-      ) {
-        return c.body(null, 304);
-      }
+      if (isCurrent(c, result.etag)) return c.body(null, 304);
       return c.html(result.html);
     },
   };

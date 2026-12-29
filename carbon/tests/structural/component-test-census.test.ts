@@ -37,7 +37,6 @@ const UNTESTED: Record<string, string> = {
   'pages/admin/Logs.tsx': PREDATES,
   'pages/admin/Organizations.tsx': PREDATES,
   'pages/admin/Settings.tsx': PREDATES,
-  'pages/admin/Theme.tsx': PREDATES,
 };
 
 function walk(dir: string): string[] {

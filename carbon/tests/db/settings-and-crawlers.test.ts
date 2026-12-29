@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { adminDb } from '@server/db/client';
 import { appSettings, crawlerHits, crawlerHitsDaily } from '@server/db/schema';
 import type { HonoVariables } from '@server/types';
+import { themeCss } from '@shared/theme';
 import {
   cleanupTestData,
   connectTestDb,
@@ -99,20 +100,44 @@ describe.skipIf(!dbTestsEnabled)('settings, theme, setup, crawlers, stats on Pos
     expect(await isMfaGloballyEnabled()).toBe(true);
   });
 
-  it('theme: PATCH upserts the row, GET serves it back', async () => {
-    const { themeRoutes } = await import('@server/routes/v1/theme');
+  it('theme: a save changes only what it sends; JSON and the stylesheet serve the result', async () => {
+    const { themeRoutes, themeStylesheet } = await import('@server/routes/v1/theme');
     await snapshotSetting('app_theme');
-    const app = superAdminApp((a) => a.route('/theme', themeRoutes));
-
-    for (const primary of ['#112233', '#445566']) {
-      const res = await app.request('/theme', {
+    const app = superAdminApp((a) =>
+      a.route('/theme', themeRoutes).get('/theme-css', themeStylesheet)
+    );
+    const patch = (changes: object) =>
+      app.request('/theme', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ light: { primary } }),
+        body: JSON.stringify(changes),
       });
+
+    // The first save has no row to change, the others have. null takes a field out.
+    await adminDb.delete(appSettings).where(eq(appSettings.key, 'app_theme'));
+    const primary = '#112233';
+    const accent = '#445566';
+    const radius = '1rem';
+    const smoothScrollEnabled = false;
+    for (const [changes, theme] of [
+      [{ primary, warning: null }, { primary }],
+      [{ accent, radius }, { primary, accent, radius }],
+      [{ primary: null, smoothScrollEnabled }, { accent, radius, smoothScrollEnabled }],
+      [{}, { accent, radius, smoothScrollEnabled }],
+      [{ accent: null, radius: null, smoothScrollEnabled: null }, {}],
+    ]) {
+      const res = await patch(changes);
       expect(res.status).toBe(200);
-      expect(await (await app.request('/theme')).json()).toEqual({ theme: { light: { primary } } });
+      expect(await res.json()).toEqual({ success: true, theme });
+      expect(await (await app.request('/theme')).json()).toEqual({ theme });
+      expect(await (await app.request('/theme-css')).text()).toBe(themeCss(theme));
     }
+
+    // Two admins save at the same moment: neither undoes the other.
+    await Promise.all([patch({ primary }), patch({ accent }), patch({ radius })]);
+    expect(await (await app.request('/theme')).json()).toEqual({
+      theme: { primary, accent, radius },
+    });
 
     const [row] = await adminDb.select().from(appSettings).where(eq(appSettings.key, 'app_theme'));
     expect(row.updatedBy).toBe(userIds[0]);

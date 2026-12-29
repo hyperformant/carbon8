@@ -446,6 +446,18 @@ describe('Rate limiting: abuse-prone routes are protected', () => {
     expect(index).toContain("app.use('/api/health/*'");
   });
 
+  it.runIf(index)('the public theme stylesheet has its own limit, ahead of the session', () => {
+    // The first paint of every page waits for it. Behind the session middleware
+    // it would also wait for a database lookup, up to 35 s on a hung database.
+    const route = index.search(
+      /app\.get\('\/api\/theme', createRateLimiter\(\{ windowMs: 60 \* 1000, max: 100 \}\)/
+    );
+    expect(route).toBeGreaterThan(-1);
+    for (const later of ['apiCors()', 'csrfProtection()', "'/api/*', sessionMiddleware"]) {
+      expect(index.indexOf(later), later).toBeGreaterThan(route);
+    }
+  });
+
   it('password sign-in has a dedicated strict limiter (10 per 15 min per IP)', () => {
     const caps = srv('middleware/auth-rate-limits.ts');
     expect(caps).toMatch(

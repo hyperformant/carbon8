@@ -71,6 +71,7 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 |-------|-------------|
 | `GET /api/health` | Liveness probe (no DB check, public) |
 | `GET /api/health/ready` | Readiness probe (checks DB connectivity, public) |
+| `GET /api/theme` | The app theme (`/api/v1/admin/theme`) as CSS, public. `index.html` links it so the first paint has the saved colors; it answers within 500 ms even when the database hangs |
 | `GET/POST /api/auth/*` | In-process auth (Better Auth): sign-up, sign-in (with account lockout), sign-out, session, OAuth callbacks, email verification, password reset, magic link. Lockout, password, session, sign-up and Turnstile rules: `content/docs/authentication.mdx` |
 | `GET /api/v1/auth/settings` | Auth settings (enabled providers, MFA config) |
 | `GET /api/v1/me` | Current user info with memberships |
@@ -601,6 +602,7 @@ These limits are configured in `src/server/index.ts` (the `/api/auth` caps in `s
 | Route Pattern | Limit | Reason |
 |--------------|-------|--------|
 | `/api/v1/*` | 100/min per IP | Standard API endpoints |
+| `GET /api/theme` | 100/min per IP | Public, read on every page load |
 | `/api/webhooks/*` | 500/min per IP | External services (Stripe) send bursts |
 | `/api/auth/*` | 100/min per IP | Auth endpoints |
 | `/api/auth/sign-in/email` | 10/15min per IP | Credential stuffing across emails (the account lockout is per email + IP) |

@@ -1,9 +1,8 @@
+import { HEX_COLOR, RADII, THEME_COLORS, THEME_DEFAULTS } from '@shared/theme';
 import { IconLoader2 as Loader2, IconMoon as Moon, IconSun as Sun } from '@tabler/icons-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTheme } from 'next-themes';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { ContentPanel } from '@/components/ContentPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -12,214 +11,69 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
-import { apiJson } from '@/lib/api';
+import { useAppTheme, useChangeAppTheme } from '@/hooks/api';
 import { TAILWIND_COLORS } from '@/lib/tailwind-colors';
-import { applyTheme, DEFAULT_THEME, resetTheme, type ThemeConfig } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
-type SlotKey =
-  | 'gradientStart'
-  | 'gradientEnd'
-  | 'card'
-  | 'primary'
-  | 'primaryDim'
-  | 'primaryForeground'
-  | 'secondaryAccent'
-  | 'secondaryAccentForeground'
-  | 'destructive'
-  | 'warning'
-  | 'success';
-
-type ActiveSlot = {
-  mode: 'light' | 'dark';
-  key: SlotKey;
-} | null;
-
-const LIGHT_SLOTS: { key: SlotKey; labelKey: string }[] = [
-  { key: 'gradientStart', labelKey: 'theme.colorSlots.gradientStart' },
-  { key: 'gradientEnd', labelKey: 'theme.colorSlots.gradientEnd' },
-  { key: 'card', labelKey: 'theme.colorSlots.card' },
-  { key: 'primary', labelKey: 'theme.colorSlots.primary' },
-  { key: 'primaryDim', labelKey: 'theme.colorSlots.primaryDim' },
-  { key: 'primaryForeground', labelKey: 'theme.colorSlots.primaryForeground' },
-  { key: 'secondaryAccent', labelKey: 'theme.colorSlots.secondaryAccent' },
-  { key: 'destructive', labelKey: 'theme.colorSlots.destructive' },
-  { key: 'warning', labelKey: 'theme.colorSlots.warning' },
-  { key: 'success', labelKey: 'theme.colorSlots.success' },
-];
-
-const DARK_SLOTS: { key: SlotKey; labelKey: string }[] = [
-  { key: 'gradientStart', labelKey: 'theme.colorSlots.gradientStart' },
-  { key: 'gradientEnd', labelKey: 'theme.colorSlots.gradientEnd' },
-  { key: 'card', labelKey: 'theme.colorSlots.card' },
-  { key: 'primary', labelKey: 'theme.colorSlots.primary' },
-  { key: 'primaryDim', labelKey: 'theme.colorSlots.primaryDim' },
-  { key: 'primaryForeground', labelKey: 'theme.colorSlots.primaryForeground' },
-  { key: 'secondaryAccent', labelKey: 'theme.colorSlots.secondaryAccent' },
-];
-
-const RADIUS_PRESETS = [
-  { value: '0rem', label: 'Sharp' },
-  { value: '0.25rem', label: '0.25rem' },
-  { value: '0.5rem', label: '0.5rem' },
-  { value: '0.625rem', label: '0.625rem (Default)' },
-  { value: '0.75rem', label: '0.75rem' },
-  { value: '1rem', label: '1rem' },
-];
-
-const themeQueryKey = ['admin', 'theme'];
-
-function colorToHex(value: string): string {
-  if (value.startsWith('#')) return value;
-  // Use the browser's CSS engine to resolve oklch/etc to rgb
-  const ctx = document.createElement('canvas').getContext('2d');
-  if (!ctx) return '#888888';
-  ctx.fillStyle = value;
-  return ctx.fillStyle; // returns hex string like "#rrggbb"
-}
+type ThemeColor = (typeof THEME_COLORS)[number];
 
 export default function AdminTheme() {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const { resolvedTheme, setTheme } = useTheme();
-  const [localTheme, setLocalTheme] = useState<ThemeConfig>(DEFAULT_THEME);
-  const [activeSlot, setActiveSlot] = useState<ActiveSlot>(null);
+  const { data, isError, isFetching, isFetchedAfterMount, refetch } = useAppTheme({
+    refetchOnMount: 'always',
+  });
+  const { change, reset } = useChangeAppTheme();
+  const [selected, setSelected] = useState<ThemeColor | null>(null);
+  // What the hex field shows, which while typing is not a color yet.
   const [hexInput, setHexInput] = useState('');
-  const editingMode = resolvedTheme === 'dark' ? 'dark' : 'light';
-  const currentSlots = editingMode === 'light' ? LIGHT_SLOTS : DARK_SLOTS;
 
-  const { data: fetchedTheme, isLoading } = useQuery<
-    { theme: Partial<ThemeConfig> },
-    Error,
-    ThemeConfig
-  >({
-    queryKey: themeQueryKey,
-    queryFn: () =>
-      apiJson<{ theme: Partial<ThemeConfig> }>('/api/v1/admin/theme', {}, 'Failed to fetch theme'),
-    refetchOnWindowFocus: false,
-    select: (data) => {
-      if (data?.theme && Object.keys(data.theme).length > 0) {
-        return {
-          light: { ...DEFAULT_THEME.light, ...data.theme.light },
-          dark: { ...DEFAULT_THEME.dark, ...data.theme.dark },
-          radius: data.theme.radius ?? DEFAULT_THEME.radius,
-          smoothScrollEnabled: data.theme.smoothScrollEnabled ?? DEFAULT_THEME.smoothScrollEnabled,
-          smoothScrollIntensity:
-            data.theme.smoothScrollIntensity ?? DEFAULT_THEME.smoothScrollIntensity,
-        };
-      }
-      return DEFAULT_THEME;
-    },
-  });
+  const theme = { ...THEME_DEFAULTS, ...data };
+  const isDark = resolvedTheme === 'dark';
 
-  // Sync fetched theme to local state on load
-  useEffect(() => {
-    if (fetchedTheme) {
-      setLocalTheme(fetchedTheme);
-      applyTheme(fetchedTheme);
-    }
-  }, [fetchedTheme]);
-
-  // Live preview on every local theme change
-  useEffect(() => {
-    applyTheme(localTheme);
-  }, [localTheme]);
-
-  // Clear active slot when switching theme mode so it doesn't reference the wrong mode
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally resets only when editingMode changes
-  useEffect(() => {
-    setActiveSlot(null);
-  }, [editingMode]);
-
-  // Track whether initial data has loaded to avoid auto-saving defaults
-  const initialized = useRef(false);
-  useEffect(() => {
-    if (fetchedTheme) initialized.current = true;
-  }, [fetchedTheme]);
-
-  const saveMutation = useMutation({
-    mutationFn: (theme: ThemeConfig) =>
-      apiJson<{ theme: Partial<ThemeConfig> }>(
-        '/api/v1/admin/theme',
-        { method: 'PATCH', body: { theme } },
-        'Failed to save theme'
-      ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: themeQueryKey });
-    },
-    onError: () => {
-      toast.error(t('theme.saveFailed'));
-    },
-  });
-
-  // Auto-save with debounce after user changes
-  // biome-ignore lint/correctness/useExhaustiveDependencies: saveMutation.mutate is stable, only re-run on localTheme changes
-  useEffect(() => {
-    if (!initialized.current) return;
-    const timer = setTimeout(() => {
-      saveMutation.mutate(localTheme);
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [localTheme]);
-
-  const handleSlotClick = (mode: 'light' | 'dark', key: SlotKey) => {
-    setActiveSlot({ mode, key });
-    const currentValue =
-      mode === 'light'
-        ? localTheme.light[key as keyof typeof localTheme.light]
-        : localTheme.dark[key as keyof typeof localTheme.dark];
-    if (currentValue) {
-      setHexInput(colorToHex(currentValue));
-    }
+  const selectColor = (key: ThemeColor) => {
+    setSelected(key);
+    setHexInput(theme[key]);
   };
 
-  const updateSlotColor = (color: string) => {
-    if (!activeSlot) return;
-    const { mode, key } = activeSlot;
-
-    setLocalTheme((prev) => ({
-      ...prev,
-      [mode]: {
-        ...prev[mode],
-        [key]: color,
-      },
-    }));
-    setHexInput(color.startsWith('#') ? color : colorToHex(color));
-  };
-
-  const handleHexChange = (hex: string) => {
-    setHexInput(hex);
-    // Only update theme if it's a valid hex color
-    if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
-      updateSlotColor(hex);
-    }
-  };
-
-  const handleColorInputChange = (hex: string) => {
-    setHexInput(hex);
-    updateSlotColor(hex);
+  const pickColor = (text: string) => {
+    setHexInput(text);
+    const hex = text.trim().toLowerCase();
+    if (selected && HEX_COLOR.test(hex)) change({ [selected]: hex });
   };
 
   const handleReset = () => {
-    resetTheme();
-    setLocalTheme(DEFAULT_THEME);
-    setActiveSlot(null);
+    reset();
+    setSelected(null);
   };
 
-  const getSlotValue = (mode: 'light' | 'dark', key: SlotKey): string => {
-    if (mode === 'light') {
-      return localTheme.light[key as keyof typeof localTheme.light] ?? '';
-    }
-    return (localTheme.dark[key as keyof typeof localTheme.dark] as string) ?? '';
+  const radiusLabel = (radius: string) => {
+    if (radius === '0rem') return t('theme.radiusSharp');
+    if (radius === THEME_DEFAULTS.radius) return t('theme.radiusDefault', { radius });
+    return radius;
   };
 
-  if (isLoading) {
+  // The controls wait for a fresh read, so they show what is saved now and not
+  // what this tab loaded hours ago.
+  const isLoading = isFetching || !isFetchedAfterMount;
+  if (isLoading || isError) {
     return (
       <>
         <PageHeader title={t('theme.title')} description={t('theme.description')} />
         <ContentPanel variant="wide">
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="size-6 animate-spin text-muted-foreground" />
+          <div className="flex flex-col items-center justify-center gap-4 py-12">
+            {isLoading ? (
+              <Loader2 className="size-6 animate-spin text-muted-foreground" />
+            ) : (
+              <>
+                <p role="alert" className="text-sm text-destructive">
+                  {t('theme.loadFailed')}
+                </p>
+                <Button variant="outline" size="sm" onClick={() => refetch()}>
+                  {t('theme.tryAgain')}
+                </Button>
+              </>
+            )}
           </div>
         </ContentPanel>
       </>
@@ -232,21 +86,19 @@ export default function AdminTheme() {
 
       <ContentPanel variant="wide">
         <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-          {/* Left Column - Color Slots */}
+          {/* Left Column - Settings */}
           <div className="space-y-6">
-            {/* Colors - combined light/dark with theme toggle */}
+            {/* Colors, with a toggle to look at them in the other theme */}
             <Card>
               <CardHeader>
-                <CardTitle>
-                  {editingMode === 'light' ? t('theme.lightMode') : t('theme.darkMode')}
-                </CardTitle>
+                <CardTitle>{t('theme.colors')}</CardTitle>
                 <CardAction>
                   <button
                     type="button"
-                    onClick={() => setTheme(editingMode === 'dark' ? 'light' : 'dark')}
+                    onClick={() => setTheme(isDark ? 'light' : 'dark')}
                     className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
-                    {editingMode === 'dark' ? (
+                    {isDark ? (
                       <>
                         <Moon className="size-3.5" />
                         {t('theme.darkMode')}
@@ -261,14 +113,14 @@ export default function AdminTheme() {
                 </CardAction>
               </CardHeader>
               <CardContent className="space-y-1">
-                {currentSlots.map(({ key, labelKey }) => {
-                  const value = getSlotValue(editingMode, key);
-                  const isActive = activeSlot?.mode === editingMode && activeSlot?.key === key;
+                {THEME_COLORS.map((key) => {
+                  const isActive = selected === key;
                   return (
                     <button
                       key={key}
                       type="button"
-                      onClick={() => handleSlotClick(editingMode, key)}
+                      aria-pressed={isActive}
+                      onClick={() => selectColor(key)}
                       className={cn(
                         'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-accent/50',
                         isActive && 'bg-accent ring-1 ring-primary'
@@ -276,11 +128,11 @@ export default function AdminTheme() {
                     >
                       <div
                         className="size-4 shrink-0 rounded border border-border"
-                        style={{ backgroundColor: value }}
+                        style={{ backgroundColor: theme[key] }}
                       />
-                      <span className="flex-1 font-medium">{t(labelKey)}</span>
+                      <span className="flex-1 font-medium">{t(`theme.colorSlots.${key}`)}</span>
                       <span className="shrink-0 text-xs text-muted-foreground font-mono">
-                        {value}
+                        {theme[key]}
                       </span>
                     </button>
                   );
@@ -295,22 +147,18 @@ export default function AdminTheme() {
               </CardHeader>
               <CardContent>
                 <Select
-                  value={localTheme.radius}
-                  onValueChange={(value) => {
-                    if (!value) return;
-                    setLocalTheme((prev) => ({ ...prev, radius: value }));
+                  value={theme.radius}
+                  onValueChange={(radius) => {
+                    if (radius) change({ radius });
                   }}
                 >
-                  <SelectTrigger className="w-full">
-                    <span>
-                      {RADIUS_PRESETS.find((p) => p.value === localTheme.radius)?.label ??
-                        localTheme.radius}
-                    </span>
+                  <SelectTrigger className="w-full" aria-label={t('theme.borderRadius')}>
+                    <span>{radiusLabel(theme.radius)}</span>
                   </SelectTrigger>
                   <SelectContent>
-                    {RADIUS_PRESETS.map((preset) => (
-                      <SelectItem key={preset.value} value={preset.value}>
-                        {preset.label}
+                    {RADII.map((radius) => (
+                      <SelectItem key={radius} value={radius}>
+                        {radiusLabel(radius)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -323,39 +171,33 @@ export default function AdminTheme() {
                 <CardTitle>{t('theme.smoothScrolling')}</CardTitle>
                 <CardAction>
                   <Switch
-                    checked={localTheme.smoothScrollEnabled}
-                    onCheckedChange={(checked) => {
-                      setLocalTheme((prev) => ({
-                        ...prev,
-                        smoothScrollEnabled: checked,
-                      }));
-                    }}
+                    aria-label={t('theme.smoothScrollEnabled')}
+                    checked={theme.smoothScrollEnabled}
+                    onCheckedChange={(checked) => change({ smoothScrollEnabled: checked })}
                   />
                 </CardAction>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">{t('theme.smoothScrollIntensity')}</span>
+                  <span id="smooth-scroll-intensity" className="text-muted-foreground">
+                    {t('theme.smoothScrollIntensity')}
+                  </span>
                   <span className="font-mono text-xs text-muted-foreground">
                     {t('theme.smoothScrollDuration', {
-                      value: ((localTheme.smoothScrollIntensity / 100) * 2.0).toFixed(1),
+                      value: ((theme.smoothScrollIntensity / 100) * 2.0).toFixed(1),
                     })}
                   </span>
                 </div>
                 <Slider
-                  value={[localTheme.smoothScrollIntensity]}
+                  aria-labelledby="smooth-scroll-intensity"
+                  value={[theme.smoothScrollIntensity]}
                   onValueChange={(value) => {
-                    if (Array.isArray(value)) {
-                      setLocalTheme((prev) => ({
-                        ...prev,
-                        smoothScrollIntensity: value[0],
-                      }));
-                    }
+                    if (Array.isArray(value)) change({ smoothScrollIntensity: value[0] });
                   }}
                   min={0}
                   max={100}
                   step={5}
-                  disabled={!localTheme.smoothScrollEnabled}
+                  disabled={!theme.smoothScrollEnabled}
                 />
               </CardContent>
             </Card>
@@ -367,17 +209,10 @@ export default function AdminTheme() {
 
           {/* Right Column - Color Picker */}
           <div>
-            {activeSlot ? (
+            {selected ? (
               <Card className="sticky top-6">
                 <CardHeader>
-                  <CardTitle>
-                    {t(
-                      (activeSlot.mode === 'light' ? LIGHT_SLOTS : DARK_SLOTS).find(
-                        (s) => s.key === activeSlot.key
-                      )?.labelKey ?? ''
-                    )}{' '}
-                    ({activeSlot.mode === 'light' ? t('theme.lightMode') : t('theme.darkMode')})
-                  </CardTitle>
+                  <CardTitle>{t(`theme.colorSlots.${selected}`)}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
                   {/* Color swatch + hex input + native picker */}
@@ -385,20 +220,20 @@ export default function AdminTheme() {
                     <div className="relative size-10 shrink-0">
                       <div
                         className="size-full rounded border border-border"
-                        style={{
-                          backgroundColor: getSlotValue(activeSlot.mode, activeSlot.key),
-                        }}
+                        style={{ backgroundColor: theme[selected] }}
                       />
                       <input
                         type="color"
-                        value={hexInput.startsWith('#') ? hexInput : '#888888'}
-                        onChange={(e) => handleColorInputChange(e.target.value)}
+                        aria-label={t('theme.colorPicker')}
+                        value={theme[selected]}
+                        onChange={(e) => pickColor(e.target.value)}
                         className="absolute inset-0 size-full cursor-pointer opacity-0"
                       />
                     </div>
                     <Input
+                      aria-label={t('theme.hexValue')}
                       value={hexInput}
-                      onChange={(e) => handleHexChange(e.target.value)}
+                      onChange={(e) => pickColor(e.target.value)}
                       placeholder="#000000"
                       className="font-mono text-sm"
                     />
@@ -406,7 +241,7 @@ export default function AdminTheme() {
 
                   {/* Tailwind Colors Grid */}
                   <div>
-                    <h3 className="mb-3 text-sm font-semibold">Tailwind Colors</h3>
+                    <h3 className="mb-3 text-sm font-semibold">{t('theme.tailwindColors')}</h3>
                     <div className="space-y-2">
                       {TAILWIND_COLORS.map((family) => (
                         <div key={family.name} className="flex items-center gap-1.5">
@@ -415,16 +250,14 @@ export default function AdminTheme() {
                           </span>
                           <div className="flex gap-0.5">
                             {family.shades.map((shade) => {
-                              const isSelected = hexInput.toLowerCase() === shade.hex.toLowerCase();
+                              const isSelected = theme[selected] === shade.hex;
                               return (
                                 <button
                                   key={shade.shade}
                                   type="button"
                                   title={`${shade.name} (${shade.hex})`}
-                                  onClick={() => {
-                                    updateSlotColor(shade.hex);
-                                    setHexInput(shade.hex);
-                                  }}
+                                  aria-pressed={isSelected}
+                                  onClick={() => pickColor(shade.hex)}
                                   className={cn(
                                     'size-5 shrink-0 rounded-sm border transition-transform hover:scale-125',
                                     isSelected
@@ -445,7 +278,7 @@ export default function AdminTheme() {
             ) : (
               <Card>
                 <CardContent className="py-12 text-center text-muted-foreground">
-                  <p className="text-sm">Select a color slot on the left to start customizing.</p>
+                  <p className="text-sm">{t('theme.selectColor')}</p>
                 </CardContent>
               </Card>
             )}
