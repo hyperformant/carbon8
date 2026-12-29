@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { AuthCardLayout } from '../components/auth/AuthCardLayout';
 import { FormError } from '../components/auth/FormError';
 import { captchaHeaders, Turnstile } from '../components/auth/Turnstile';
+import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -56,9 +57,9 @@ export default function ForgotPassword() {
       <CardContent className="space-y-6">
         {success ? (
           <div className="space-y-4">
-            <div className="p-3 text-sm text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 dark:text-emerald-400 rounded-lg">
+            <Alert variant="success" role="status">
               {t('auth.reset.sentDetail')}
-            </div>
+            </Alert>
             <p className="text-center text-sm text-muted-foreground">
               {t('auth.reset.didntReceive')}{' '}
               <button
@@ -99,7 +100,7 @@ export default function ForgotPassword() {
 
         <p className="text-center text-sm text-muted-foreground">
           {t('auth.reset.remember')}{' '}
-          <Link to="/login" className="text-primary hover:underline font-medium">
+          <Link to="/login" className="relative tap-area text-primary hover:underline font-medium">
             {t('auth.signIn')}
           </Link>
         </p>

@@ -45,7 +45,7 @@ export function CommandBox({
       className="group"
     >
       {description && <p className="text-sm text-muted-foreground mb-2 ml-1">{description}</p>}
-      <div className="relative flex items-center bg-muted/80 dark:bg-black/40 border border-border dark:border-white/10 rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
+      <div className="relative flex items-center border border-border rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
         <div className="flex-1 flex items-center gap-3 px-5 py-4 font-mono text-sm md:text-base">
           <span className="text-primary font-bold">$</span>
           <span className="text-foreground">{command}</span>
@@ -144,7 +144,7 @@ function VisualFrame({
         />
       </div>
 
-      <div className="relative h-full flex flex-col bg-muted dark:bg-black/60 backdrop-blur-xl border border-border dark:border-white/10 rounded-2xl overflow-hidden">
+      <div className="relative h-full flex flex-col bg-background dark:bg-black/60 backdrop-blur-xl border border-border dark:border-white/10 rounded-2xl overflow-hidden">
         {/* Glowing top edge */}
         <div
           className={`absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent ${frame.edge} to-transparent`}

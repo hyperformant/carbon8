@@ -4,18 +4,21 @@
  * browser (client/lib/theme.ts) both write that CSS with `themeCss`.
  *
  * A color is one value for both themes. The shade a white or a black page
- * needs and the text on top of it are worked out here, so no choice becomes
- * unreadable.
+ * needs, the panel in that color and the text on both are worked out here, so
+ * no choice becomes unreadable.
  */
 
-/** The colors are what the `.dark` values in client/index.css paint. */
+/**
+ * What client/index.css paints: `--button`, `--panel-accent-from` and the
+ * `.dark` status colors.
+ */
 export const THEME_DEFAULTS = {
   primary: '#09e0db',
-  accent: '#f71da5',
-  destructive: '#e43978',
+  accent: '#ff74bb',
+  destructive: '#f33725',
   warning: '#fe9a00',
-  success: '#00bba5',
-  radius: '0.625rem',
+  success: '#44e6b5',
+  radius: '10px',
   smoothScrollEnabled: true,
   smoothScrollIntensity: 60,
 };
@@ -25,7 +28,8 @@ export type Theme = Partial<typeof THEME_DEFAULTS>;
 
 export const THEME_COLORS = ['primary', 'accent', 'destructive', 'warning', 'success'] as const;
 
-export const RADII = ['0rem', '0.25rem', '0.5rem', '0.625rem', '0.75rem', '1rem'];
+/** In px, so a corner is the same size on the 16px app pages and the 18px reading pages. */
+export const RADII = ['0px', '4px', '8px', '10px', '12px', '16px'];
 
 /** One spelling per color, with no character that could end a CSS declaration. */
 export const HEX_COLOR = /^#[0-9a-f]{6}$/;
@@ -33,8 +37,18 @@ export const HEX_COLOR = /^#[0-9a-f]{6}$/;
 const WHITE = '#ffffff';
 const BLACK = '#000000';
 
-/** WCAG AA for normal text. */
+/** WCAG AA: normal text, and what is an icon, an outline or text from 24px up. */
 const READABLE = 4.5;
+const VISIBLE = 3;
+
+/** Text on the page needs this to still reach 4.5 on a hovered row (`--accent`). */
+const READABLE_HOVERED = 5.4;
+
+/** A button or panel with less than this against the page would be lost on it. */
+const SHOWS = 1.5;
+
+/** `panel-deep` in client/index.css at its lightest: where it starts, under glass. */
+const DEEP = '#124a4a';
 
 function linearRgb(hex: string): number[] {
   return [1, 3, 5].map((at) => {
@@ -112,15 +126,44 @@ function textOn(color: string): string {
   return contrast(WHITE, color) > contrast(BLACK, color) ? WHITE : BLACK;
 }
 
-/** The color on a white or black page: darker or lighter, in its hue, until it reads. */
-function onPage(color: string, page: typeof WHITE | typeof BLACK): string {
+/** The color on a page: darker on white, lighter on a dark one, in its hue, until it reads. */
+function onPage(color: string, page: string, need = READABLE_HOVERED): string {
   const [lightness, chroma, hue] = toOklch(color);
   const step = page === WHITE ? -0.01 : 0.01;
   let shade = color;
-  for (let i = 1; contrast(shade, page) < READABLE; i++) {
+  for (let i = 1; contrast(shade, page) < need; i++) {
     shade = toHex(lightness + i * step, chroma, hue);
   }
   return shade;
+}
+
+/**
+ * The colors of `panel-brand` or `panel-accent` for a picked color. The panel
+ * runs from that color to a 93% mix with white or black, whichever is further
+ * from the text, so the text reads at both ends. The second text and the icon
+ * color are the text color where their own shade would not read.
+ */
+function panel(name: 'brand' | 'accent', color: string): string {
+  const [lightness, chroma, hue] = toOklch(color);
+  const text = textOn(color);
+  const darkText = contrast(text, WHITE) > contrast(text, BLACK);
+  const end = toHex(lightness * 0.93 + (darkText ? 0.07 : 0), chroma * 0.93, hue);
+  const shade = (l: number, c: number, need: number) => {
+    const hex = toHex(l, chroma * c, hue);
+    return contrast(hex, color) >= need ? hex : text;
+  };
+  const colors = {
+    from: color,
+    to: end,
+    text,
+    muted: shade(darkText ? 0.27 : 0.86, 0.38, READABLE),
+    mark: shade(darkText ? 0.4 : 0.82, 0.64, VISIBLE),
+    // A near-black button would vanish on a dark panel, so there it is light.
+    ...(darkText ? {} : { button: text, 'button-foreground': end }),
+  };
+  return Object.entries(colors)
+    .map(([part, value]) => `--panel-${name}-${part}:${value};`)
+    .join('');
 }
 
 /**
@@ -130,8 +173,8 @@ function onPage(color: string, page: typeof WHITE | typeof BLACK): string {
  * checked here and one that fails is left out, wherever the theme came from.
  *
  * `html:root` outweighs `:root` and `.dark` in index.css, which loads later.
- * It would therefore also win in the dark theme, so a color always gets its
- * `html.dark` value too.
+ * It would therefore also win in the dark theme, so a color that differs there
+ * always gets its `html.dark` value too.
  */
 export function themeCss(theme: Theme): string {
   const light: string[] = [];
@@ -147,10 +190,26 @@ export function themeCss(theme: Theme): string {
       [dark, BLACK],
     ] as const) {
       const shade = onPage(color, page);
-      rules.push(`${name}:${shade};`);
+      rules.push(`${name}:${shade};${name}-foreground:${textOn(shade)};`);
+      if (key === 'primary') rules.push(`--chart-1:${onPage(color, page, VISIBLE)};`);
       if (key === 'primary' || key === 'accent') {
-        rules.push(`${name}-foreground:${textOn(shade)};`);
+        const panelName = key === 'primary' ? 'brand' : 'accent';
+        const line = contrast(color, page) < SHOWS ? 'var(--input)' : 'transparent';
+        rules.push(`--panel-${panelName}-line:${line};`);
       }
+    }
+    if (key === 'accent') light.push(panel('accent', color));
+    if (key === 'primary') {
+      const [, chroma, hue] = toOklch(color);
+      // A little over VISIBLE: the owner's hue also moves the panel's own lightness a bit.
+      const onDark = onPage(color, DEEP, 3.1);
+      light.push(
+        `--button:${color};--button-foreground:${textOn(color)};`,
+        `--primary-on-dark:${onDark};--primary-on-dark-foreground:${textOn(onDark)};`,
+        // Lines and neutral panels take this hue, less of it for a color close to gray.
+        `--hue:${Math.round((hue * 180) / Math.PI)};--tint:${Math.min(1, chroma / 0.1).toFixed(2)};`,
+        panel('brand', color)
+      );
     }
   }
   const { radius } = theme;

@@ -23,7 +23,7 @@ export default function AuthCallback() {
   }, [user, isSuperAdmin, isLoading, navigate]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
+    <div data-app className="min-h-screen flex items-center justify-center bg-background">
       <div className="text-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4" />
         <p className="text-muted-foreground">{t('auth.completingSignIn')}</p>

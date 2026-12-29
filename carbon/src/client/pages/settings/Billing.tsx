@@ -152,9 +152,9 @@ export default function Billing() {
             <AlertCircle className="size-4" />
             <AlertDescription>
               Billing is not configured. Set{' '}
-              <code className="bg-muted px-1 rounded">{apiKeyVar}</code> and{' '}
-              <code className="bg-muted px-1 rounded">{webhookSecretVar}</code> in your environment
-              to enable billing.
+              <code className="bg-muted px-1 rounded-sm">{apiKeyVar}</code> and{' '}
+              <code className="bg-muted px-1 rounded-sm">{webhookSecretVar}</code> in your
+              environment to enable billing.
             </AlertDescription>
           </Alert>
         )}
@@ -243,12 +243,12 @@ export default function Billing() {
                       <div
                         key={plan.id}
                         className={`relative rounded-lg border p-5 flex flex-col ${
-                          plan.popular ? 'border-primary shadow-sm' : ''
-                        } ${isCurrentPlan ? 'bg-muted/50' : ''}`}
+                          plan.popular ? 'border-primary' : ''
+                        } ${isCurrentPlan ? 'border-primary ring-1 ring-primary' : ''}`}
                       >
                         {plan.popular && (
                           <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                            <Badge>{t('common.popular')}</Badge>
+                            <Badge className="bg-background">{t('common.popular')}</Badge>
                           </div>
                         )}
                         <div className="mb-4">
@@ -264,9 +264,9 @@ export default function Billing() {
                               {feature.included ? (
                                 <Check className="size-4 text-primary shrink-0" />
                               ) : (
-                                <X className="size-4 text-muted-foreground/50 shrink-0" />
+                                <X className="size-4 text-muted-foreground shrink-0" />
                               )}
-                              <span className={feature.included ? '' : 'text-muted-foreground/50'}>
+                              <span className={feature.included ? '' : 'text-muted-foreground'}>
                                 {feature.text}
                               </span>
                             </li>
@@ -332,7 +332,7 @@ export default function Billing() {
             {hasActiveSubscription ? (
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border-strong">
                     <CreditCard className="size-5 text-muted-foreground" />
                   </div>
                   <div>
@@ -356,7 +356,7 @@ export default function Billing() {
             ) : (
               <div className="flex items-center justify-between rounded-lg border border-dashed p-6">
                 <div className="flex items-center gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border-strong">
                     <CreditCard className="size-5 text-muted-foreground" />
                   </div>
                   <div>

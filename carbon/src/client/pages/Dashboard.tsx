@@ -88,13 +88,13 @@ function StatCard({
   hint?: ReactNode;
 }) {
   return (
-    <Card className="glass">
+    <Card>
       <CardHeader className="pb-1">
         <div className="flex items-center justify-between">
           <CardDescription className="text-xs font-medium tracking-wide uppercase">
             {label}
           </CardDescription>
-          <div className="text-muted-foreground flex size-8 items-center justify-center rounded-md bg-muted">
+          <div className="text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md border border-border-strong">
             <Icon className="size-4" />
           </div>
         </div>
@@ -113,9 +113,9 @@ function OrgRow({ org, role }: { org: Organization; role?: string }) {
   return (
     <Link
       to={`/organizations/${org.id}/details`}
-      className="hover:bg-muted/40 group flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 transition-colors hover:border-border"
+      className="hover:bg-accent group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors"
     >
-      <div className="text-primary ring-primary/25 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold ring-1">
+      <div className="text-primary flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-strong text-sm font-semibold">
         {org.name.slice(0, 1).toUpperCase()}
       </div>
       <div className="min-w-0 flex-1">
@@ -165,9 +165,9 @@ function QuickAction({
   return (
     <Link
       to={to}
-      className="hover:bg-muted/40 hover:border-primary/40 group flex flex-col items-start gap-3 rounded-xl border border-border bg-card/40 p-4 transition-colors"
+      className="hover:border-primary hover:ring-1 hover:ring-primary flex flex-col items-start gap-3 rounded-xl border p-4 transition-colors"
     >
-      <div className="text-primary flex size-9 items-center justify-center rounded-lg bg-primary/10">
+      <div className="text-primary flex size-9 items-center justify-center rounded-lg border border-border-strong">
         <Icon className="size-4" />
       </div>
       <span className="text-foreground text-sm font-medium">{label}</span>
@@ -216,12 +216,11 @@ export default function Dashboard() {
 
       <ContentPanel variant="full" className="space-y-8">
         {/* Welcome banner */}
-        <Card className="glass relative overflow-hidden">
-          <div className="pointer-events-none absolute inset-0 [background:radial-gradient(90%_140%_at_0%_0%,var(--glow-primary),transparent_55%)]" />
-          <CardHeader className="relative">
+        <Card>
+          <CardHeader>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-4">
-                <div className="glow-teal-subtle text-primary ring-primary/30 flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold ring-1">
+                <div className="text-primary flex size-14 shrink-0 items-center justify-center rounded-full border border-border-strong text-xl font-semibold">
                   {initials}
                 </div>
                 <div>
@@ -236,7 +235,7 @@ export default function Dashboard() {
                   <Sparkles className="size-3" />
                   {plan.name}
                 </Badge>
-                <p className="text-muted-foreground rounded-full border border-border px-3 py-1.5 text-xs">
+                <p className="text-muted-foreground rounded-4xl border border-border px-3 py-1.5 text-xs">
                   {formattedDate}
                 </p>
               </div>
@@ -359,10 +358,10 @@ export default function Dashboard() {
         </div>
 
         {/* Your plan */}
-        <Card className="glass">
+        <Card>
           <CardContent className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
-              <div className="text-primary flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+              <div className="text-primary flex size-11 shrink-0 items-center justify-center rounded-lg border border-border-strong">
                 <CreditCard className="size-5" />
               </div>
               <div>

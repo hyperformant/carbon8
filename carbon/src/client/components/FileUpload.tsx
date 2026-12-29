@@ -154,7 +154,7 @@ export function FileUpload({
       onClick={() => inputRef.current?.click()}
       className={cn(
         'flex w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 transition-colors',
-        dragOver ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50',
+        dragOver ? 'border-primary' : 'border-input hover:border-primary',
         className
       )}
     >
@@ -215,7 +215,7 @@ export function AvatarUpload({
     <div className="flex items-center gap-4">
       <div
         className={cn(
-          'relative overflow-hidden rounded-full bg-muted flex items-center justify-center',
+          'relative overflow-hidden rounded-full border border-border-strong flex items-center justify-center',
           sizeClass
         )}
       >

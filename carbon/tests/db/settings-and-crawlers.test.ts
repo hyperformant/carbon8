@@ -117,7 +117,7 @@ describe.skipIf(!dbTestsEnabled)('settings, theme, setup, crawlers, stats on Pos
     await adminDb.delete(appSettings).where(eq(appSettings.key, 'app_theme'));
     const primary = '#112233';
     const accent = '#445566';
-    const radius = '1rem';
+    const radius = '16px';
     const smoothScrollEnabled = false;
     for (const [changes, theme] of [
       [{ primary, warning: null }, { primary }],

@@ -12,6 +12,7 @@ import { FormError } from '@/components/auth/FormError';
 import { PasskeySettings } from '@/components/auth/PasskeySettings';
 import { TwoFactorCodeForm } from '@/components/auth/TwoFactorCodeForm';
 import { PageHeader } from '@/components/PageHeader';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -126,23 +127,17 @@ export default function Security() {
 
       <ContentPanel variant="narrow">
         {setupRequired && !hasMfaEnabled && (
-          <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg">
-            <div className="flex items-start gap-3">
-              <ShieldOff className="size-5 text-amber-600 dark:text-amber-500 mt-0.5" />
-              <div>
-                <p className="font-medium text-amber-800 dark:text-amber-200">
-                  {t('security.mfaRequired')}
-                </p>
-                <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
-                  {t(
-                    isSuperAdmin
-                      ? 'security.mfaRequiredAdminDescription'
-                      : 'security.mfaRequiredDescription'
-                  )}
-                </p>
-              </div>
-            </div>
-          </div>
+          <Alert variant="warning" role="status">
+            <ShieldOff />
+            <AlertTitle>{t('security.mfaRequired')}</AlertTitle>
+            <AlertDescription>
+              {t(
+                isSuperAdmin
+                  ? 'security.mfaRequiredAdminDescription'
+                  : 'security.mfaRequiredDescription'
+              )}
+            </AlertDescription>
+          </Alert>
         )}
 
         {error && !confirming && !setup && <FormError>{error}</FormError>}
@@ -170,12 +165,10 @@ export default function Security() {
           {(hasMfaEnabled || mfaRequired) && (
             <CardContent className="space-y-4">
               {hasMfaEnabled && (
-                <div className="flex items-center gap-3 p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg">
-                  <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-500 shrink-0" />
-                  <p className="text-sm text-emerald-700 dark:text-emerald-300">
-                    {t('security.mfaEnabledDescription')}
-                  </p>
-                </div>
+                <Alert variant="success" role="status">
+                  <ShieldCheck />
+                  <AlertTitle>{t('security.mfaEnabledDescription')}</AlertTitle>
+                </Alert>
               )}
               {mfaRequired && (
                 <p className="text-sm text-muted-foreground">{t('security.mfaRequiredByOrg')}</p>
@@ -202,9 +195,7 @@ export default function Security() {
           </DialogHeader>
 
           {confirming === 'disable' && mfaRequired && (
-            <div className="p-3 text-sm text-amber-700 bg-amber-50 dark:bg-amber-950/30 dark:text-amber-300 rounded-lg">
-              {t('security.disableMfaWarning')}
-            </div>
+            <Alert variant="warning">{t('security.disableMfaWarning')}</Alert>
           )}
 
           <form
@@ -274,7 +265,7 @@ export default function Security() {
                 <p className="text-sm text-muted-foreground text-center">
                   {t('security.cantScan')}
                 </p>
-                <code className="block text-center text-sm bg-muted p-2 rounded font-mono break-all">
+                <code className="block text-center text-sm bg-muted p-2 rounded-md font-mono break-all">
                   {totpSecret(setup.totpURI)}
                 </code>
               </div>
@@ -287,7 +278,7 @@ export default function Security() {
                   </p>
                   <ul
                     aria-label={t('security.backupCodes')}
-                    className="grid grid-cols-2 gap-1 bg-muted p-3 rounded font-mono text-sm"
+                    className="grid grid-cols-2 gap-1 bg-muted p-3 rounded-md font-mono text-sm"
                   >
                     {setup.backupCodes.map((code) => (
                       <li key={code}>{code}</li>

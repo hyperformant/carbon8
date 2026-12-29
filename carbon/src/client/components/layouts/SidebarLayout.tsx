@@ -9,7 +9,7 @@ export function SidebarLayout({ banner }: { banner?: ReactNode }) {
   const { pathname } = useLocation();
 
   return (
-    <SidebarProvider>
+    <SidebarProvider data-app>
       <AppSidebar />
       <SidebarInset>
         {banner}

@@ -8,6 +8,7 @@ import {
 } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -23,7 +24,6 @@ import {
   useServicesStatus,
 } from '@/hooks/api/useServicesStatus';
 import { apiFetch } from '@/lib/api';
-import { cn } from '@/lib/utils';
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || '0.1.0';
 
@@ -52,20 +52,11 @@ function StatusIcon({ status }: { status: ServiceStatus['status'] }) {
   }
 }
 
-function StatusBadge({ status }: { status: ServiceStatus['status'] }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
-        status === 'healthy' && 'bg-success/10 text-success',
-        status === 'unhealthy' && 'bg-destructive/10 text-destructive',
-        status === 'unknown' && 'bg-warning/10 text-warning'
-      )}
-    >
-      {status}
-    </span>
-  );
-}
+const STATUS_BADGE = {
+  healthy: 'success',
+  unhealthy: 'destructive',
+  unknown: 'warning',
+} as const;
 
 export function ServicesStatus() {
   const queryClient = useQueryClient();
@@ -235,7 +226,9 @@ export function ServicesStatus() {
                   ) : service.error ? (
                     <span className="text-xs text-destructive">{service.error}</span>
                   ) : null}
-                  {isRestarting ? null : <StatusBadge status={service.status} />}
+                  {isRestarting ? null : (
+                    <Badge variant={STATUS_BADGE[service.status]}>{service.status}</Badge>
+                  )}
                   {service.restartable ? (
                     <Button
                       variant="ghost"

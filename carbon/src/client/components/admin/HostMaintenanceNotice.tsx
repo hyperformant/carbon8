@@ -18,7 +18,7 @@ export function HostMaintenanceNotice() {
   // A failed read must not look like "nothing due".
   if (isError) {
     return (
-      <p className="p-4 pb-0 text-sm text-muted-foreground">
+      <p className="px-4 pt-4 text-sm text-muted-foreground md:px-8">
         {t('admin.hostMaintenance.unavailable')}
       </p>
     );
@@ -33,7 +33,7 @@ export function HostMaintenanceNotice() {
   const command = `carbon8 update ${data.envName ?? '<your environment>'}`;
 
   return (
-    <div className="flex flex-col gap-3 p-4 pb-0">
+    <div className="flex flex-col gap-3 px-4 pt-4 md:px-8">
       {due.length > 0 && (
         <Alert>
           <IconAlertTriangle />

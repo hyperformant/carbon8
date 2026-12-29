@@ -109,7 +109,7 @@ export function TwoFactorCodeForm({
         <button
           type="button"
           onClick={switchKind}
-          className="w-full text-center text-sm text-primary hover:underline cursor-pointer"
+          className="relative tap-area w-full text-center text-sm text-primary hover:underline cursor-pointer"
         >
           {kind === 'totp' ? t('auth.mfa.useBackupCode') : t('auth.mfa.useAuthenticator')}
         </button>

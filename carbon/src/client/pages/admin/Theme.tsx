@@ -48,7 +48,7 @@ export default function AdminTheme() {
   };
 
   const radiusLabel = (radius: string) => {
-    if (radius === '0rem') return t('theme.radiusSharp');
+    if (radius === '0px') return t('theme.radiusSharp');
     if (radius === THEME_DEFAULTS.radius) return t('theme.radiusDefault', { radius });
     return radius;
   };
@@ -96,7 +96,7 @@ export default function AdminTheme() {
                   <button
                     type="button"
                     onClick={() => setTheme(isDark ? 'light' : 'dark')}
-                    className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    className="relative tap-area flex items-center gap-2 rounded-4xl border border-border-strong px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
                     {isDark ? (
                       <>
@@ -122,12 +122,12 @@ export default function AdminTheme() {
                       aria-pressed={isActive}
                       onClick={() => selectColor(key)}
                       className={cn(
-                        'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-accent/50',
-                        isActive && 'bg-accent ring-1 ring-primary'
+                        'flex w-full items-center gap-3 rounded-md px-3 py-2 pointer-coarse:min-h-11 text-left text-sm transition-colors hover:bg-accent',
+                        isActive && 'ring-1 ring-primary'
                       )}
                     >
                       <div
-                        className="size-4 shrink-0 rounded border border-border"
+                        className="size-4 shrink-0 rounded-[calc(var(--radius)*0.4)] border border-border-strong"
                         style={{ backgroundColor: theme[key] }}
                       />
                       <span className="flex-1 font-medium">{t(`theme.colorSlots.${key}`)}</span>
@@ -217,9 +217,9 @@ export default function AdminTheme() {
                 <CardContent className="space-y-6">
                   {/* Color swatch + hex input + native picker */}
                   <div className="flex items-center gap-3">
-                    <div className="relative size-10 shrink-0">
+                    <div className="relative size-9 pointer-coarse:size-11 shrink-0 rounded-md has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
                       <div
-                        className="size-full rounded border border-border"
+                        className="size-full rounded-md border border-border-strong"
                         style={{ backgroundColor: theme[selected] }}
                       />
                       <input
@@ -235,7 +235,7 @@ export default function AdminTheme() {
                       value={hexInput}
                       onChange={(e) => pickColor(e.target.value)}
                       placeholder="#000000"
-                      className="font-mono text-sm"
+                      className="font-mono"
                     />
                   </div>
 
@@ -244,11 +244,11 @@ export default function AdminTheme() {
                     <h3 className="mb-3 text-sm font-semibold">{t('theme.tailwindColors')}</h3>
                     <div className="space-y-2">
                       {TAILWIND_COLORS.map((family) => (
-                        <div key={family.name} className="flex items-center gap-1.5">
-                          <span className="w-16 shrink-0 text-xs text-muted-foreground capitalize">
+                        <div key={family.name} className="flex flex-wrap items-center gap-1.5">
+                          <span className="w-16 shrink-0 text-xs text-muted-foreground capitalize pointer-coarse:w-full">
                             {family.name}
                           </span>
-                          <div className="flex gap-0.5">
+                          <div className="flex flex-wrap gap-0.5 pointer-coarse:gap-2">
                             {family.shades.map((shade) => {
                               const isSelected = theme[selected] === shade.hex;
                               return (
@@ -259,10 +259,10 @@ export default function AdminTheme() {
                                   aria-pressed={isSelected}
                                   onClick={() => pickColor(shade.hex)}
                                   className={cn(
-                                    'size-5 shrink-0 rounded-sm border transition-transform hover:scale-125',
+                                    'size-5 pointer-coarse:size-11 shrink-0 rounded-[calc(var(--radius)*0.4)] border transition-transform hover:scale-125',
                                     isSelected
                                       ? 'ring-2 ring-primary ring-offset-1 ring-offset-background border-primary'
-                                      : 'border-transparent'
+                                      : 'border-border-strong'
                                   )}
                                   style={{ backgroundColor: shade.hex }}
                                 />

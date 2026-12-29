@@ -145,12 +145,8 @@ export default function Infrastructure() {
                               key={svc.name}
                               className={cn(
                                 'flex items-center gap-2 rounded-md border px-3 py-2 text-sm',
-                                svc.status?.status === 'healthy' &&
-                                  'border-success/20 bg-success/5',
-                                svc.status?.status === 'unhealthy' &&
-                                  'border-destructive/20 bg-destructive/5',
-                                svc.status?.status === 'unknown' &&
-                                  'border-warning/20 bg-warning/5',
+                                svc.status?.status === 'unhealthy' && 'border-destructive',
+                                svc.status?.status === 'unknown' && 'border-warning',
                                 !svc.status && 'border-border/50 opacity-40'
                               )}
                             >

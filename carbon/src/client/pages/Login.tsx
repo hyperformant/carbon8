@@ -6,6 +6,7 @@ import { syncAdminCookie, useAuth } from '../components/auth/AuthProvider';
 import { FormError } from '../components/auth/FormError';
 import { PasskeyButton } from '../components/auth/PasskeyButton';
 import { Turnstile } from '../components/auth/Turnstile';
+import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -236,7 +237,7 @@ export default function Login() {
             <button
               type="button"
               onClick={() => setShowMagicLink(false)}
-              className="w-full text-center text-sm text-primary hover:underline"
+              className="relative tap-area w-full text-center text-sm text-primary hover:underline"
             >
               {t('auth.passwordInstead')}
             </button>
@@ -244,11 +245,7 @@ export default function Login() {
         ) : (
           <>
             <form onSubmit={handleSubmit} className="space-y-4">
-              {notice && !error && (
-                <div role="status" className="p-3 text-sm bg-muted rounded-lg">
-                  {notice}
-                </div>
-              )}
+              {notice && !error && <Alert role="status">{notice}</Alert>}
               {error && <FormError>{error}</FormError>}
 
               {signingUp && (
@@ -286,7 +283,7 @@ export default function Login() {
                   <button
                     type="button"
                     onClick={() => setShowMagicLink(true)}
-                    className="text-sm text-primary hover:underline cursor-pointer"
+                    className="relative tap-area text-sm text-primary hover:underline cursor-pointer"
                   >
                     {t('auth.signInWithMagicLink')}
                   </button>
@@ -294,7 +291,7 @@ export default function Login() {
                 {!signingUp && (
                   <Link
                     to="/forgot-password"
-                    className="text-sm text-primary hover:underline ml-auto"
+                    className="relative tap-area text-sm text-primary hover:underline ml-auto"
                   >
                     {t('auth.forgotPassword')}
                   </Link>
@@ -362,7 +359,7 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => navigate(signingUp ? '/login' : '/signup')}
-                  className="text-primary hover:underline font-medium cursor-pointer"
+                  className="relative tap-area text-primary hover:underline font-medium cursor-pointer"
                 >
                   {signingUp ? t('auth.signIn') : t('nav.signUp')}
                 </button>

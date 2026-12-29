@@ -16,7 +16,7 @@ function MiniSparkline({ data }: { data: WeeklyCount[] }) {
   return (
     <ChartContainer
       config={{ count: { label: 'Signups', color: 'var(--chart-1)' } }}
-      className="h-16 w-full aspect-auto [&_.recharts-area-curve]:[filter:drop-shadow(0_0_5px_var(--glow-primary))]"
+      className="h-16 w-full aspect-auto"
     >
       <AreaChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
         <defs>
@@ -63,13 +63,13 @@ export function KpiCard({
   sparklineData,
 }: KpiCardProps) {
   return (
-    <Card className="glass relative overflow-hidden">
+    <Card className="relative overflow-hidden">
       <CardHeader className="relative z-10 pb-1">
         <div className="flex items-center justify-between">
           <CardDescription className="text-sm font-medium tracking-wide uppercase">
             {label}
           </CardDescription>
-          <div className="text-muted-foreground flex size-8 items-center justify-center rounded-md bg-muted">
+          <div className="text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md border border-border-strong">
             <Icon className="size-4" />
           </div>
         </div>

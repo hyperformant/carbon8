@@ -102,10 +102,10 @@
   border-color: transparent !important;
 }
 
-/* ── Soften horizontal section dividers ── */
+/* ── Section dividers ── */
 .scalar-wrapper .section-accordion-content,
 .scalar-wrapper .section-accordion-transparent {
-  border-color: oklch(0.33 0.025 195 / 0.2) !important;
+  border-color: var(--border) !important;
 }
 
 /* ── Remove top spacing on Scalar root container ── */
@@ -114,35 +114,17 @@
   margin-top: 0 !important;
 }
 
-/* ── Ask AI overlay: match app modal backdrop ── */
-.scalar-wrapper .agent-scalar-overlay {
-  background: oklch(0 0 0 / 0.8) !important;
-  backdrop-filter: blur(4px) !important;
-  -webkit-backdrop-filter: blur(4px) !important;
-}
-
-/* ── Ask AI drawer panel: match app card/dialog styles ── */
-.scalar-wrapper .agent-scalar {
-  background: oklch(0.28 0.04 255 / 0.5) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  border-radius: var(--radius-card) !important;
-  box-shadow: 0 0 0 1px oklch(0.33 0.025 195) !important;
-  margin: 1rem !important;
-}
-
 /* ── Search / command palette modal ── */
 /* Scalar's commandmenu is position:fixed but has no z-index, so it renders
    behind the app Nav (z-50). Lift both the overlay and the panel above it. */
 .scalar-wrapper .commandmenu-overlay {
   z-index: 60 !important;
-  background: oklch(0 0 0 / 0.6) !important;
-  backdrop-filter: blur(4px) !important;
-  -webkit-backdrop-filter: blur(4px) !important;
+  background: var(--overlay) !important;
 }
 .scalar-wrapper .commandmenu {
   z-index: 61 !important;
-  border: 1px solid oklch(0.33 0.025 195 / 0.6) !important;
+  border: 1px solid var(--border-strong) !important;
+  box-shadow: none !important;
 }
 
 /* Same treatment for the generic scalar-modal (e.g. API client) */

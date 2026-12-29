@@ -51,7 +51,7 @@ function CopyCommand({ command, className }: { command: string; className?: stri
         setTimeout(() => setCopied(false), 1300);
       }}
       className={cn(
-        'group/cmd bg-muted hover:border-primary flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 font-mono text-[11px] transition-colors',
+        'group/cmd relative tap-area hover:border-primary flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 font-mono text-[11px] transition-colors',
         className
       )}
     >
@@ -71,16 +71,15 @@ function CopyCommand({ command, className }: { command: string; className?: stri
 }
 
 /**
- * Geometry of one timeline row, all in spacing units so it scales with the root
- * font size (18px here; mixing rem-sized nodes with px columns pushed the node
- * 4.5px wider than its column and 2px right of the connector):
+ * Geometry of one timeline row, all in spacing units so node, column and
+ * connector stay aligned at any root font size:
  * - the node is `size-9` in a `--spacing(9)` column, so its centre sits at
  *   `4.5`; the connector is centred there with `-translate-x-1/2`;
  * - the title line is `5` tall (`text-sm`), so the node is pulled up by half the
  *   difference (`-mt-2`) to put its centre on the title's centre;
  * - the connector runs from this node's bottom edge (`py-2.5 - 2 + 9 = 9.5`) to
- *   the next node's top edge (`-bottom-0.5`), never behind the nodes, whose
- *   fills are translucent.
+ *   the next node's top edge (`-bottom-0.5`), never behind a node: most have
+ *   no fill.
  * Rows carry `px-2` of padding, hence `left-6.5`.
  */
 const CONNECTOR = 'top-9.5 -bottom-0.5 left-6.5 w-0.5 -translate-x-1/2';
@@ -93,32 +92,23 @@ interface StepNodeProps {
 /**
  * The step's circle carries every interaction state, so the row itself stays
  * unhighlighted:
- * - current: primary border plus a soft 4px glow (unchanged);
+ * - current: a primary outline;
  * - hovered: a faint primary ring set off from the circle by a 2px gap, a
  *   cue that the step is clickable (pure CSS: hovering anywhere on the row
  *   hovers the step button's overlay, and the button is the `group/step`);
  * - selected: the same ring at full strength, which wins over hover;
  * - keyboard focus: an outline outside the ring.
- * Ring, offset and glow are composed box-shadows; on a current step that is
- * also hovered or selected the glow widens to 8px so it shows past the ring.
  */
 function StepNode({ step, selected }: StepNodeProps) {
   return (
     <span
       data-selected={selected || undefined}
       className={cn(
-        'relative z-10 -mt-2 flex size-9 shrink-0 items-center justify-center rounded-full border-2 bg-muted transition-shadow',
-        'ring-offset-card outline-ring group-focus-visible/step:outline-2 group-focus-visible/step:outline-offset-[6px]',
-        // `text-background` is transparent in this theme (the canvas shows
-        // through), which hid the check, so done nodes use primary-foreground.
-        step.done && 'border-success bg-success text-primary-foreground',
-        step.current && 'border-primary text-primary shadow-[0_0_0_4px_var(--glow-primary)]',
-        // A ring would cover the 4px glow, so push the glow out past it.
-        step.current &&
-          (selected
-            ? 'shadow-[0_0_0_8px_var(--glow-primary)]'
-            : 'group-hover/step:shadow-[0_0_0_8px_var(--glow-primary)]'),
-        !step.done && !step.current && 'border-border text-muted-foreground',
+        'relative z-10 -mt-2 flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-shadow',
+        'ring-offset-background outline-ring group-focus-visible/step:outline-2 group-focus-visible/step:outline-offset-[6px]',
+        step.done && 'border-success bg-success text-success-foreground',
+        step.current && 'border-primary text-primary',
+        !step.done && !step.current && 'border-border-strong text-muted-foreground',
         selected
           ? 'ring-primary ring-2 ring-offset-2'
           : 'group-hover/step:ring-primary/45 group-hover/step:ring-2 group-hover/step:ring-offset-2'
@@ -129,7 +119,7 @@ function StepNode({ step, selected }: StepNodeProps) {
       ) : step.launch ? (
         <IconRocket className="size-4" />
       ) : step.current ? (
-        <span className="bg-primary size-3 rounded-full shadow-[0_0_8px_var(--primary)]" />
+        <span className="bg-primary size-3 rounded-full" />
       ) : (
         <span className="size-2 rounded-full bg-current opacity-45" />
       )}
@@ -158,7 +148,11 @@ function TimelineStep({ step, isLast, selected, onSelect }: TimelineStepProps) {
       {!isLast && (
         <span
           aria-hidden="true"
-          className={cn('absolute z-0 rounded', CONNECTOR, step.done ? 'bg-primary' : 'bg-border')}
+          className={cn(
+            'absolute z-0 rounded-full',
+            CONNECTOR,
+            step.done ? 'bg-primary' : 'bg-border'
+          )}
         />
       )}
       <button
@@ -205,7 +199,7 @@ function TimelineStep({ step, isLast, selected, onSelect }: TimelineStepProps) {
             <span className="text-success text-xs">✓ Done</span>
           )
         ) : partner ? (
-          <span className="text-foreground flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs">
+          <span className="text-foreground flex items-center gap-1.5 rounded-4xl border border-border px-2.5 py-1 text-xs">
             <span className="text-muted-foreground text-[10px] tracking-wide uppercase">Rec</span>
             {partner.name}
           </span>
@@ -256,7 +250,7 @@ function Spotlight({
       id="setup-spotlight"
       aria-live="polite"
       aria-label={`${step.label} setup`}
-      className="border-border/80 relative self-start rounded-2xl border bg-[linear-gradient(160deg,var(--glow-primary),transparent_60%)] p-5"
+      className="relative self-start rounded-2xl border p-5"
     >
       <div
         data-testid="spotlight-eyebrow"
@@ -268,7 +262,7 @@ function Spotlight({
         {spotlightEyebrow(step, total)}
       </div>
       <div className="mt-3 flex items-center gap-3">
-        <div className="bg-primary/15 text-primary flex size-11 items-center justify-center rounded-xl">
+        <div className="text-primary flex size-11 items-center justify-center rounded-xl border border-border-strong">
           <Icon className="size-5" />
         </div>
         <h3 className="text-lg font-bold tracking-tight">{step.label}</h3>
@@ -283,13 +277,13 @@ function Spotlight({
           <RadioGroup
             value={provider}
             onValueChange={(v) => setProvider(String(v))}
-            className="gap-2"
+            className="gap-2 pointer-coarse:gap-2"
           >
             {integrations.map((int) => (
               <label
                 key={int.id}
                 htmlFor={`int-${int.id}`}
-                className="border-input has-[[data-checked]]:border-ring has-[[data-checked]]:bg-accent flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors"
+                className="border-border-strong has-[[data-checked]]:border-primary has-[[data-checked]]:ring-1 has-[[data-checked]]:ring-primary flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors"
               >
                 <span
                   className="flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold"
@@ -303,7 +297,7 @@ function Spotlight({
                     {int.isPartner && (
                       <Badge
                         variant="outline"
-                        className="text-primary border-primary h-4 px-1.5 text-[9px] tracking-wide uppercase"
+                        className="text-primary border-primary h-4 px-1.5 text-[9.5px] tracking-wide uppercase"
                       >
                         Partner
                       </Badge>
@@ -359,7 +353,7 @@ export function SetupProgress() {
 
   if (isLoading) {
     return (
-      <Card className="glass">
+      <Card>
         <CardHeader>
           <Skeleton className="h-5 w-40 rounded-md" />
           <Skeleton className="mt-3 h-2 w-full rounded-full" />
@@ -377,9 +371,8 @@ export function SetupProgress() {
   const spotlightStep = progress.steps.find((s) => s.id === activeId) ?? progress.steps[0];
 
   return (
-    <Card className="glass relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 [background:radial-gradient(80%_120%_at_100%_0%,var(--glow-primary),transparent_55%)]" />
-      <CardHeader className="relative">
+    <Card>
+      <CardHeader>
         <div className="flex items-start justify-between gap-4">
           <div>
             <CardDescription className="text-xs font-medium tracking-wide uppercase">
@@ -406,21 +399,20 @@ export function SetupProgress() {
             </div>
           </div>
         </div>
-        <div className="bg-muted mt-3 h-2 w-full overflow-hidden rounded-full">
+        <div className="ring-border-strong mt-3 h-2 w-full overflow-hidden rounded-full ring-1 ring-inset">
           <div
+            data-slot="progress-indicator"
             className={cn(
               'h-full rounded-full transition-all duration-500',
-              progress.complete
-                ? 'bg-success'
-                : 'bg-[linear-gradient(90deg,var(--success),var(--primary))]'
+              progress.complete ? 'bg-success' : 'bg-primary'
             )}
             style={{ width: `${progress.percent}%` }}
           />
         </div>
       </CardHeader>
 
-      <CardContent className="relative">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_366px] lg:gap-8">
+      <CardContent>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_366px] lg:gap-8">
           <div className="-mx-2">
             {progress.steps.map((step, i) => (
               <TimelineStep

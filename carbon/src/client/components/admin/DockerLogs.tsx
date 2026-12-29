@@ -81,7 +81,7 @@ function getLogLineClass(line: string): string {
     return 'text-warning';
   }
   if (lowerLine.includes('debug') || lowerLine.includes('trace')) {
-    return 'text-gray-500';
+    return 'text-muted-foreground';
   }
   return '';
 }
@@ -150,12 +150,16 @@ export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
   return (
     <>
       {/* Header with filters and actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3 shrink-0">
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
           {/* Container filter */}
           <DropdownMenu>
-            <DropdownMenuTrigger className="inline-flex items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-w-[140px]">
+            <DropdownMenuTrigger
+              render={
+                <Button variant="outline" size="sm" className="min-w-[140px] justify-between" />
+              }
+            >
               {selectedContainerName}
               <ChevronDown className="size-4" />
             </DropdownMenuTrigger>
@@ -176,7 +180,11 @@ export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
 
           {/* Time filter */}
           <DropdownMenu>
-            <DropdownMenuTrigger className="inline-flex items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-w-[140px]">
+            <DropdownMenuTrigger
+              render={
+                <Button variant="outline" size="sm" className="min-w-[140px] justify-between" />
+              }
+            >
               {selectedTimeOption?.label}
               <ChevronDown className="size-4" />
             </DropdownMenuTrigger>
@@ -191,7 +199,11 @@ export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
 
           {/* Tail filter */}
           <DropdownMenu>
-            <DropdownMenuTrigger className="inline-flex items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-w-[120px]">
+            <DropdownMenuTrigger
+              render={
+                <Button variant="outline" size="sm" className="min-w-[120px] justify-between" />
+              }
+            >
               {selectedTailOption?.label}
               <ChevronDown className="size-4" />
             </DropdownMenuTrigger>
@@ -206,7 +218,7 @@ export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
 
           {/* Auto-scroll toggle */}
           <Button
-            variant={autoScroll ? 'secondary' : 'outline'}
+            variant={autoScroll ? 'default' : 'outline'}
             size="sm"
             onClick={() => setAutoScroll(!autoScroll)}
           >
@@ -230,15 +242,15 @@ export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
 
       {/* Terminal section - fills remaining space */}
       {isLoading ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border bg-zinc-950">
+        <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border">
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
         </div>
       ) : error || (logsData && !logsData.success) ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 rounded-lg border bg-zinc-950 text-center">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 rounded-lg border text-center">
           <AlertCircle className="size-8 text-destructive" />
           <div>
-            <p className="font-medium text-zinc-200">Failed to load logs</p>
-            <p className="text-sm text-zinc-400">
+            <p className="font-medium">Failed to load logs</p>
+            <p className="text-sm text-muted-foreground">
               {logsData?.error || 'Could not connect to Docker'}
             </p>
           </div>
@@ -248,12 +260,12 @@ export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
           </Button>
         </div>
       ) : logs.length === 0 ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg border bg-zinc-950 text-center">
-          <Terminal className="size-8 text-zinc-500" />
-          <p className="text-zinc-400">No logs found for the selected filters</p>
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg border text-center">
+          <Terminal className="size-8 text-muted-foreground" />
+          <p className="text-muted-foreground">No logs found for the selected filters</p>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-auto rounded-lg border bg-zinc-950 p-4 font-mono text-xs">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-auto rounded-lg border p-4 font-mono text-xs">
           <div>
             {logs.map((line, index) => {
               const { container, content } = parseLogLine(line);
@@ -261,7 +273,7 @@ export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
               return (
                 <div key={lineKey} className={cn('whitespace-pre', getLogLineClass(line))}>
                   {container && <span className="mr-2 text-info">[{container}]</span>}
-                  <span className="text-zinc-300">{content}</span>
+                  {content}
                 </div>
               );
             })}

@@ -65,7 +65,7 @@ describe('PATCH /admin/theme', () => {
         destructive: '#334455',
         warning: '#445566',
         success: '#556677',
-        radius: '1rem',
+        radius: '16px',
         smoothScrollEnabled: false,
         smoothScrollIntensity: 35,
       },
@@ -97,7 +97,7 @@ describe('PATCH /admin/theme', () => {
     ['SECURITY: a breakout after a valid color', { primary: '#112233; } body { display: none } .x {' }],
     ['SECURITY: a line break after a valid color', { primary: '#112233\n' }],
     ['SECURITY: a string that is no color (url / expression)', { warning: 'url(javascript:alert(1))' }],
-    ['SECURITY: a radius that smuggles declarations', { radius: '1rem; } :root { --primary: red' }],
+    ['SECURITY: a radius that smuggles declarations', { radius: '16px; } :root { --primary: red' }],
     ['a color function', { primary: 'rgb(12, 34, 56)' }],
     ['a color with three digits', { primary: '#123' }],
     ['a color with transparency', { primary: '#11223344' }],
@@ -162,7 +162,7 @@ describe('GET /api/theme', () => {
   });
 
   it('is the saved theme as CSS', async () => {
-    const theme = { primary: '#f97316', radius: '1rem' };
+    const theme = { primary: '#f97316', radius: '16px' };
     db.read.mockReturnValue(saved(theme));
     const res = await (await startServer(null, null)).css();
     const text = await res.text();
@@ -175,7 +175,7 @@ describe('GET /api/theme', () => {
       saved({
         primary: '#112233;} body{background:url(//evil)} x{',
         accent: 'red',
-        radius: '1rem;} html{--primary:red',
+        radius: '16px;} html{--primary:red',
         destructive: '#ef4444',
         'x{}body': '#112233',
       })

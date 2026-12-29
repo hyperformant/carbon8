@@ -174,7 +174,7 @@ export function StackSection() {
                 transition={{ duration: 0.4, delay: i * 0.08 }}
               >
                 <div
-                  className="rounded-xl border border-border/60 border-l-2 bg-muted/40 p-4 dark:border-white/[0.06] dark:bg-white/[0.02]"
+                  className="rounded-xl border border-l-2 p-4"
                   style={{ borderLeftColor: depthColor(i, LAYERS.length) }}
                 >
                   <div

@@ -48,7 +48,7 @@ function formatDate(dateString: string): string {
 function StatusBadge({ status }: { status: string }) {
   if (status === 'succeeded') {
     return (
-      <Badge variant="secondary" className="gap-1">
+      <Badge variant="success" className="gap-1">
         <CheckCircle className="size-3" />
         Success
       </Badge>

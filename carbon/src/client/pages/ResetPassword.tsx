@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AuthCardLayout, AuthLinkButton } from '../components/auth/AuthCardLayout';
 import { FormError } from '../components/auth/FormError';
+import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -84,9 +85,9 @@ export default function ResetPassword() {
       </CardHeader>
       <CardContent className="space-y-6">
         {success ? (
-          <div className="p-3 text-sm text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 dark:text-emerald-400 rounded-lg">
+          <Alert variant="success" role="status">
             {t('auth.reset.successDetail')}
-          </div>
+          </Alert>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && <FormError>{error}</FormError>}

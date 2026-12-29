@@ -10,10 +10,10 @@
 @import "./shadcn-tailwind.css";
 @import "./launch-ui.css";
 
-/* Base font size - increase for larger UI (default is 16px) */
+/* Every size follows this one: 18px, or more where a person set larger text in the browser. */
 html {
   position: relative;
-  font-size: 18px;
+  font-size: 112.5%;
   scroll-padding-top: 5rem;
   scrollbar-gutter: stable;
   /* Guard against horizontal overflow from full-bleed decorative glows/orbs.
@@ -33,180 +33,147 @@ body {
 
 @custom-variant dark (&:is(.dark *));
 
-/* Theme: Refined Depth (dark) / Light Glass (light) */
-/* Primary: Teal, Secondary Accent: Magenta. Single interactive accent,
-   semantic colors reserved for status, glass applied selectively (.glass) */
+/* The page is plain white or black. What stands out on it is an outline or a flat
+   panel in a strong color (PANELS, below): no shadow, blur, glow, gradient text or
+   pale fill, and never two nearly equal surfaces on top of each other.
+   `:root` is the light theme, `.dark` what differs in the dark one. A super admin
+   changes the brand colors on /admin/theme without a deploy: themeCss in
+   src/shared/theme.ts then writes the same variables over these. */
 /* Typography: Noto Sans (body + display), JetBrains Mono (code/data) */
 
 :root {
   /* ============================================
      CUSTOMIZE YOUR BRAND - Edit these values
+     (or pick one color on /admin/theme, which works out the rest)
      ============================================ */
-  --primary: oklch(0.52 0.124 192);          /* Brand primary (deep teal, AA on light surfaces) */
-  --primary-dim: oklch(0.42 0.1 192);        /* Dimmed variant */
-  --primary-foreground: oklch(0.99 0.005 192);
-  --secondary-accent: oklch(0.47 0.2 350);   /* Brand accent (magenta) */
-  --secondary-accent-foreground: oklch(0.99 0 0);
-  --destructive: oklch(0.5 0.21 3.958);
+  --primary: oklch(0.495 0.124 192);         /* Links, marks, switches, what is selected */
+  --primary-foreground: #fff;                /* Text on it */
+  --button: oklch(0.82 0.14 192);            /* Filled buttons, the same in both themes */
+  --button-foreground: #041012;
+  --button-hover: var(--panel-brand-to);
+  --button-line: var(--panel-brand-line);    /* Only on a color close to the page's */
+  --secondary-accent: #ad1276;               /* Second brand color: small marks, chart lines */
+  --secondary-accent-foreground: #fff;
+  --destructive: oklch(0.55 0.21 30);
+  --destructive-foreground: #fff;
+  --warning: oklch(0.53 0.12 75);
+  --warning-foreground: #fff;
+  --success: oklch(0.41 0.095 178);
+  --success-foreground: #fff;
   --info: var(--primary);
-  --warning: oklch(0.62 0.13 75);
-  --success: oklch(0.5 0.12 181);
-  --radius: 0.625rem;                        /* Border radius base */
-  --radius-card: var(--radius-xl);           /* Cards, dialogs, panels */
+  --radius: 10px;                            /* Every corner is a multiple of it */
 
-  /* Glow effects (derived from brand colors) */
-  --glow-primary: oklch(0.52 0.124 192 / 0.12);
-  --glow-accent: oklch(0.47 0.2 350 / 0.1);
-
-  /* Canvas - flat pale cool + faint ambient wash. Keep both gradient stops on
-     --canvas: the translucent sidebar floats over the body canvas, and any
-     vertical gradient shows up as a luminance step at the sidebar seam. */
-  --canvas: oklch(0.985 0.005 220);
-  --gradient-start: var(--canvas);
-  --gradient-end: var(--canvas);
-  --canvas-wash: oklch(0.52 0.124 192 / 0.05);
+  /* The two brand panels: gradient, text, second text, icons. Same in both themes.
+     A color close to the page's needs a line around it too: var(--input). */
+  --panel-brand-line: transparent;
+  --panel-accent-line: transparent;
+  --panel-brand-from: oklch(0.825 0.135 189);
+  --panel-brand-to: oklch(0.765 0.13 194);
+  --panel-brand-text: oklch(0.17 0.035 198);
+  --panel-brand-muted: oklch(0.27 0.05 198);
+  --panel-brand-mark: oklch(0.4 0.085 198);
+  --panel-accent-from: oklch(0.745 0.185 351);
+  --panel-accent-to: oklch(0.7 0.21 350);
+  --panel-accent-text: oklch(0.17 0.05 352);
+  --panel-accent-muted: oklch(0.27 0.072 352);
+  --panel-accent-mark: oklch(0.4 0.12 352);
+  /* Primary on the panels that are dark in both themes. */
+  --primary-on-dark: oklch(0.82 0.14 192);
+  --primary-on-dark-foreground: #041012;
 
   /* ============================================
-     SURFACE COLORS - Rarely need customization
+     SURFACES AND LINES - Rarely need customization
+     A line or neutral panel has a trace of the brand color: its chroma times --tint,
+     in --hue. themeCss sets both for an owner's Primary (a gray one has no tint).
      ============================================ */
-  /* Transparent background to show canvas (both modes) */
-  --background: transparent;
-  --foreground: oklch(0.17 0.025 250);
+  --background: #fff;
+  --foreground: #0a1214;
+  --muted-foreground: #4c5a5d;               /* Second text */
+  --card: transparent;                       /* Cards are outlined, not filled */
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --overlay: rgb(0 0 0 / 0.45);              /* Behind dialogs, sheets and drawers */
 
-  /* Standard cards - quiet near-opaque surfaces (glass is opt-in via .glass) */
-  --card: oklch(0.995 0.004 210 / 0.92);
-  --card-foreground: oklch(0.17 0.025 250);
+  /* Fills: hover, and loading placeholders, code and inner boxes */
+  --accent: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --accent-foreground: var(--foreground);
+  --secondary: var(--accent);
+  --secondary-foreground: var(--foreground);
+  --muted: rgb(8 38 42 / 0.045);
 
-  /* Glass surfaces - alpha gradient. No white edge-light in light mode (a
-     white highlight is invisible on the near-white canvas); the top edge
-     uses the same hairline as the other three. */
-  --glass-from: oklch(1 0 0 / 0.78);
-  --glass-to: oklch(0.97 0.01 215 / 0.58);
-  --glass-edge: oklch(0.45 0.03 230 / 0.22);
-
-  /* Popovers/dropdowns - SOLID (float over arbitrary content) */
-  --popover: oklch(0.99 0.004 210);
-  --popover-foreground: oklch(0.17 0.025 250);
-
-  --secondary: oklch(0.93 0.012 220 / 0.8);
-  --secondary-foreground: oklch(0.25 0.025 245);
-
-  --muted: oklch(0.94 0.01 220 / 0.7);
-  --muted-foreground: oklch(0.44 0.025 240);
-
-  /* Accent - subtle primary tint for hover states */
-  --accent: oklch(0.52 0.124 192 / 0.1);
-  --accent-foreground: oklch(0.3 0.08 192);
-
-  /* Hairline borders - strong enough to survive the flat canvas (card fill
-     and canvas are near-identical whites; the hairline is the only edge) */
-  --border: oklch(0.45 0.03 230 / 0.22);
-  --input: oklch(0.5 0.03 230 / 0.3);
+  /* Lines, by job: a card or a divider; a label, a track or an outline button; a
+     field you type into or tick, whose line shows where to click (contrast 3). */
+  --border: oklch(0.249 calc(0.036 * var(--tint, 1)) var(--hue, 207) / 0.13);
+  --border-strong: oklch(0.253 calc(0.04 * var(--tint, 1)) var(--hue, 200) / 0.28);
+  --input: oklch(0.253 calc(0.04 * var(--tint, 1)) var(--hue, 200) / 0.5);
   --ring: var(--primary);
 
-  /* Elevation shadows - tight and close; big bottom-biased blurs read as
-     detached blobs in the gaps between cards on the flat canvas */
-  --shadow-card: 0 1px 2px oklch(0.3 0.04 240 / 0.06), 0 6px 20px -8px oklch(0.3 0.05 240 / 0.1);
-  --shadow-pop: 0 4px 12px oklch(0.3 0.04 240 / 0.08), 0 16px 40px -12px oklch(0.3 0.05 240 / 0.18);
+  /* Clear glass (.glass) is only the line here. A panel makes it a light sheet. */
+  --glass: transparent;
+  --glass-top: var(--border);
+  --glass-edge: var(--border);
+  --panel-mark: var(--primary);
 
-  /* Chart colors - brand pair first, then supporting hues */
-  --chart-1: var(--primary);
+  /* Charts: the brand pair first. Every one reaches contrast 3 on the page. */
+  --chart-1: oklch(0.62 0.115 192);
   --chart-2: var(--secondary-accent);
-  --chart-3: oklch(0.5 0.17 275);
-  --chart-4: oklch(0.62 0.13 75);
-  --chart-5: oklch(0.54 0.11 155);
+  --chart-3: oklch(0.33 calc(0.055 * var(--tint, 1)) var(--hue, 195));
+  --chart-4: var(--secondary-accent);
+  --chart-5: oklch(0.62 calc(0.02 * var(--tint, 1)) var(--hue, 200));
 
-  /* Sidebar - light glass rail */
-  --sidebar: oklch(0.975 0.007 212 / 0.55);
-  --sidebar-foreground: oklch(0.22 0.025 248);
+  /* Sidebar: the page itself, behind a line */
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.52 0.124 192 / 0.12);
-  --sidebar-accent-foreground: oklch(0.3 0.08 192);
-  --sidebar-border: oklch(0.45 0.03 230 / 0.12);
-  --sidebar-ring: var(--primary);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
 .dark {
-  /* Primary - bright teal on dark, brighter dim variant */
   --primary: oklch(0.82 0.14 192);
-  --primary-dim: oklch(0.65 0.12 192);
-  --primary-foreground: oklch(0.1 0.02 220);
+  --primary-foreground: #041012;
+  --secondary-accent: #f237b1;
+  --secondary-accent-foreground: #041012;
+  --destructive: oklch(0.63 0.225 30);
+  --destructive-foreground: #041012;
+  --warning: oklch(0.77 0.188 70);
+  --warning-foreground: #041012;
+  --success: oklch(0.83 0.15 168);
+  --success-foreground: #041012;
 
-  /* Secondary accent (magenta) - brighter in dark mode */
-  --secondary-accent: oklch(0.65 0.26 350);
-  --secondary-accent-foreground: oklch(0.99 0 0);
+  --background: #000;
+  --foreground: #f3f6f6;
+  --muted-foreground: #a9b3b5;
+  --overlay: rgb(0 0 0 / 0.74);
+  --muted: rgb(255 255 255 / 0.055);
 
-  /* Glow colors - restrained, focal points only */
-  --glow-primary: oklch(0.82 0.14 192 / 0.28);
-  --glow-accent: oklch(0.65 0.26 350 / 0.25);
+  --border: rgb(255 255 255 / 0.1);
+  --border-strong: oklch(0.936 calc(0.045 * var(--tint, 1)) var(--hue, 196) / 0.3);
+  --input: oklch(0.936 calc(0.045 * var(--tint, 1)) var(--hue, 196) / 0.4);
 
-  /* Canvas - pure black + faint ambient wash */
-  --canvas: oklch(0 0 0);
-  --gradient-start: var(--canvas);
-  --gradient-end: var(--canvas);
-  --canvas-wash: oklch(0.82 0.14 192 / 0.09);
-
-  /* Transparent background to show canvas */
-  --background: transparent;
-  --foreground: oklch(0.96 0.005 210);
-
-  /* Standard cards - quiet near-opaque surfaces */
-  --card: oklch(0.19 0.024 242 / 0.78);
-  --card-foreground: oklch(0.96 0.005 210);
-
-  /* Glass surfaces - alpha gradient, light source top-left */
-  --glass-from: oklch(0.25 0.028 238 / 0.6);
-  --glass-to: oklch(0.16 0.022 246 / 0.45);
-  --glass-edge: oklch(1 0 0 / 0.1);
-
-  /* Popovers/dropdowns - SOLID, cool-tinted to match canvas */
-  --popover: oklch(0.175 0.022 242);
-  --popover-foreground: oklch(0.97 0 0);
-
-  --secondary: oklch(0.25 0.02 240);
-  --secondary-foreground: oklch(0.92 0.008 220);
-
-  --muted: oklch(0.2 0.02 240 / 0.7);
-  --muted-foreground: oklch(0.71 0.02 228);
-
-  /* Accent - subtle primary tint for hover states */
-  --accent: oklch(0.82 0.14 192 / 0.13);
-  --accent-foreground: oklch(0.96 0.005 210);
-
-  /* Status - lifted for dark-bg contrast */
-  --destructive: oklch(0.62 0.21 3.958);
-  --info: var(--primary);
-  --warning: oklch(0.77 0.188 70.08);
-  --success: oklch(0.704 0.14 181);
-
-  /* Hairline borders - faint teal. 12% was invisible against the flat black
-     canvas (card fill and canvas differ by almost nothing); 20% reads as a
-     crisp hairline without becoming an outline. */
-  --border: oklch(0.9 0.03 200 / 0.2);
-  --input: oklch(1 0 0 / 0.12);
-  --ring: var(--primary);
-
-  /* Elevation shadows - inner top edge-light + deep soft drop */
-  --shadow-card: inset 0 1px 0 oklch(1 0 0 / 0.06), 0 8px 24px -12px oklch(0 0 0 / 0.5);
-  --shadow-pop: inset 0 1px 0 oklch(1 0 0 / 0.08), 0 16px 48px -16px oklch(0 0 0 / 0.65);
-
-  /* Chart colors - brand pair first, then supporting hues */
   --chart-1: var(--primary);
-  --chart-2: var(--secondary-accent);
-  --chart-3: oklch(0.72 0.15 275);
-  --chart-4: oklch(0.8 0.15 80);
-  --chart-5: oklch(0.76 0.12 155);
+  --chart-3: oklch(0.93 calc(0.035 * var(--tint, 1)) var(--hue, 194));
+}
 
-  /* Sidebar - transparent rail, canvas shows through */
-  --sidebar: transparent;
-  --sidebar-foreground: oklch(0.96 0.005 210);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: oklch(0.1 0.02 220);
-  --sidebar-accent: oklch(0.82 0.14 192 / 0.13);
-  --sidebar-accent-foreground: oklch(0.96 0.005 210);
-  --sidebar-border: oklch(0.9 0.03 200 / 0.08);
-  --sidebar-ring: var(--primary);
+/* App scale. A page marked `data-app` is a tool, not something to read (the
+   signed-in app, sign-in, onboarding): a 16px base, so everything sized in rem is
+   smaller, with a stronger line and second text. Other pages keep the values above.
+   Never set a variable here that themeCss writes. This rule weighs as much as
+   `html:root` and loads later, so the owner's color would lose. */
+html:has([data-app]) {
+  font-size: 100%;
+  --muted-foreground: #435155;
+  --muted: var(--accent);
+  --border: oklch(0.253 calc(0.04 * var(--tint, 1)) var(--hue, 200) / 0.2);
+}
+
+html.dark:has([data-app]) {
+  --muted-foreground: #b4c0c2;
+  --border: oklch(0.936 calc(0.045 * var(--tint, 1)) var(--hue, 196) / 0.24);
 }
 
 @theme inline {
@@ -216,171 +183,285 @@ body {
   /* Display slot kept as an extension point; defaults to the body sans face. */
   --font-display: var(--font-sans);
 
-  /* Elevation shadows (values cascade from :root/.dark) */
-  --shadow-card: var(--shadow-card);
-  --shadow-pop: var(--shadow-pop);
-
-  /* Extended primary colors */
-  --color-primary-dim: var(--primary-dim);
-  --color-glow-primary: var(--glow-primary);
-  --color-glow-accent: var(--glow-accent);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-overlay: var(--overlay);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-button: var(--button);
+  --color-button-foreground: var(--button-foreground);
+  --color-button-hover: var(--button-hover);
+  --color-button-line: var(--button-line);
   --color-secondary-accent: var(--secondary-accent);
   --color-secondary-accent-foreground: var(--secondary-accent-foreground);
-
-  /* Gradient colors for body background */
-  --color-canvas: var(--canvas);
-  --color-gradient-start: var(--gradient-start);
-  --color-gradient-end: var(--gradient-end);
-
-  /* Standard color mappings */
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-info: var(--info);
-  --color-warning: var(--warning);
-  --color-success: var(--success);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-panel-mark: var(--panel-mark);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Multiples, never sums, so a --radius of 0 is sharp everywhere: 6 small marks,
+     9 buttons and fields, 10 command box, 14 cards at the default 10px. */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.9);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.8);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply font-sans bg-background text-foreground antialiased cursor-default;
-  }
-  /* Canvas: gradient + faint ambient wash (the "light" glass surfaces catch).
-     Both modes: --background is transparent so this shows through. */
-  body {
-    background:
-      radial-gradient(120% 80% at 75% -20%, var(--canvas-wash), transparent 55%),
-      linear-gradient(180deg, var(--gradient-start) 0%, var(--gradient-end) 100%);
-    background-attachment: fixed;
+    @apply border-border;
   }
   html {
     @apply font-sans;
   }
-
-  /* Headlines: refined weights + balanced wrapping (display slot = body sans) */
-  h1,
-  h2 {
-    font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    text-wrap: balance;
+  body {
+    @apply bg-background text-foreground antialiased cursor-default;
   }
+
+  /* The one focus style. The gap shows the surface around the control, so the ring
+     is visible next to a filled button and on every panel. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
   h3,
   h4 {
-    font-weight: 700;
-    letter-spacing: -0.01em;
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.025em;
     text-wrap: balance;
+  }
+
+  /* For the ring in .glass::after. Here, so `absolute` or `fixed` still wins. */
+  .glass {
+    position: relative;
   }
 }
 
-/* Input background with color-mix for maia style */
-@supports (color: color-mix(in lab, red, red)) {
-  input,
-  textarea,
-  select,
-  [data-slot="input"] {
-    background-color: color-mix(in oklab, var(--input) 30%, transparent);
-  }
+/* index.html paints #fff or #000 before this file loads, in a rule outside every
+   layer. This one weighs the same and comes later, so --background decides. On
+   <html> too: the scrollbar gutter shows its color. */
+html:root,
+html:root body {
+  background-color: var(--background);
 }
 
 /* ============================================
-   EFFECTS SYSTEM
+   PANELS
+   A panel class gives an element a flat color, and gives everything on it the
+   text, line, focus ring, button and chart color that reads there. So a label,
+   field or button on a panel needs no classes of its own.
+     panel-brand, panel-accent   the owner's two colors
+     panel-contrast              white in the dark theme, near-black in the light
+     panel-pale, panel-deep      marketing pages only
+   `text-panel-mark` is a third color for icons and for text from 24px up. It is
+   too weak for small text, which is why --primary is the text color here.
+   Outside every layer, so a panel also wins over the fill of a Card.
    ============================================ */
+.panel-brand,
+.panel-accent,
+.panel-contrast,
+.panel-pale,
+.panel-deep {
+  --background: var(--panel-from);
+  --card-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: var(--panel-from);
+  --secondary-accent: var(--foreground);
+  --secondary-accent-foreground: var(--panel-from);
+  /* Red, amber and green do not read on teal or pink. */
+  --destructive: var(--foreground);
+  --destructive-foreground: var(--panel-from);
+  --warning: var(--foreground);
+  --warning-foreground: var(--panel-from);
+  --success: var(--foreground);
+  --success-foreground: var(--panel-from);
+  --info: var(--foreground);
+  --button-hover: color-mix(in oklab, var(--button) 92%, var(--button-foreground));
+  --button-line: transparent;
+  --panel-line: transparent;
+  --accent: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --accent-foreground: var(--foreground);
+  --border: color-mix(in oklab, var(--foreground) 22%, transparent);
+  --border-strong: color-mix(in oklab, var(--foreground) 28%, transparent);
+  --input: color-mix(in oklab, var(--foreground) 65%, transparent);
+  --ring: var(--foreground);
+  --chart-1: var(--foreground);
+  --chart-2: var(--foreground);
+  --chart-3: var(--foreground);
+  --chart-4: var(--foreground);
+  --chart-5: var(--foreground);
+  /* Glass is white, and less of it under light text: 34% on teal and pink, 9% on a
+     dark panel. `l` is the lightness of the panel's text. --muted is a box in it. */
+  --glass: oklch(from var(--foreground) 1 0 0 / calc(0.393 - 0.3125 * l));
+  --glass-top: oklch(from var(--foreground) 1 0 0 / calc(0.854 - 0.6125 * l));
+  --glass-edge: oklch(from var(--foreground) 1 0 0 / calc(0.318 - 0.225 * l));
+  --muted: oklch(from var(--foreground) 1 0 0 / calc(0.276 - 0.2125 * l));
 
-/* Glass surface: the ONLY glass treatment; applied selectively
-   (KPI strip, sidebar rail, marketing hero panels). Alpha gradient
-   mimics a top-left light source; border-top catches the light. */
+  border-color: var(--panel-line);
+  background: linear-gradient(168deg in oklab, var(--panel-from), var(--panel-to)) border-box;
+  color: var(--foreground);
+}
+
+.panel-brand {
+  --panel-from: var(--panel-brand-from);
+  --panel-to: var(--panel-brand-to);
+  --panel-mark: var(--panel-brand-mark);
+  --panel-line: var(--panel-brand-line);
+  --foreground: var(--panel-brand-text);
+  --muted-foreground: var(--panel-brand-muted);
+  --button: var(--panel-brand-button, #0a0d0e);
+  --button-foreground: var(--panel-brand-button-foreground, #f3f6f6);
+}
+
+.panel-accent {
+  --panel-from: var(--panel-accent-from);
+  --panel-to: var(--panel-accent-to);
+  --panel-mark: var(--panel-accent-mark);
+  --panel-line: var(--panel-accent-line);
+  --foreground: var(--panel-accent-text);
+  --muted-foreground: var(--panel-accent-muted);
+  --button: var(--panel-accent-button, #0a0d0e);
+  --button-foreground: var(--panel-accent-button-foreground, #f3f6f6);
+}
+
+/* These two can be any color, with dark or with light text (`l` is its lightness). So hover
+   is a sheet that moves away from the text, lighter under dark text and darker under light
+   text, glass has less white the lighter the text is, and a field's line gets stronger. */
+.panel-brand,
+.panel-accent {
+  --input: oklch(from var(--foreground) l c h / calc(0.66 + 0.14 * l));
+  --accent: oklch(from var(--foreground) calc((0.6 - l) * 999) 0 0 / calc(0.3 - 0.18 * l));
+  --glass: oklch(from var(--foreground) 1 0 0 / calc(0.41 - 0.41 * l));
+  --muted: oklch(from var(--foreground) 1 0 0 / calc(0.289 - 0.289 * l));
+}
+
+/* The neutral panels keep their lightness and take the owner's hue. */
+.panel-pale,
+.dark .panel-contrast {
+  --panel-from: oklch(0.965 calc(0.022 * var(--tint, 1)) var(--hue, 195));
+  --panel-to: oklch(0.925 calc(0.04 * var(--tint, 1)) var(--hue, 195));
+  --panel-mark: oklch(0.4 calc(0.08 * var(--tint, 1)) var(--hue, 198));
+  --foreground: oklch(0.17 calc(0.034 * var(--tint, 1)) var(--hue, 198));
+  --muted-foreground: oklch(0.27 calc(0.048 * var(--tint, 1)) var(--hue, 198));
+  --button: #0a0d0e;
+  --button-foreground: #f3f6f6;
+}
+
+.dark .panel-contrast {
+  --panel-from: oklch(0.975 calc(0.014 * var(--tint, 1)) var(--hue, 195));
+  --panel-to: oklch(0.945 calc(0.03 * var(--tint, 1)) var(--hue, 195));
+}
+
+html:not(.dark) .panel-contrast,
+.panel-deep {
+  --panel-from: oklch(0.23 calc(0.03 * var(--tint, 1)) var(--hue, 198));
+  --panel-to: oklch(0.19 calc(0.028 * var(--tint, 1)) var(--hue, 198));
+  --panel-mark: var(--muted-foreground);
+  --foreground: oklch(0.974 calc(0.007 * var(--tint, 1)) var(--hue, 197));
+  --muted-foreground: oklch(0.86 calc(0.02 * var(--tint, 1)) var(--hue, 195));
+  --button: var(--primary-on-dark);
+  --button-foreground: var(--primary-on-dark-foreground);
+  /* This button is bright with dark text, so it gets lighter, away from that text. */
+  --button-hover: color-mix(in oklab, var(--button) 80%, #fff);
+}
+
+.panel-deep {
+  --panel-from: oklch(0.315 calc(0.053 * var(--tint, 1)) var(--hue, 195));
+  --panel-to: oklch(0.25 calc(0.045 * var(--tint, 1)) var(--hue, 199));
+  --panel-mark: var(--primary-on-dark);
+  --muted-foreground: oklch(0.84 calc(0.028 * var(--tint, 1)) var(--hue, 195));
+  --glass: oklch(0.921 calc(0.051 * var(--tint, 1)) var(--hue, 196) / 0.09);
+}
+
+.panel-deep .glass {
+  --border: rgb(255 255 255 / 0.12);
+}
+
+/* Clear glass, no blur: a light sheet on a panel with one bright edge, strongest
+   along the top. On the plain page it is an outline without a fill. */
 .glass {
-  background: linear-gradient(135deg, var(--glass-from), var(--glass-to));
-  backdrop-filter: blur(14px);
-  border: 1px solid var(--border);
-  border-top-color: var(--glass-edge);
-  box-shadow: var(--shadow-card);
+  border: 0;
+  background: var(--glass);
 }
 
-/* Active nav: teal icon, the sidebar's single focal accent */
-[data-sidebar="menu-button"][data-active] svg {
-  color: var(--primary);
-  filter: drop-shadow(0 0 6px var(--glow-primary));
+.glass::after {
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(var(--glass-top), var(--glass-edge) 45%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  content: "";
 }
 
-/* Glow utilities: restrained radii; reserved for focal points
-   (active nav, primary CTA, brand marks). Do not add new consumers. */
-.glow-teal {
-  box-shadow: 0 0 12px var(--glow-primary), 0 0 28px var(--glow-primary);
+/* A finger needs 44px. On a touch screen this gives a smaller control that much without
+   changing how it looks. The control is `relative` and does not clip, and two of them
+   are far enough apart that their areas do not overlap. */
+@utility tap-area {
+  @media (pointer: coarse) {
+    &::after {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      translate: -50% -50%;
+      content: "";
+    }
+  }
 }
 
-.glow-magenta {
-  box-shadow: 0 0 12px var(--glow-accent), 0 0 28px var(--glow-accent);
+/* A bar filled with a status color (`bg-warning text-warning-foreground`). The buttons
+   on it take their text, focus and hover color from the bar's text. The hover is the one
+   of the two owner panels. */
+@utility filled-bar {
+  --foreground: currentcolor;
+  --ring: currentcolor;
+  --accent: oklch(from currentcolor calc((0.6 - l) * 999) 0 0 / calc(0.3 - 0.18 * l));
 }
 
-.glow-teal-subtle {
-  box-shadow: 0 0 10px var(--glow-primary);
-}
-
-.glow-magenta-subtle {
-  box-shadow: 0 0 10px var(--glow-accent);
-}
-
-/* Text glow */
-.text-glow-teal {
-  text-shadow: 0 0 12px var(--glow-primary), 0 0 28px var(--glow-primary);
-}
-
-.text-glow-magenta {
-  text-shadow: 0 0 12px var(--glow-accent), 0 0 28px var(--glow-accent);
-}
-
-/* Border glow on hover */
-.border-glow-teal {
-  transition: box-shadow 0.3s ease;
-}
-
-.border-glow-teal:hover {
-  box-shadow: 0 0 0 1px var(--primary), 0 0 10px var(--glow-primary);
-}
-
-.border-glow-magenta:hover {
-  box-shadow: 0 0 0 1px var(--secondary-accent), 0 0 10px var(--glow-accent);
-}
+/* ============================================
+   EFFECTS ON /carbon8
+   ============================================ */
 
 /* Sparkle shimmer for premium badges */
 @keyframes shimmer {
@@ -392,7 +473,6 @@ body {
   background-size: 200% 100%;
   animation: shimmer 3s ease-in-out infinite;
 }
-@media (prefers-reduced-motion: reduce) { .badge-shimmer { animation: none; } }
 
 /* Marquee for LogoStrip */
 @keyframes marquee-scroll {
@@ -404,7 +484,6 @@ body {
   will-change: transform;
 }
 .marquee-track:hover { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
 
 /* Ambient orb pulse for Hero */
 @keyframes orb-pulse {
@@ -412,7 +491,6 @@ body {
   50%       { opacity: 0.8; transform: scale(1.04); }
 }
 .hero-orb { animation: orb-pulse 6s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .hero-orb { animation: none; } }
 
 /* Spotlight particle dots for glass containers (dark mode only: white dots
    read as noise on light surfaces) */
@@ -423,37 +501,36 @@ body {
 }
 
 /* ============================================
-   PROSE OVERRIDES: dark glassmorphic theme
+   PROSE: docs, blog, changelog and legal pages
    ============================================ */
 
-.dark :where(.prose) {
-  /* Headings */
+.prose {
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-lead: var(--muted-foreground);
+  --tw-prose-links: var(--primary);
+  --tw-prose-bold: var(--foreground);
+  --tw-prose-counters: var(--muted-foreground);
+  --tw-prose-bullets: var(--muted-foreground);
+  --tw-prose-hr: var(--border);
+  --tw-prose-quotes: var(--foreground);
+  --tw-prose-quote-borders: var(--border-strong);
+  --tw-prose-captions: var(--muted-foreground);
+  --tw-prose-kbd: var(--foreground);
+  --tw-prose-kbd-shadows: var(--border-strong);
+  --tw-prose-code: var(--primary);
+  --tw-prose-pre-code: var(--foreground);
+  --tw-prose-pre-bg: transparent;
+  --tw-prose-th-borders: var(--border-strong);
+  --tw-prose-td-borders: var(--border);
+
   :where(h2):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    color: oklch(0.98 0 0);
-    font-size: 1.5em;
-    border-bottom: 1px solid oklch(0.33 0.025 195 / 0.5);
+    border-bottom: 1px solid var(--border);
     padding-bottom: 0.4em;
-    margin-top: 2em;
   }
 
-  :where(h3):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    color: oklch(0.88 0.06 192);
-  }
-
-  /* Strong */
-  :where(strong):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    color: oklch(0.98 0 0);
-  }
-
-  /* Links */
   :where(a):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    color: var(--primary);
-    text-decoration: underline;
     text-underline-offset: 2px;
-  }
-
-  :where(a):not(:where([class~="not-prose"], [class~="not-prose"] *)):hover {
-    color: oklch(0.9 0.14 192);
   }
 
   /* Heading autolinks (rehype-autolink-headings) */
@@ -462,31 +539,16 @@ body {
     text-decoration: none;
   }
 
-  /* Lists */
-  :where(ul):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    list-style-type: disc;
-    padding-left: 1.5em;
-  }
-
-  :where(ol):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    list-style-type: decimal;
-    padding-left: 1.5em;
-  }
-
-  /* Code blocks */
+  /* Code blocks are outlined, inline code is filled */
   :where(pre):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    background-color: oklch(0.15 0.015 260 / 0.8);
-    border: 1px solid oklch(0.33 0.025 195 / 0.5);
+    border: 1px solid var(--border);
     border-radius: var(--radius-lg);
   }
 
-  /* Inline code */
   :where(code):not(:where(pre code, [class~="not-prose"], [class~="not-prose"] *)) {
-    color: oklch(0.82 0.14 192);
-    background-color: oklch(0.18 0.02 260);
     padding: 0.15em 0.4em;
-    border-radius: 0.25em;
-    font-size: 0.875em;
+    border-radius: var(--radius-sm);
+    background-color: var(--muted);
   }
 
   :where(code):not(:where(pre code, [class~="not-prose"], [class~="not-prose"] *))::before,
@@ -495,48 +557,54 @@ body {
   }
 
   /* Tables */
-  :where(table):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    width: 100%;
-    border-collapse: collapse;
-  }
-
-  :where(th):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    color: oklch(0.98 0 0);
-    background-color: oklch(0.18 0.02 260 / 0.6);
+  :where(th, td):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
     padding: 0.6em 1em;
-    border-bottom: 2px solid oklch(0.33 0.025 195 / 0.6);
     text-align: left;
   }
 
-  :where(td):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    padding: 0.6em 1em;
-    border-bottom: 1px solid oklch(0.33 0.025 195 / 0.3);
-  }
-
-  :where(tr):not(:where([class~="not-prose"], [class~="not-prose"] *)):hover {
-    background-color: oklch(0.20 0.02 260 / 0.3);
+  :where(tbody tr):not(:where([class~="not-prose"], [class~="not-prose"] *)):hover {
+    background-color: var(--accent);
   }
 }
 
 /* ============================================
-   REDUCED TRANSPARENCY - solidify glass surfaces
+   READER SETTINGS
    ============================================ */
 
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --card: oklch(0.99 0.004 210);
-    --sidebar: oklch(0.975 0.007 212);
-    --glass-from: oklch(0.99 0.004 210);
-    --glass-to: oklch(0.97 0.008 212);
+/* Less motion: everything is at its end at once. Not `none`, because menus and dialogs
+   wait for the end of their animation. A spinner still turns, it says "working". */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
-  .dark {
-    --card: oklch(0.19 0.024 242);
-    --sidebar: oklch(0.13 0.02 245);
-    --glass-from: oklch(0.21 0.024 242);
-    --glass-to: oklch(0.17 0.022 244);
+}
+
+/* High contrast (Windows) replaces every color, so what shows only by its fill gets a
+   system color: what is on, selected or done, and the page you are on. */
+@media (forced-colors: active) {
+  [data-slot="switch"][data-checked],
+  [data-slot="tabs-trigger"][data-active],
+  [data-slot^="toggle"][aria-pressed="true"],
+  [data-slot="progress-indicator"],
+  .panel-brand[aria-current="page"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
-  .glass,
-  [data-slot="sidebar-inner"] {
-    backdrop-filter: none;
+
+  [data-slot="switch-thumb"] {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  /* A picked color is what these show. */
+  [style*="background-color"] {
+    forced-color-adjust: none;
   }
 }

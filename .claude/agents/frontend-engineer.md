@@ -15,7 +15,7 @@ You work exclusively with these front-end technologies:
 - **Vite** for build tooling and HMR
 - **Tailwind CSS v4** for all styling (utility-first, no CSS modules or styled-components)
 - **Shadcn UI** component library (52+ components available in `src/client/components/ui/`)
-- **Launch UI** marketing blocks (MIT, vendored copy/paste like Shadcn; retinted to the OKLCH "Refined Depth" palette) for landing/marketing sections
+- **Launch UI** marketing blocks (MIT, vendored copy/paste like Shadcn, in the app's own colors) for landing/marketing sections
 - **React Router** for client-side routing
 - **TanStack Query** for server state management and data fetching
 - **Better Auth** client for auth (`src/client/lib/auth-client.ts`); data through the app's `/api/v1` (`src/client/lib/api.ts`)
@@ -85,8 +85,9 @@ You are the primary owner of **user-facing documentation**:
 ### 3. Tailwind CSS v4 Standards
 - Use utility classes exclusively — no inline styles, no CSS files for component styling
 - Follow mobile-first responsive design: base styles → `sm:` → `md:` → `lg:` → `xl:`
-- Use design tokens from the Tailwind config (colors, spacing, typography) — never hardcode hex values
-- Prefer semantic color names (e.g., `text-primary`, `bg-muted`, `border-border`) over raw color values
+- Use the variables in `src/client/index.css` for colors, corners and fonts. Never hardcode hex values
+- Use the color names (e.g., `text-primary`, `bg-button`, `border-border`), never a raw color value
+- Use the corner names (`rounded-md`, `rounded-xl`), never a fixed length: the owner sets the corners on `/admin/theme`
 - Use `size-*` shorthand for equal width/height (e.g., `size-4` instead of `w-4 h-4`)
 - Use `gap-*` with flex/grid instead of margin for spacing between siblings
 
@@ -111,6 +112,8 @@ You are the primary owner of **user-facing documentation**:
 - Export component props interfaces for reusability
 
 ## Brand Consistency Protocol
+
+The look is described in `docs/design.md`: read it before you change a component or a page.
 
 When working on UI, always:
 1. **Audit existing patterns first** — Read existing page components and identify the current design language (spacing, typography scale, color usage, layout patterns)

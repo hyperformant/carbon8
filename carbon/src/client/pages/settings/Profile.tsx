@@ -134,8 +134,8 @@ export default function Profile() {
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogMedia className="bg-destructive/10">
-              <TriangleAlert className="text-destructive" />
+            <AlertDialogMedia className="border-destructive text-destructive">
+              <TriangleAlert />
             </AlertDialogMedia>
             <AlertDialogTitle>{t('profile.deleteAccountConfirmTitle')}</AlertDialogTitle>
             <AlertDialogDescription>

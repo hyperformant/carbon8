@@ -26,11 +26,11 @@ function getNotificationIcon(type: NotificationType) {
 function getNotificationStyles(type: NotificationType) {
   switch (type) {
     case 'error':
-      return 'bg-destructive border-destructive text-white';
+      return 'bg-destructive border-destructive text-destructive-foreground';
     case 'warning':
-      return 'bg-warning border-warning text-black/90';
+      return 'bg-warning border-warning text-warning-foreground';
     case 'success':
-      return 'bg-success border-success text-white dark:text-black/90';
+      return 'bg-success border-success text-success-foreground';
     default:
       return 'bg-primary border-primary text-primary-foreground';
   }
@@ -72,7 +72,7 @@ export function NotificationBar() {
   };
 
   return (
-    <div ref={barRef} className="sticky top-0 z-50 border-b">
+    <div ref={barRef} className="filled-bar sticky top-0 z-50 border-b">
       {/* Always visible bar showing latest notification */}
       <div
         className={cn(
@@ -84,12 +84,12 @@ export function NotificationBar() {
         <div className="flex-1 min-w-0 flex items-center gap-2">
           <span className="font-medium text-sm truncate">{latestNotification.title}</span>
           {latestNotification.message && (
-            <span className="text-sm opacity-80 truncate hidden sm:inline">
+            <span className="text-sm truncate hidden sm:inline">
               - {latestNotification.message}
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1 pointer-coarse:gap-2 shrink-0">
           {latestNotification.action &&
             (() => {
               const action = latestNotification.action;
@@ -141,7 +141,7 @@ export function NotificationBar() {
               <div className="flex-1 min-w-0">
                 <span className="font-medium text-sm truncate">{notification.title}</span>
                 {notification.message && (
-                  <span className="text-sm opacity-80 ml-1 truncate">- {notification.message}</span>
+                  <span className="text-sm ml-1 truncate">- {notification.message}</span>
                 )}
               </div>
               {notification.action &&
