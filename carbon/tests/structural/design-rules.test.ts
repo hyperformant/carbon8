@@ -25,7 +25,7 @@ describe('design rules', () => {
   });
 
   it.each([
-    'components/layouts/SidebarLayout.tsx',
+    'components/layouts/AppLayout.tsx',
     'components/auth/AuthCardLayout.tsx',
     'pages/Onboarding.tsx',
     'pages/AuthCallback.tsx',
@@ -33,14 +33,22 @@ describe('design rules', () => {
     expect(read(file)).toContain('data-app');
   });
 
-  it.each([
-    'components/NotificationDrawer.tsx',
-    'components/ImpersonationBanner.tsx',
-  ])('%s: the text and buttons on the bar read on its color', (file) => {
-    const source = read(file);
+  it('the text and buttons on a notification read on its color', () => {
+    const source = read('components/NotificationDrawer.tsx');
     const fills = [...source.matchAll(/["'][^"'\n]*\bbg-([a-z-]+)[^"'\n]*["']/g)];
     expect(fills.length).toBeGreaterThan(0);
     for (const [classes, fill] of fills) expect(classes).toContain(`text-${fill}-foreground`);
     expect(source).toContain('filled-bar');
+  });
+
+  it('a chosen color is not marked like the focus ring, which would not show on it', () => {
+    expect(read('pages/admin/Theme.tsx')).not.toContain('outline-primary');
+  });
+
+  it.each([
+    'components/NotificationDrawer.tsx',
+    'components/ImpersonationBanner.tsx',
+  ])('%s is a StripRow, so the bars at the top line up', (file) => {
+    expect(read(file)).toContain('<StripRow');
   });
 });

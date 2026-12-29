@@ -10,6 +10,9 @@ import {
 import { useTheme } from 'next-themes';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
+/** What toasts stay above: a navigation bar at the bottom (index.css), and a phone's home line. */
+const BELOW = 'var(--bottom-bar-h, 0px) + env(safe-area-inset-bottom)';
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = 'system' } = useTheme();
 
@@ -32,6 +35,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
           '--border-radius': 'calc(var(--radius) * 1.4)',
         } as React.CSSProperties
       }
+      offset={{ bottom: `calc(24px + ${BELOW})` }}
+      mobileOffset={{ bottom: `calc(16px + ${BELOW})` }}
       toastOptions={{
         classNames: {
           // Sonner's own focus ring is a shadow.

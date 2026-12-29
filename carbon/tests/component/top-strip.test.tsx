@@ -1,0 +1,133 @@
+/**
+ * The bars at the top of every page: "You are viewing as ..." and the notifications.
+ * They stand above each other, and `--top-strip-h` is the height of both, which is
+ * where the navigation starts.
+ */
+
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NotificationBar } from '@/components/NotificationDrawer';
+import {
+  type Notification,
+  NotificationProvider,
+  type NotificationType,
+} from '@/hooks/useNotifications';
+import { renderApp, signedIn } from './_auth-harness';
+import { openApp, reset, resized, server } from './_navigation-harness';
+
+vi.mock('@/lib/auth-client', async () => (await import('./_auth-harness')).authClientModule);
+
+const notification = (id: string, type: NotificationType = 'info', title = `Title ${id}`) => ({
+  id,
+  type,
+  title,
+  message: `Message ${id}`,
+  dismissible: true,
+});
+const button = (name: string) => screen.getByRole('button', { name });
+const top = () => {
+  act(resized);
+  return document.documentElement.style.getPropertyValue('--top-strip-h');
+};
+
+beforeEach(() => {
+  reset();
+  // Every bar is 40px high.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return { width: 0, height: this.childElementCount * 40 } as DOMRect;
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('the bars at the top', () => {
+  it('push the navigation down by the height of the ones that are there', async () => {
+    server.notifications = [notification('1')];
+    const { unmount } = await openApp('/dashboard', { impersonated: true, role: 'user' });
+    const stop = await screen.findByRole('button', { name: 'Stop' });
+    const dismiss = await screen.findByRole('button', { name: 'Dismiss: Title 1' });
+    expect(stop.compareDocumentPosition(dismiss)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(top()).toBe('80px');
+
+    await userEvent.click(dismiss);
+    await waitFor(() => expect(screen.queryByText('Title 1')).toBeNull());
+    expect(top()).toBe('40px');
+    unmount();
+    expect(document.documentElement.style.getPropertyValue('--top-strip-h')).toBe('');
+  });
+
+  it('take no room when there is nothing to say', async () => {
+    await openApp('/dashboard');
+    await screen.findByRole('navigation');
+    expect(top()).toBe('0px');
+  });
+});
+
+describe('the notifications', () => {
+  /** The bar on its own, with these notifications. */
+  const openBar = (...notifications: Partial<Notification>[]) => {
+    server.notifications = notifications;
+    signedIn();
+    return renderApp('/dashboard', <Route path="*" element={<NotificationBar />} />, (app) => (
+      <NotificationProvider>{app}</NotificationProvider>
+    ));
+  };
+
+  it.each<[NotificationType, string]>([
+    ['error', 'destructive-fill'],
+    ['warning', 'warning-fill'],
+    ['success', 'success-fill'],
+    ['info', 'button'],
+  ])(
+    '%s: the color of the bar is %s, with the text color that belongs to it',
+    async (type, color) => {
+      await openBar(notification('1', type));
+      const bar = (await screen.findByText('Title 1')).closest('div');
+      expect(bar).toHaveClass(`bg-${color}`, `text-${color}-foreground`);
+    }
+  );
+
+  it('shows the latest one, and the others under "+2 more"', async () => {
+    await openBar(notification('1'), notification('2'), notification('3'));
+    const more = await screen.findByRole('button', { name: '+2 more' });
+    const others = screen.getByText('Title 2').closest('[inert]') as HTMLElement;
+    // Out of reach of the keyboard and of a screen reader while it is closed.
+    expect(within(others).getAllByRole('button', { hidden: true })).toHaveLength(2);
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(more);
+    expect(others).not.toHaveAttribute('inert');
+    expect(button('Hide')).toHaveAttribute('aria-expanded', 'true');
+
+    await userEvent.click(button('Dismiss: Title 3'));
+    await waitFor(() => expect(screen.queryByText('Title 3')).toBeNull());
+    await userEvent.click(button('Hide'));
+    expect(others).toHaveAttribute('inert');
+    expect(button('+1 more')).toBeInTheDocument();
+  });
+
+  it('shows the message of the latest one on a phone too while the list is open', async () => {
+    await openBar({ ...notification('1'), message: 'From two to three' }, notification('2'));
+    const message = await screen.findByText(/From two to three/);
+    expect(message).toHaveClass('max-sm:sr-only');
+    await userEvent.click(button('+1 more'));
+    expect(message).not.toHaveClass('max-sm:sr-only');
+  });
+
+  it('opens the link of a notification in a new tab, without telling it where it came from', async () => {
+    const open = vi.fn();
+    vi.stubGlobal('open', open);
+    await openBar({
+      ...notification('1'),
+      dismissible: false,
+      action: { label: 'Read', url: 'https://example.com' },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Read' }));
+    expect(open).toHaveBeenCalledWith('https://example.com', '_blank', 'noopener,noreferrer');
+    expect(screen.queryByRole('button', { name: /^Dismiss/ })).toBeNull();
+  });
+});

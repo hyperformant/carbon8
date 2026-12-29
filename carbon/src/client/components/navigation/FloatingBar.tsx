@@ -1,0 +1,270 @@
+import { IconX as X } from '@tabler/icons-react';
+import { type ReactElement, type Ref, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { backLink } from '@/lib/navigation';
+import { cn } from '@/lib/utils';
+import type { NavigationProps } from './DockedMenu';
+import { MoreButton, MoreMenu } from './MoreMenu';
+import {
+  besideBar,
+  closeOnLink,
+  IconName,
+  LogoLink,
+  NavigationLink,
+  PHONE_COLUMNS,
+  PHONE_SPACING,
+} from './NavigationLink';
+import { OrganizationSwitcher } from './OrganizationSwitcher';
+import { CROSS, UserMenu } from './UserMenu';
+import { HIDDEN_ITEM, useFittingLinks } from './use-fitting-links';
+
+/** Where the bar is. On a phone, Floating left is at the bottom. */
+type Place = 'left' | 'top' | 'phone-top' | 'phone-bottom';
+
+/**
+ * A bar at the top or the bottom floats in a band of 8px in the page's color, with a
+ * strip of 46px from there to the edge of the window. So the page that scrolls behind
+ * it never shows between the bar and that edge.
+ */
+const BAND =
+  'right-[calc(0.375rem+var(--safe-x))] left-[calc(0.375rem+var(--safe-x))] rounded-[calc(var(--radius)*3)] bg-background p-2 before:fixed before:inset-x-0 before:-z-1 before:bg-background';
+const BAND_TOP = `${BAND} top-[calc(var(--top-strip-h)+0.375rem)] before:top-(--top-strip-h) before:h-11.5`;
+
+const AT: Record<Place, string> = {
+  left: 'top-[calc(var(--top-strip-h)+0.875rem)] bottom-3.5 left-[calc(0.875rem+var(--safe-x))] w-18',
+  top: BAND_TOP,
+  'phone-top': BAND_TOP,
+  'phone-bottom': `${BAND} bottom-[calc(0.375rem+env(safe-area-inset-bottom))] before:bottom-0 before:h-[calc(2.875rem+env(safe-area-inset-bottom))]`,
+};
+
+const PHONE_CORNERS = 'rounded-[calc(var(--radius)*2.4)]';
+
+/** The look of a bar's parts. With more than 7 links, 4 on a phone, they are closer together. */
+function lookOf(place: Place, links: number) {
+  if (place === 'left') {
+    const many = links > 7;
+    return {
+      // In a low window, a phone on its side, everything is closer together.
+      bar: 'h-full flex-col rounded-3xl pt-5 pb-4.5 [@media(max-height:32rem)]:py-3',
+      logo: 'tap-area [&_img]:h-8',
+      switcher: 'tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5',
+      back: 'tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5',
+      // The padding puts the links in the middle of the bar: less is below them than above.
+      nav: `min-h-0 ${many ? 'pb-8' : 'pb-15'} [@media(max-height:32rem)]:pb-0`,
+      list: cn('h-full flex-col items-center justify-center', many ? 'gap-0.5' : 'gap-2'),
+      link: many ? 'tap-area size-10.75 [&_svg]:size-4.75' : 'size-12 [&_svg]:size-5.25',
+      profile: 'tap-area',
+      beside: besideBar('right', 72),
+    };
+  }
+  if (place === 'top') {
+    const many = links > 7;
+    return {
+      bar: 'h-16 gap-3.5 rounded-3xl px-4.5',
+      logo: 'tap-area [&_img]:h-8',
+      switcher: 'tap-area size-10.5',
+      back: 'tap-area size-10.5',
+      nav: 'min-w-0 pr-12.5',
+      list: cn('justify-center', many ? 'gap-0.5' : 'gap-2'),
+      link: many ? 'size-11.5 [&_svg]:size-5' : 'size-12 [&_svg]:size-5.25',
+      profile: 'tap-area',
+      beside: besideBar('bottom', 64),
+    };
+  }
+  const margin = links > 4 ? 'ml-1.75' : 'ml-4.75';
+  return {
+    bar: cn(PHONE_SPACING, 'h-17 px-3.75', PHONE_CORNERS),
+    // The areas for a finger on the logo and the profile icon grow away from the next one.
+    logo: '[&_img]:h-7.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2 pointer-coarse:after:right-0 pointer-coarse:after:-left-4.5',
+    // Above the row of links, whose empty start would cover a part of its area.
+    switcher: cn('tap-area z-1 size-10', margin),
+    back: cn('h-11.5 w-11', margin),
+    nav: 'min-w-0',
+    // Below 383px the last one keeps clear of the cross, which is larger than the profile icon.
+    list: 'justify-evenly *:last:mr-[max(0px,(383px-100vw)/4)]',
+    link: 'size-11.5 [&_svg]:size-5.25',
+    profile:
+      'pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.25 pointer-coarse:after:-right-2.5 pointer-coarse:after:left-0',
+    beside: besideBar(place === 'phone-top' ? 'bottom' : 'top', 68),
+  };
+}
+
+/**
+ * Floating left and Floating top, wide and on a phone: a rounded bar with icons. The
+ * links that do not fit are under More. On a phone the bar itself grows for them: a
+ * sheet, exactly on the bar, holds the list and the same row of icons. While a menu of
+ * the bar is open there, the cross that closes it lies on the profile icon.
+ */
+export function FloatingBar({
+  place,
+  current,
+  title,
+  links,
+  switcher,
+  account,
+}: NavigationProps & { place: Place }) {
+  const { t } = useTranslation();
+  const [menu, setMenu] = useState<'more' | 'organizations' | 'account' | null>(null);
+  const { key } = useLocation();
+  // Also when the browser's Back button leaves the page.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional trigger on navigation
+  useEffect(() => setMenu(null), [key]);
+  const { list, fits } = useFittingLinks(links, place === 'left');
+  const more = useRef<HTMLUListElement>(null);
+
+  const onPhone = place === 'phone-top' || place === 'phone-bottom';
+  const count = onPhone && links.length > 4 ? Math.min(fits, 3) : fits;
+  const rest = links.slice(count);
+  const look = lookOf(place, links.length);
+  const icon = 'shrink-0 justify-center rounded-full';
+  const control = (name: typeof menu) => ({
+    open: menu === name,
+    onOpenChange: (open: boolean) => setMenu((now) => (open ? name : now === name ? null : now)),
+  });
+
+  /** The parts of the bar. They are on the page twice while a phone's More is open. */
+  const parts = (moreButton: ReactElement, last: ReactElement, ref?: Ref<HTMLUListElement>) => (
+    <>
+      <LogoLink icon {...look.beside} className={look.logo} />
+      {switcher ? (
+        <OrganizationSwitcher
+          {...switcher}
+          {...look.beside}
+          {...(ref && control('organizations'))}
+          icon
+          className={cn(
+            'shrink-0 rounded-[calc(var(--radius)*1.3)] border-border-strong [&_svg]:size-4.75',
+            look.switcher
+          )}
+        />
+      ) : (
+        <NavigationLink
+          link={backLink(t)}
+          current={current}
+          show="icon"
+          {...look.beside}
+          className={cn(icon, '[&_svg]:size-4.75', look.back)}
+        />
+      )}
+      <nav aria-label={title ?? t('navigation.main')} className={cn('flex-1', look.nav)}>
+        <ul ref={ref} className={cn('relative flex', look.list)}>
+          {links.map((link, index) => (
+            <li key={link.to} className={cn('shrink-0', index >= count && HIDDEN_ITEM)}>
+              <NavigationLink
+                link={link}
+                current={current}
+                show="icon"
+                {...look.beside}
+                className={cn(icon, look.link)}
+              />
+            </li>
+          ))}
+          <li className={cn('shrink-0', rest.length === 0 && HIDDEN_ITEM)}>{moreButton}</li>
+        </ul>
+      </nav>
+      {last}
+    </>
+  );
+
+  const profile = (
+    <UserMenu
+      {...account}
+      {...look.beside}
+      {...control('account')}
+      icon
+      cross={onPhone && menu ? () => setMenu(null) : undefined}
+      align="end"
+      className={cn('size-8.5 shrink-0 rounded-full', look.profile)}
+    />
+  );
+
+  if (!onPhone) {
+    return (
+      <header className={cn('fixed z-40', AT[place])}>
+        <div className={cn('panel-contrast flex items-center', look.bar)}>
+          {parts(
+            <MoreMenu
+              links={rest}
+              current={current}
+              icon
+              {...look.beside}
+              className={cn(icon, look.link)}
+            />,
+            profile,
+            list
+          )}
+        </div>
+      </header>
+    );
+  }
+
+  const atBottom = place === 'phone-bottom';
+  const moreButton = (
+    <MoreButton links={rest} current={current} icon className={cn(icon, look.link)} />
+  );
+  const moreLinks = (
+    <ul
+      ref={more}
+      className={cn(
+        PHONE_SPACING,
+        PHONE_COLUMNS,
+        'min-h-0 overflow-y-auto overscroll-contain border-border-strong px-2 py-2.5',
+        atBottom ? 'border-b' : 'border-t'
+      )}
+    >
+      {rest.map((link) => (
+        <li key={link.to} className="min-w-0">
+          <NavigationLink
+            link={link}
+            current={current}
+            className="h-12 gap-2.75 rounded-xl px-3 font-medium [&_svg:first-child]:size-4.75"
+          />
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <Sheet {...control('more')}>
+      <header data-bottom-bar={atBottom || undefined} className={cn('fixed z-40', AT[place])}>
+        <div className={cn('panel-contrast flex items-center', look.bar)}>
+          {parts(
+            <IconName name={t('navigation.more')} {...look.beside}>
+              <SheetTrigger render={moreButton} />
+            </IconName>,
+            profile,
+            list
+          )}
+        </div>
+      </header>
+      <SheetContent
+        // No side: it grows out of the bar and does not slide in from an edge.
+        data-side={undefined}
+        showCloseButton={false}
+        initialFocus={() => more.current?.querySelector('a')}
+        onClick={closeOnLink(() => setMenu(null))}
+        className={cn(
+          'panel-contrast right-[calc(0.875rem+var(--safe-x))] left-[calc(0.875rem+var(--safe-x))] max-h-[calc(100dvh-var(--top-strip-h)-1.75rem)]',
+          PHONE_CORNERS,
+          atBottom
+            ? 'bottom-[calc(0.875rem+env(safe-area-inset-bottom))]'
+            : 'top-[calc(var(--top-strip-h)+0.875rem)]'
+        )}
+      >
+        <SheetTitle className="sr-only">{t('navigation.more')}</SheetTitle>
+        {atBottom && moreLinks}
+        <div className={cn('flex shrink-0 items-center', look.bar)}>
+          {parts(
+            <SheetClose aria-expanded="true" render={moreButton} />,
+            <SheetClose aria-label={t('navigation.closeMenu')} className={CROSS}>
+              <X aria-hidden="true" />
+            </SheetClose>
+          )}
+        </div>
+        {!atBottom && moreLinks}
+      </SheetContent>
+    </Sheet>
+  );
+}

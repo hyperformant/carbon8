@@ -68,6 +68,7 @@ describe('PATCH /admin/theme', () => {
         radius: '16px',
         smoothScrollEnabled: false,
         smoothScrollIntensity: 35,
+        navigation: 'floating-top',
       },
     ],
     [
@@ -81,6 +82,7 @@ describe('PATCH /admin/theme', () => {
         radius: null,
         smoothScrollEnabled: null,
         smoothScrollIntensity: null,
+        navigation: null,
       },
     ],
   ])('takes %s and answers the theme that is saved now', async (_name, body) => {
@@ -105,6 +107,7 @@ describe('PATCH /admin/theme', () => {
     ['a radius that is not a preset', { radius: '3px' }],
     ['a scroll intensity above 100', { smoothScrollIntensity: 101 }],
     ['a switch that is not true or false', { smoothScrollEnabled: 'yes' }],
+    ['a navigation position that is not offered', { navigation: 'docked-right' }],
     ['an unknown field beside a good one', { primary: '#112233', background: '#000000' }],
     ['the theme inside a wrapper', { theme: { primary: '#112233' } }],
     ['one set of colors per mode', { light: { primary: '#112233' } }],

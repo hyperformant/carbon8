@@ -7,7 +7,7 @@
 
 import { THEME_DEFAULTS, type Theme, themeCss } from '@shared/theme';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/lib/i18n';
 import { AppTheme } from '@/components/AppTheme';
 import { appThemeQueryKey } from '@/hooks/api';
+import { TAILWIND_COLORS } from '@/lib/tailwind-colors';
 import AdminTheme from '@/pages/admin/Theme';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
@@ -37,8 +38,11 @@ const wait = (ms = 10) => act(() => vi.advanceTimersByTimeAsync(ms));
 /** The colors the open app shows on top of index.css. */
 const shown = () => document.getElementById('app-theme-overrides')?.textContent;
 const row = (color: string) => screen.getByRole('button', { name: new RegExp(`^${color}`) });
+/** Choose the family that has this shade, then the shade. */
 const pick = (color: string, hex: string) => {
   fireEvent.click(row(color));
+  const family = TAILWIND_COLORS.find(({ shades }) => shades.some((shade) => shade.hex === hex));
+  fireEvent.click(screen.getByTitle(family?.name ?? hex));
   fireEvent.click(screen.getByTitle(new RegExp(hex)));
 };
 
@@ -162,18 +166,44 @@ describe('opening the Theme page', () => {
       screen.getByRole('slider', { hidden: true })
     );
     expect(screen.getByRole('combobox', { name: 'Border Radius' })).toBeInTheDocument();
-    expect(row('Primary')).toHaveAttribute('aria-pressed', 'false');
-
-    fireEvent.click(row('Primary'));
+    // Never empty: the page opens with the first color chosen.
     expect(row('Primary')).toHaveAttribute('aria-pressed', 'true');
-    expect(row('Accent')).toHaveAttribute('aria-pressed', 'false');
-    const orange = screen.getByTitle(/#f97316/);
-    expect(orange).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByLabelText('Color picker')).toHaveValue(THEME_DEFAULTS.primary);
-    expect(screen.getByRole('textbox', { name: 'Hex value' })).toHaveValue(THEME_DEFAULTS.primary);
+    expect(screen.getByText(/^Buttons, links/)).toBeInTheDocument();
 
-    fireEvent.click(orange);
-    expect(orange).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(row('Accent'));
+    expect(row('Accent')).toHaveAttribute('aria-pressed', 'true');
+    expect(row('Primary')).toHaveAttribute('aria-pressed', 'false');
+    const accent = within(screen.getByRole('region', { name: 'Accent' }));
+    expect(accent.getByLabelText('Color picker')).toHaveValue(THEME_DEFAULTS.accent);
+    expect(accent.getByRole('textbox', { name: 'Hex value' })).toHaveValue(THEME_DEFAULTS.accent);
+  });
+});
+
+describe('the palette', () => {
+  const chosen = () =>
+    within(screen.getByRole('group', { name: /^Shades of/ }))
+      .queryAllByRole('button', { pressed: true })
+      .map((shade) => shade.title);
+
+  it.each<[string, string, string[]]>([
+    ['its own family, with that shade marked', '#c2410c', ['orange-700 (#c2410c)']],
+    ['the closest family, with none marked', '#c3420d', []],
+  ])('opens for a color on %s', async (_name, primary, marked) => {
+    stored = { primary };
+    await openApp({ page: true });
+    expect(screen.getByTitle('orange')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('group', { name: 'Shades of orange' })).toBeInTheDocument();
+    expect(chosen()).toEqual(marked);
+  });
+
+  it('a family sets its middle shade, and then one of its shades refines it', async () => {
+    await openApp({ page: true });
+    fireEvent.click(screen.getByTitle('orange'));
+    expect(chosen()).toEqual(['orange-500 (#f97316)']);
+    fireEvent.click(screen.getByTitle(/^orange-700/));
+    expect(chosen()).toEqual(['orange-700 (#c2410c)']);
+    await wait(500);
+    expect(save.mock.calls).toEqual([[{ primary: '#c2410c' }, true]]);
   });
 });
 
@@ -252,10 +282,20 @@ describe('changing the theme', () => {
     await wait(5000);
     expect(hex).toHaveValue('#09E0D');
     expect(save).not.toHaveBeenCalled();
+    fireEvent.blur(hex);
+    expect(hex).toHaveValue('#f97316');
 
     fireEvent.change(hex, { target: { value: THEME_DEFAULTS.primary.toUpperCase() } });
     await wait(500);
     expect(save.mock.calls).toEqual([[{ primary: null }, true]]);
+  });
+
+  it('takes a hex value without its #, as design tools copy it', async () => {
+    await openApp({ page: true });
+    const hex = screen.getByRole('textbox', { name: 'Hex value' });
+    fireEvent.change(hex, { target: { value: 'F97316' } });
+    await wait(500);
+    expect(save.mock.calls).toEqual([[{ primary: '#f97316' }, true]]);
   });
 
   it('Reset takes every value back and shows the default colors at once', async () => {

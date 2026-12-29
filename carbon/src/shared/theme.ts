@@ -9,8 +9,15 @@
  */
 
 /**
+ * Where the navigation of the signed-in pages is. Not CSS: AppLayout reads it
+ * (client/components/layouts/AppLayout.tsx).
+ */
+export const NAVIGATIONS = ['docked-left', 'docked-top', 'floating-left', 'floating-top'] as const;
+export type Navigation = (typeof NAVIGATIONS)[number];
+
+/**
  * What client/index.css paints: `--button`, `--panel-accent-from` and the
- * `.dark` status colors.
+ * three status fills (`--destructive-fill` and so on).
  */
 export const THEME_DEFAULTS = {
   primary: '#09e0db',
@@ -21,6 +28,7 @@ export const THEME_DEFAULTS = {
   radius: '10px',
   smoothScrollEnabled: true,
   smoothScrollIntensity: 60,
+  navigation: 'docked-left' as Navigation,
 };
 
 /** A saved theme holds only what differs from the defaults. */
@@ -196,6 +204,11 @@ export function themeCss(theme: Theme): string {
         const panelName = key === 'primary' ? 'brand' : 'accent';
         const line = contrast(color, page) < SHOWS ? 'var(--input)' : 'transparent';
         rules.push(`--panel-${panelName}-line:${line};`);
+        // A floating bar is almost the other theme's page.
+        if (key === 'primary') {
+          const lost = contrast(color, page === WHITE ? BLACK : WHITE) < SHOWS;
+          rules.push(`--mark-line:${lost ? '65%' : '0%'};`);
+        }
       }
     }
     if (key === 'accent') light.push(panel('accent', color));
@@ -210,6 +223,9 @@ export function themeCss(theme: Theme): string {
         `--hue:${Math.round((hue * 180) / Math.PI)};--tint:${Math.min(1, chroma / 0.1).toFixed(2)};`,
         panel('brand', color)
       );
+    }
+    if (key !== 'primary' && key !== 'accent') {
+      light.push(`${name}-fill:${color};${name}-fill-foreground:${textOn(color)};`);
     }
   }
   const { radius } = theme;

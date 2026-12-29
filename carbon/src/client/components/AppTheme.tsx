@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useAppTheme } from '@/hooks/api';
+import { useAppTheme, useNavigation } from '@/hooks/api';
 import { applyTheme } from '@/lib/theme';
 
 /**
@@ -8,6 +8,8 @@ import { applyTheme } from '@/lib/theme';
  */
 export function AppTheme() {
   const { data: theme } = useAppTheme();
+  // Its wait starts with the page, next to the session check. AppLayout reads it.
+  useNavigation();
   useEffect(() => {
     if (theme) applyTheme(theme);
   }, [theme]);

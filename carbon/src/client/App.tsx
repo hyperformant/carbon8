@@ -3,7 +3,8 @@ import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AppTheme } from './components/AppTheme';
 import { HostMaintenanceNotice } from './components/admin/HostMaintenanceNotice';
 import { useAuth } from './components/auth/AuthProvider';
-import { SidebarLayout } from './components/layouts/SidebarLayout';
+import { AppLayout } from './components/layouts/AppLayout';
+import { PageSpinner } from './components/PageSpinner';
 import { useDocsVisibility } from './hooks/api';
 
 // Eagerly loaded (landing page critical path)
@@ -54,14 +55,6 @@ const AdminCrawlers = lazy(() => import('./pages/admin/Crawlers'));
 const AdminContactSubmissions = lazy(() => import('./pages/admin/ContactSubmissions'));
 const AdminNewsletter = lazy(() => import('./pages/admin/Newsletter'));
 const Contact = lazy(() => import('./pages/Contact'));
-
-function PageSpinner() {
-  return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-    </div>
-  );
-}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -202,11 +195,11 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        {/* Protected routes with sidebar layout */}
+        {/* Protected routes with the app's navigation */}
         <Route
           element={
             <ProtectedRoute>
-              <SidebarLayout />
+              <AppLayout />
             </ProtectedRoute>
           }
         >
@@ -221,11 +214,11 @@ function AppRoutes() {
           <Route path="/organizations/:orgId/details" element={<OrgDetails />} />
           <Route path="/organizations/:orgId/members" element={<OrgMembers />} />
         </Route>
-        {/* Admin routes with sidebar layout */}
+        {/* Admin routes with the app's navigation */}
         <Route
           element={
             <SuperAdminProtectedRoute>
-              <SidebarLayout banner={<HostMaintenanceNotice />} />
+              <AppLayout banner={<HostMaintenanceNotice />} />
             </SuperAdminProtectedRoute>
           }
         >

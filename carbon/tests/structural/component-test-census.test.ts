@@ -22,11 +22,9 @@ const PREDATES = 'predates the census (2026-12-23)';
 
 /** Logic files with no component test yet, relative to src/client. */
 const UNTESTED: Record<string, string> = {
-  'components/AppSidebar.tsx': PREDATES,
   'components/Carbon8Footer.tsx': PREDATES,
   'components/GitHubStarsButton.tsx': PREDATES,
   'components/NewsletterSignup.tsx': PREDATES,
-  'components/NotificationDrawer.tsx': PREDATES,
   'components/admin/DockerLogs.tsx': PREDATES,
   'components/sections/faq.tsx': PREDATES,
   'hooks/api/useAdminStats.ts': PREDATES,

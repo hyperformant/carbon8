@@ -198,6 +198,8 @@ const PANELS: [string, ('light' | 'dark')[], Vars][] = [
   ['panel-contrast (near-black)', ['light'], neutral.dark],
   ['panel-deep', ['light', 'dark'], { ...neutral.dark, ...rule('.panel-deep') }],
 ];
+/** On a bar that is filled with a status color, `currentcolor` is the text of the bar. */
+const BAR = rule('@utility filled-bar');
 const EVERY_PANEL = rule(
   '.panel-brand, .panel-accent, .panel-contrast, .panel-pale, .panel-deep'
 );
@@ -210,6 +212,9 @@ describe('THEME_DEFAULTS are what index.css paints', () => {
     ['destructive', '.dark', '--destructive'],
     ['warning', '.dark', '--warning'],
     ['success', '.dark', '--success'],
+    ['destructive', ':root', '--destructive-fill'],
+    ['warning', ':root', '--warning-fill'],
+    ['success', ':root', '--success-fill'],
   ] as const)('%s: %s %s', (key, selector, name) => {
     expect(paint(rule(selector)[name], {})).toBe(THEME_DEFAULTS[key]);
   });
@@ -274,6 +279,25 @@ describe('every color the picker offers can be read', () => {
     expect(faults).toEqual([]);
   });
 
+  it.each([
+    ['--destructive-fill-foreground', '--destructive-fill'],
+    ['--warning-fill-foreground', '--warning-fill'],
+    ['--success-fill-foreground', '--success-fill'],
+    // The bar of a notification without a status.
+    ['--button-foreground', '--button'],
+  ])('on a bar at the top: %s on %s, also on a button under the mouse', (name, fill) => {
+    const faults = PAGES.flatMap(({ color, ...looks }) =>
+      Object.entries(looks).flatMap(([look, vars]) => {
+        const [text, bar] = [paint(vars[name], vars), paint(vars[fill], vars)];
+        const hovered = paint(BAR['--accent'].replace('currentcolor', text), vars, bar);
+        return [contrast(text, bar), contrast(text, hovered)]
+          .filter((reached) => reached < 4.5)
+          .map((reached) => `${color}, ${look}: ${reached.toFixed(2)}`);
+      })
+    );
+    expect(faults).toEqual([]);
+  });
+
   it.each(PANELS)('on both ends of %s, and its button', (_name, themes, own) => {
     const faults = PAGES.flatMap((saved) =>
       themes.flatMap((theme) => {
@@ -316,17 +340,19 @@ describe('themeCss: what it writes', () => {
   it('writes a color for both themes, as picked where it already reads', () => {
     // Orange reads on black, not on white, where it gets darker and stays orange.
     expect(themeCss({ destructive: '#f97316' })).toBe(
-      'html:root{--destructive:#ae4c00;--destructive-foreground:#ffffff;}\n' +
+      'html:root{--destructive:#ae4c00;--destructive-foreground:#ffffff;' +
+        '--destructive-fill:#f97316;--destructive-fill-foreground:#1b0a03;}\n' +
         'html.dark{--destructive:#f97316;--destructive-foreground:#1b0a03;}\n'
     );
   });
 
-  it('paints buttons and panels in the picked color itself, in both themes', () => {
-    const { light, dark } = page({ primary: '#1e3a8a', accent: '#f97316' });
+  it('paints buttons, panels and bars in the picked color itself, in both themes', () => {
+    const { light, dark } = page({ primary: '#1e3a8a', accent: '#f97316', warning: '#eab308' });
     for (const vars of [light, dark]) {
       expect(vars['--button']).toBe('#1e3a8a');
       expect(vars['--panel-brand-from']).toBe('#1e3a8a');
       expect(vars['--panel-accent-from']).toBe('#f97316');
+      expect(vars['--warning-fill']).toBe('#eab308');
     }
   });
 
@@ -402,7 +428,13 @@ describe('themeCss: what it writes', () => {
   it('writes nothing for an empty theme, a default, or a setting that is not CSS', () => {
     expect(themeCss({})).toBe('');
     expect(themeCss(THEME_DEFAULTS)).toBe('');
-    expect(themeCss({ smoothScrollEnabled: false, smoothScrollIntensity: 10 })).toBe('');
+    expect(
+      themeCss({
+        smoothScrollEnabled: false,
+        smoothScrollIntensity: 10,
+        navigation: 'floating-top',
+      })
+    ).toBe('');
   });
 
   it.each([

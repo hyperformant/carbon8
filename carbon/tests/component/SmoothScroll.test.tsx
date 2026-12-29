@@ -4,7 +4,7 @@
  * on a destroyed instance), and Lenis must not initialize under reduced-motion.
  */
 
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const destroy = vi.fn();
@@ -27,6 +27,7 @@ vi.mock('lenis', () => ({
 }));
 
 import { SmoothScroll } from '@/components/SmoothScroll';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 function setReducedMotion(reduce: boolean) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -60,6 +61,28 @@ describe('SmoothScroll', () => {
     unmount();
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(cancelSpy).toHaveBeenCalled();
+  });
+
+  it('leaves the wheel to the browser while a dialog holds the page still', async () => {
+    setReducedMotion(false);
+    const page = (open: boolean) => (
+      <SmoothScroll>
+        <Dialog open={open}>
+          <DialogContent>
+            <DialogTitle>Leave the team?</DialogTitle>
+          </DialogContent>
+        </Dialog>
+      </SmoothScroll>
+    );
+    const { rerender } = render(page(false));
+    const takesTheWheel = () => construct.mock.calls[0][0].virtualScroll();
+    expect(takesTheWheel()).toBe(true);
+
+    rerender(page(true));
+    await waitFor(() => expect(takesTheWheel()).toBe(false));
+
+    rerender(page(false));
+    await waitFor(() => expect(takesTheWheel()).toBe(true));
   });
 
   it('does not initialize Lenis under reduced-motion', () => {
