@@ -1,0 +1,163 @@
+/**
+ * The app theme a super admin sets on /admin/theme: its fields, their
+ * defaults and the CSS they become. The server (/api/theme) and the
+ * browser (client/lib/theme.ts) both write that CSS with `themeCss`.
+ *
+ * A color is one value for both themes. The shade a white or a black page
+ * needs and the text on top of it are worked out here, so no choice becomes
+ * unreadable.
+ */
+
+/** The colors are what the `.dark` values in client/index.css paint. */
+export const THEME_DEFAULTS = {
+  primary: '#09e0db',
+  accent: '#f71da5',
+  destructive: '#e43978',
+  warning: '#fe9a00',
+  success: '#00bba5',
+  radius: '0.625rem',
+  smoothScrollEnabled: true,
+  smoothScrollIntensity: 60,
+};
+
+/** A saved theme holds only what differs from the defaults. */
+export type Theme = Partial<typeof THEME_DEFAULTS>;
+
+export const THEME_COLORS = ['primary', 'accent', 'destructive', 'warning', 'success'] as const;
+
+export const RADII = ['0rem', '0.25rem', '0.5rem', '0.625rem', '0.75rem', '1rem'];
+
+/** One spelling per color, with no character that could end a CSS declaration. */
+export const HEX_COLOR = /^#[0-9a-f]{6}$/;
+
+const WHITE = '#ffffff';
+const BLACK = '#000000';
+
+/** WCAG AA for normal text. */
+const READABLE = 4.5;
+
+function linearRgb(hex: string): number[] {
+  return [1, 3, 5].map((at) => {
+    const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+}
+
+/** WCAG contrast, 1 to 21. */
+function contrast(a: string, b: string): number {
+  const [low, high] = [a, b]
+    .map((hex) => {
+      const [red, green, blue] = linearRgb(hex);
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    })
+    .sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** Lightness, chroma and hue (in radians). Matrices: bottosson.github.io/posts/oklab. */
+function toOklch(hex: string): [number, number, number] {
+  const [red, green, blue] = linearRgb(hex);
+  const l = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
+  const m = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
+  const s = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const b = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    Math.hypot(a, b),
+    Math.atan2(b, a),
+  ];
+}
+
+/** sRGB channels, below 0 or above 1 when the color does not fit. */
+function toRgb(lightness: number, chroma: number, hue: number): number[] {
+  const a = chroma * Math.cos(hue);
+  const b = chroma * Math.sin(hue);
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ].map((value) => (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055));
+}
+
+/** Drops chroma until the color fits sRGB, so its hue stays. */
+function toHex(lightness: number, chroma: number, hue: number): string {
+  const fits = (c: number) => toRgb(lightness, c, hue).every((v) => v > -0.001 && v < 1.001);
+  let most = chroma;
+  if (!fits(most)) {
+    let least = 0;
+    for (let i = 0; i < 12; i++) {
+      const middle = (least + most) / 2;
+      if (fits(middle)) least = middle;
+      else most = middle;
+    }
+    most = least;
+  }
+  const channels = toRgb(lightness, most, hue).map((value) =>
+    Math.round(Math.min(1, Math.max(0, value)) * 255)
+      .toString(16)
+      .padStart(2, '0')
+  );
+  return `#${channels.join('')}`;
+}
+
+/** Text on a color: near-black in its hue, else black or white, whichever reads better. */
+function textOn(color: string): string {
+  const [, chroma, hue] = toOklch(color);
+  const ink = toHex(0.17, Math.min(chroma, 0.035), hue);
+  if (contrast(ink, color) >= READABLE) return ink;
+  return contrast(WHITE, color) > contrast(BLACK, color) ? WHITE : BLACK;
+}
+
+/** The color on a white or black page: darker or lighter, in its hue, until it reads. */
+function onPage(color: string, page: typeof WHITE | typeof BLACK): string {
+  const [lightness, chroma, hue] = toOklch(color);
+  const step = page === WHITE ? -0.01 : 0.01;
+  let shade = color;
+  for (let i = 1; contrast(shade, page) < READABLE; i++) {
+    shade = toHex(lightness + i * step, chroma, hue);
+  }
+  return shade;
+}
+
+/**
+ * CSS for what a theme changes, '' when that is nothing.
+ *
+ * SECURITY: this text goes into a stylesheet as it is, so every value is
+ * checked here and one that fails is left out, wherever the theme came from.
+ *
+ * `html:root` outweighs `:root` and `.dark` in index.css, which loads later.
+ * It would therefore also win in the dark theme, so a color always gets its
+ * `html.dark` value too.
+ */
+export function themeCss(theme: Theme): string {
+  const light: string[] = [];
+  const dark: string[] = [];
+  for (const key of THEME_COLORS) {
+    const color = theme[key];
+    if (typeof color !== 'string' || !HEX_COLOR.test(color) || color === THEME_DEFAULTS[key]) {
+      continue;
+    }
+    const name = key === 'accent' ? '--secondary-accent' : `--${key}`;
+    for (const [rules, page] of [
+      [light, WHITE],
+      [dark, BLACK],
+    ] as const) {
+      const shade = onPage(color, page);
+      rules.push(`${name}:${shade};`);
+      if (key === 'primary' || key === 'accent') {
+        rules.push(`${name}-foreground:${textOn(shade)};`);
+      }
+    }
+  }
+  const { radius } = theme;
+  if (radius !== undefined && RADII.includes(radius) && radius !== THEME_DEFAULTS.radius) {
+    light.push(`--radius:${radius};`);
+  }
+  const block = (selector: string, rules: string[]) =>
+    rules.length > 0 ? `${selector}{${rules.join('')}}\n` : '';
+  return block('html:root', light) + block('html.dark', dark);
+}

@@ -162,7 +162,8 @@ describe('no inline script: the CSP would block it, so put it in a file', () => 
         expect(inlineScripts(html), path).toEqual([]);
 
         const srcs = [...html.matchAll(/<script\b[^>]*\ssrc="([^"]+)"/g)].map(([, src]) => src);
-        expect(srcs, path).toHaveLength(2);
+        // theme-init.js, the analytics tag and the app.
+        expect(srcs, path).toHaveLength(3);
         for (const src of srcs) {
           if (!src.startsWith('/')) expect(scriptSrc, path).toContain(new URL(src).origin);
         }

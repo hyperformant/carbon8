@@ -1,11 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { AppTheme } from './components/AppTheme';
 import { HostMaintenanceNotice } from './components/admin/HostMaintenanceNotice';
 import { useAuth } from './components/auth/AuthProvider';
 import { SidebarLayout } from './components/layouts/SidebarLayout';
 import { useDocsVisibility } from './hooks/api';
-import { applyTheme } from './lib/theme';
 
 // Eagerly loaded (landing page critical path)
 import Home from './pages/Home';
@@ -141,19 +140,15 @@ function SuperAdminProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  useQuery({
-    queryKey: ['app-theme'],
-    queryFn: async () => {
-      const r = await fetch('/api/v1/admin/theme');
-      if (!r.ok) return null;
-      const data = await r.json();
-      if (data?.theme && Object.keys(data.theme).length > 0) applyTheme(data.theme);
-      return data;
-    },
-    staleTime: 1000 * 60 * 30, // 30 minutes
-    refetchOnWindowFocus: false,
-  });
+  return (
+    <>
+      <AppTheme />
+      <AppRoutes />
+    </>
+  );
+}
 
+function AppRoutes() {
   return (
     <Suspense fallback={<PageSpinner />}>
       <ScrollToTop />

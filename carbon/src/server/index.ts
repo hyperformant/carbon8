@@ -45,7 +45,7 @@ import { fileReadRoutes, filesRoutes } from './routes/v1/files';
 import { newsletterRoutes } from './routes/v1/newsletter';
 import { performanceRoutes } from './routes/v1/performance';
 import { statsRoutes } from './routes/v1/stats';
-import { themeRoutes } from './routes/v1/theme';
+import { themeRoutes, themeStylesheet } from './routes/v1/theme';
 import { billingWebhookRoutes } from './routes/webhooks/billing';
 import type { HonoVariables } from './types';
 
@@ -124,6 +124,11 @@ app.use('/api/v1/*', createRateLimiter({ windowMs: 60 * 1000, max: 100, scope: '
 // vector. Cover the bare path and the glob.
 app.use('/api/health', createRateLimiter({ windowMs: 60 * 1000, max: 100 }));
 app.use('/api/health/*', createRateLimiter({ windowMs: 60 * 1000, max: 100 }));
+
+// The saved theme as CSS. The first paint of every page waits for it, so it is
+// answered here, ahead of CORS, CSRF and the session lookup in the database.
+// No .css in the path: a CDN that caches by file extension could keep old colors.
+app.get('/api/theme', createRateLimiter({ windowMs: 60 * 1000, max: 100 }), themeStylesheet);
 
 // Auth endpoints: a general budget plus strict per-IP caps on sign-in,
 // sign-up, password reset, verification email and second factor (see

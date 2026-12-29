@@ -71,6 +71,21 @@ export function redisRetryDelay(times: number): number {
   return Math.min(times * 200, 5000);
 }
 
+/**
+ * Rejects when Redis has not answered for 250 ms. Every /api request waits for
+ * its count, and the first paint waits for /api/theme.
+ *
+ * SECURITY: with setImmediate, an answer that is already here is read first. A
+ * plain timer (or ioredis's commandTimeout) also fires when this process was
+ * busy, and one large request body keeps it busy. The caller would then be
+ * counted in memory, where every count starts at 0.
+ */
+function redisSilence(): Promise<never> {
+  return new Promise((_, reject) => {
+    setTimeout(() => setImmediate(reject, new Error('Redis did not answer in 250 ms')), 250);
+  });
+}
+
 class RedisStore implements RateLimitStore {
   private client: Redis;
   private healthy = false;
@@ -111,11 +126,14 @@ class RedisStore implements RateLimitStore {
 
     try {
       // Use Redis MULTI for atomic increment and TTL set
-      const results = await this.client
-        .multi()
-        .incr(windowKey)
-        .pexpire(windowKey, windowMs + 1000) // Extra 1s buffer
-        .exec();
+      const results = await Promise.race([
+        this.client
+          .multi()
+          .incr(windowKey)
+          .pexpire(windowKey, windowMs + 1000) // Extra 1s buffer
+          .exec(),
+        redisSilence(),
+      ]);
 
       if (!results || results[0][0]) {
         throw new Error('Redis transaction failed');
@@ -128,7 +146,10 @@ class RedisStore implements RateLimitStore {
         allowed: count <= max,
       };
     } catch (err) {
-      // Redis operation failed, mark as unhealthy
+      // Redis operation failed: count in memory until there is a new connection.
+      // After a timeout the old one is still open, so the first request that
+      // fails replaces it.
+      if (this.healthy) this.client.disconnect(true);
       this.healthy = false;
       throw err;
     }
