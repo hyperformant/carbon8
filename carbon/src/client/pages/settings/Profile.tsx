@@ -110,14 +110,12 @@ export default function Profile() {
             <CardDescription>{t('profile.accountDescription')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium">{t('dashboard.userId')}</p>
-                <code className="text-sm text-muted-foreground">{user?.id}</code>
-              </div>
+            <div>
+              <p className="font-medium">{t('dashboard.userId')}</p>
+              <code className="text-sm break-all text-muted-foreground">{user?.id}</code>
             </div>
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="min-w-0 flex-1 basis-48">
                 <p className="font-medium">{t('profile.deleteAccount')}</p>
                 <p className="text-sm text-muted-foreground">
                   {t('profile.deleteAccountDescription')}

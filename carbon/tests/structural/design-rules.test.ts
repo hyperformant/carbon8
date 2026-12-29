@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 // keyboard, on a touch screen, or with a color an owner picked. Whether every
 // such color can be read is in tests/unit/shared/theme.test.ts.
 
-const read = (file: string) =>
-  readFileSync(join(import.meta.dirname, '../../src/client', file), 'utf8');
+const CLIENT = join(import.meta.dirname, '../../src/client');
+const read = (file: string) => readFileSync(join(CLIENT, file), 'utf8');
 
 const CONTROLS = ['button', 'checkbox', 'input', 'radio-group', 'slider', 'switch', 'tabs', 'textarea', 'toggle'];
 
@@ -32,6 +32,15 @@ describe('design rules', () => {
   ])('%s has the size, lines and second text of the app', (file) => {
     expect(read(file)).toContain('data-app');
   });
+
+  // From 768px on the navigation can be beside a page and takes 240px of the window. So
+  // columns that start at `md:` start where the page has less room than just below it.
+  it.each(globSync('pages/{admin/*,settings/*,organizations/*,Dashboard,Charts,UIComponents}.tsx', { cwd: CLIENT }))(
+    '%s: its columns follow the room it has (`@container`), not the window',
+    (file) => {
+      expect(read(file)).not.toMatch(/\bmd:(grid-cols-|flex-row|columns-)/);
+    }
+  );
 
   it('a notification is not filled with a status color, which is too loud across every page', () => {
     const fill = /\bbg-(destructive|warning|success|info|button|primary|panel)/;

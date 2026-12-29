@@ -280,7 +280,8 @@ html.dark:has([data-app]) {
     @apply font-sans;
   }
   body {
-    @apply bg-background text-foreground antialiased cursor-default;
+    /* A word or an address longer than its box goes on in the next line. */
+    @apply bg-background text-foreground antialiased cursor-default wrap-break-word;
   }
 
   /* The one focus style. The gap shows the surface around the control, so the ring
@@ -592,7 +593,14 @@ html:not(.dark) .panel-contrast,
     content: none;
   }
 
-  /* Tables */
+  /* Tables, which scroll on their own where the screen is too narrow for them */
+  @media (max-width: 40rem) {
+    :where(table):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+      display: block;
+      overflow-x: auto;
+    }
+  }
+
   :where(th, td):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
     padding: 0.6em 1em;
     text-align: left;

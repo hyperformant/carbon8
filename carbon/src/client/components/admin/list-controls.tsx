@@ -37,11 +37,11 @@ export function ListPagination({ page, totalPages, onPage }: ListPaginationProps
   if (totalPages <= 1) return null;
 
   return (
-    <div className="flex items-center justify-between mt-4 pt-4 border-t">
+    <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-4 border-t">
       <p className="text-sm text-muted-foreground">
         Page {page} of {totalPages}
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={() => onPage(page - 1)} disabled={page === 1}>
           <ChevronLeft className="size-4 mr-1" />
           Previous

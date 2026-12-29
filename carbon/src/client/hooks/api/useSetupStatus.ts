@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { apiJson } from '@/lib/api';
 import { buildSetupProgress, type SetupFlags } from '@/lib/setup-progress';
 
@@ -27,6 +28,9 @@ export function useSetupStatus(options?: { enabled?: boolean }) {
         'Failed to update billing opt-out'
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: SETUP_KEY }),
+    onError: (err) => {
+      toast.error(err.message);
+    },
   });
 
   return {

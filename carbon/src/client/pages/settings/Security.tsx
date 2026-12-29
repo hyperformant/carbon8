@@ -144,8 +144,8 @@ export default function Security() {
 
         <Card>
           <CardHeader>
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 flex-1 basis-48 space-y-1">
                 <CardTitle className="flex items-center gap-2">
                   <Smartphone className="size-5" />
                   {t('security.twoFactor')}
@@ -265,7 +265,7 @@ export default function Security() {
                 <p className="text-sm text-muted-foreground text-center">
                   {t('security.cantScan')}
                 </p>
-                <code className="block text-center text-sm bg-muted p-2 rounded-md font-mono break-all">
+                <code className="block rounded-md border p-2 text-center font-mono text-sm break-all">
                   {totpSecret(setup.totpURI)}
                 </code>
               </div>
@@ -278,7 +278,7 @@ export default function Security() {
                   </p>
                   <ul
                     aria-label={t('security.backupCodes')}
-                    className="grid grid-cols-2 gap-1 bg-muted p-3 rounded-md font-mono text-sm"
+                    className="grid grid-cols-2 gap-1 rounded-md border p-3 font-mono text-sm"
                   >
                     {setup.backupCodes.map((code) => (
                       <li key={code}>{code}</li>

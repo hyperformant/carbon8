@@ -51,7 +51,7 @@ export default function OrgDetails() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { organizations, memberships, refresh, isLoading: orgsLoading } = useOrganizations();
+  const { organizations, memberships, refresh } = useOrganizations();
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState('');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -96,17 +96,6 @@ export default function OrgDetails() {
       toast.error(error.message);
     },
   });
-
-  if (orgsLoading) {
-    return (
-      <>
-        <PageHeader title={t('common.loading')} />
-        <ContentPanel variant="default" className="flex items-center justify-center">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        </ContentPanel>
-      </>
-    );
-  }
 
   if (!organization) {
     return <OrganizationNotFound />;
@@ -181,7 +170,7 @@ export default function OrgDetails() {
             <CardDescription>{t('orgSettings.idDescription')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <code className="text-sm text-muted-foreground">{organization.id}</code>
+            <code className="text-sm break-all text-muted-foreground">{organization.id}</code>
           </CardContent>
         </Card>
 
@@ -191,8 +180,8 @@ export default function OrgDetails() {
             <CardDescription>{t('orgSettings.dangerDescription')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="min-w-0 flex-1 basis-48">
                 <p className="font-medium">{t('orgSettings.deleteTitle')}</p>
                 <p className="text-sm text-muted-foreground">
                   {t('orgSettings.deleteDescription')}

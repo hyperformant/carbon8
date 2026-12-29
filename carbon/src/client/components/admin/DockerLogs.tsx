@@ -8,6 +8,7 @@ import {
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -103,6 +104,7 @@ interface DockerLogsProps {
 }
 
 export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
+  const { t } = useTranslation();
   const [selectedContainer, setSelectedContainer] = useState('all');
   const [since, setSince] = useState('10m');
   const [tail, setTail] = useState(200);
@@ -226,7 +228,13 @@ export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
           </Button>
 
           {/* Refresh button */}
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={t('common.refresh')}
+            onClick={() => refetch()}
+            disabled={isFetching}
+          >
             <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} />
           </Button>
         </div>

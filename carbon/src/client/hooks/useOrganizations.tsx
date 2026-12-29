@@ -43,8 +43,10 @@ type OrganizationsContextType = {
   isOrgOwner: boolean;
   /** Loading state */
   isLoading: boolean;
-  /** Error state */
+  /** Error state, also of a refresh that keeps the loaded list */
   error: string | null;
+  /** Failed, with no list loaded before */
+  isLoadingError: boolean;
   selectOrganization: (org: Organization) => void;
   /** Create a new organization */
   createOrganization: (name: string) => Promise<Organization>;
@@ -84,6 +86,7 @@ export function OrganizationsProvider({ children }: { children: ReactNode }) {
   const {
     data: memberships = [],
     isLoading,
+    isLoadingError,
     error: queryError,
     refetch,
   } = useQuery({
@@ -180,6 +183,7 @@ export function OrganizationsProvider({ children }: { children: ReactNode }) {
       isOrgOwner,
       isLoading: !!user && isLoading,
       error,
+      isLoadingError,
       selectOrganization,
       createOrganization,
       refresh,
@@ -194,6 +198,7 @@ export function OrganizationsProvider({ children }: { children: ReactNode }) {
       user,
       isLoading,
       error,
+      isLoadingError,
       selectOrganization,
       createOrganization,
       refresh,

@@ -9,7 +9,7 @@ import { Nav } from '@/components/Nav';
 import { SEO } from '@/components/SEO';
 import FooterSection from '@/components/sections/footer';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -52,7 +52,7 @@ export default function Contact() {
           <Card>
             <CardContent className="flex flex-col items-center py-12 text-center">
               <CheckCircle className="size-12 text-primary mb-4" />
-              <h2 className="text-2xl font-bold mb-2">Message Sent</h2>
+              <h1 className="mb-2 text-2xl">Message Sent</h1>
               <p className="text-muted-foreground mb-6">
                 Thank you for reaching out. We'll get back to you as soon as possible.
               </p>
@@ -64,7 +64,7 @@ export default function Contact() {
         ) : (
           <Card>
             <CardHeader>
-              <CardTitle className="text-2xl">Contact Us</CardTitle>
+              <h1 className="text-2xl">Contact Us</h1>
               <CardDescription>
                 Have a question or feedback? Fill out the form below and we'll get back to you.
               </CardDescription>
@@ -134,7 +134,11 @@ export default function Contact() {
                   <p className="text-sm text-destructive">{submitMutation.error.message}</p>
                 )}
 
-                <Button type="submit" className="w-full" disabled={submitMutation.isPending}>
+                <Button
+                  type="submit"
+                  className="h-auto min-h-9 w-full py-2 whitespace-normal"
+                  disabled={submitMutation.isPending}
+                >
                   {submitMutation.isPending ? (
                     <Loader2 className="size-4 mr-2 animate-spin" />
                   ) : (

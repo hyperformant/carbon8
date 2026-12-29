@@ -570,7 +570,7 @@ if (process.env.NODE_ENV !== 'production') {
     apiReference({
       url: '/api/openapi.json',
       pageTitle: '{{PROJECT_DISPLAY_NAME}} API',
-      theme: 'purple',
+      theme: 'default',
       // Scalar's own toolbar, hosting invitation and AI chat: on by default
       // on localhost, and they advertise Scalar's products on your docs.
       showDeveloperTools: 'never',

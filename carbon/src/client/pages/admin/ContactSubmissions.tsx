@@ -8,6 +8,7 @@ import {
 } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { apiJson } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import { ContentPanel } from '../../components/ContentPanel';
 
 interface ContactSubmission {
@@ -35,6 +37,16 @@ interface ContactSubmission {
 
 const queryKey = ['admin', 'contact-submissions'];
 
+/**
+ * SECURITY: a visitor wrote both values. Not encoded, a subject like `Hi&bcc=...` would add a
+ * recipient or a text to the admin's reply, and a line break a mail header.
+ */
+function replyLink({ email, subject }: ContactSubmission): string {
+  const address = email.split('@').map(encodeURIComponent).join('@');
+  const line = `Re: ${subject.replace(/[\r\n]+/g, ' ')}`;
+  return `mailto:${address}?subject=${encodeURIComponent(line)}`;
+}
+
 function StatusBadge({ status }: { status: string }) {
   const variants: Record<string, 'default' | 'secondary' | 'outline' | 'destructive'> = {
     unread: 'default',
@@ -46,10 +58,11 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function AdminContactSubmissions() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [selectedSubmission, setSelectedSubmission] = useState<ContactSubmission | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const { data, isLoading, error } = useQuery<{
+  const { data, isLoading, isLoadingError, error } = useQuery<{
     submissions: ContactSubmission[];
     total: number;
   }>({
@@ -69,8 +82,10 @@ export default function AdminContactSubmissions() {
         { method: 'PATCH', body: { status } },
         'Failed to update'
       ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey });
+    // Waits for the list, which is where the new status shows.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+    onError: (err) => {
+      toast.error(err.message);
     },
   });
 
@@ -79,18 +94,30 @@ export default function AdminContactSubmissions() {
       apiJson<void>(`/api/v1/admin/contact/${id}`, { method: 'DELETE' }, 'Failed to delete'),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
-      setSelectedSubmission(null);
+      setSelectedId(null);
       toast.success('Submission deleted');
+    },
+    onError: (err) => {
+      toast.error(err.message);
     },
   });
 
   const submissions = data?.submissions ?? [];
+  // Read from the list, so the open message shows the status that is saved.
+  const selected = submissions.find((submission) => submission.id === selectedId);
+
+  const open = (submission: ContactSubmission) => {
+    setSelectedId(submission.id);
+    if (submission.status === 'unread') {
+      updateMutation.mutate({ id: submission.id, status: 'read' });
+    }
+  };
 
   return (
     <>
       <PageHeader
         title="Contact Submissions"
-        description={`${data?.total ?? 0} total submissions`}
+        description={data ? `${data.total} total submissions` : isLoading && t('common.loading')}
       />
 
       <ContentPanel variant="default">
@@ -107,10 +134,8 @@ export default function AdminContactSubmissions() {
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="size-6 animate-spin text-muted-foreground" />
               </div>
-            ) : error ? (
-              <div className="py-8 text-center text-destructive">
-                {error instanceof Error ? error.message : 'Failed to load submissions'}
-              </div>
+            ) : isLoadingError ? (
+              <div className="py-8 text-center text-destructive">{error.message}</div>
             ) : submissions.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">
                 No contact submissions yet.
@@ -118,28 +143,23 @@ export default function AdminContactSubmissions() {
             ) : (
               <div className="space-y-2">
                 {submissions.map((submission) => (
+                  // The subject is the row's button, stretched over the row under the other two.
                   <div
                     key={submission.id}
-                    className="flex items-center justify-between rounded-lg border p-3 hover:bg-accent transition-colors cursor-pointer"
-                    onClick={() => {
-                      setSelectedSubmission(submission);
-                      if (submission.status === 'unread') {
-                        updateMutation.mutate({ id: submission.id, status: 'read' });
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') setSelectedSubmission(submission);
-                    }}
-                    role="button"
-                    tabIndex={0}
+                    className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border p-3 transition-colors hover:bg-accent"
                   >
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`font-medium text-sm ${submission.status === 'unread' ? 'text-foreground' : 'text-muted-foreground'}`}
+                    <div className="min-w-0 flex-1 basis-48 space-y-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <button
+                          type="button"
+                          onClick={() => open(submission)}
+                          className={cn(
+                            'min-w-0 cursor-pointer text-left text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring',
+                            submission.status !== 'unread' && 'text-muted-foreground'
+                          )}
                         >
                           {submission.subject}
-                        </span>
+                        </button>
                         <StatusBadge status={submission.status} />
                       </div>
                       <div className="text-xs text-muted-foreground">
@@ -147,24 +167,22 @@ export default function AdminContactSubmissions() {
                         {new Date(submission.created_at).toLocaleDateString()}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 pointer-coarse:gap-3 ml-2">
+                    <div className="ml-auto flex items-center gap-1 pointer-coarse:gap-3">
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateMutation.mutate({ id: submission.id, status: 'archived' });
-                        }}
+                        aria-label={t('common.archiveName', { name: submission.subject })}
+                        onClick={() =>
+                          updateMutation.mutate({ id: submission.id, status: 'archived' })
+                        }
                       >
                         <Archive className="size-3.5" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteMutation.mutate(submission.id);
-                        }}
+                        aria-label={t('common.deleteName', { name: submission.subject })}
+                        onClick={() => deleteMutation.mutate(submission.id)}
                       >
                         <Trash2 className="size-3.5" />
                       </Button>
@@ -178,36 +196,32 @@ export default function AdminContactSubmissions() {
       </ContentPanel>
 
       {/* Submission detail dialog */}
-      <Dialog open={!!selectedSubmission} onOpenChange={() => setSelectedSubmission(null)}>
+      <Dialog open={!!selected} onOpenChange={() => setSelectedId(null)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{selectedSubmission?.subject}</DialogTitle>
+            <DialogTitle>{selected?.subject}</DialogTitle>
             <DialogDescription>
-              From {selectedSubmission?.name} ({selectedSubmission?.email}) &middot;{' '}
-              {selectedSubmission && new Date(selectedSubmission.created_at).toLocaleString()}
+              From {selected?.name} ({selected?.email}) &middot;{' '}
+              {selected && new Date(selected.created_at).toLocaleString()}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <p className="text-sm whitespace-pre-wrap">{selectedSubmission?.message}</p>
-            <div className="flex items-center gap-2">
+            <p className="text-sm whitespace-pre-wrap">{selected?.message}</p>
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" asChild>
-                <a
-                  href={`mailto:${selectedSubmission?.email}?subject=Re: ${selectedSubmission?.subject}`}
-                >
+                <a href={selected && replyLink(selected)}>
                   <Mail className="size-3.5 mr-1" />
                   Reply via Email
                 </a>
               </Button>
-              {selectedSubmission?.status !== 'replied' && (
+              {selected && selected.status !== 'replied' && (
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    if (selectedSubmission) {
-                      updateMutation.mutate({ id: selectedSubmission.id, status: 'replied' });
-                      setSelectedSubmission({ ...selectedSubmission, status: 'replied' });
-                    }
-                  }}
+                  onClick={() => updateMutation.mutate({ id: selected.id, status: 'replied' })}
+                  disabled={
+                    updateMutation.isPending && updateMutation.variables.status === 'replied'
+                  }
                 >
                   <Eye className="size-3.5 mr-1" />
                   Mark as Replied

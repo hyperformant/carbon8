@@ -10,10 +10,13 @@ import {
   IconSparkles,
 } from '@tabler/icons-react';
 import { type ComponentType, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDocsVisibility } from '@/hooks/api';
@@ -41,17 +44,27 @@ const STEP_ICON: Record<SetupIcon, ComponentType<{ className?: string }>> = {
 const isExternal = (url: string) => /^https?:\/\//.test(url);
 
 function CopyCommand({ command, className }: { command: string; className?: string }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      // A page without HTTPS has no clipboard, and a browser can refuse.
+      await navigator.clipboard.writeText(command);
+    } catch {
+      toast.error(t('common.copyFailed'));
+      return;
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1300);
+  };
+
   return (
     <button
       type="button"
-      onClick={() => {
-        navigator.clipboard?.writeText(command).catch(() => {});
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1300);
-      }}
+      onClick={copy}
       className={cn(
-        'group/cmd relative tap-area hover:border-primary flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 font-mono text-[11px] transition-colors',
+        'relative tap-area hover:border-primary flex min-h-7 items-center gap-1 rounded-lg border border-border px-1.5 font-mono text-[0.6875rem] transition-colors @xs:gap-2 @xs:px-2.5',
         className
       )}
     >
@@ -59,14 +72,28 @@ function CopyCommand({ command, className }: { command: string; className?: stri
         <span className="text-success flex-1 text-left">Copied to clipboard ✓</span>
       ) : (
         <>
-          <span className="text-primary">$</span>
-          <span className="text-foreground min-w-0 flex-1 truncate text-left">{command}</span>
+          <span className="text-primary hidden @xs:inline">$</span>
+          <span className="text-foreground min-w-0 flex-1 text-left wrap-anywhere @xs:truncate">
+            {command}
+          </span>
         </>
       )}
       <IconCopy
         className={cn('size-3.5 shrink-0', copied ? 'text-success' : 'text-muted-foreground')}
       />
     </button>
+  );
+}
+
+/**
+ * The command on the Spotlight. The glass is an element of its own, because both it
+ * and the button's `tap-area` draw with ::after.
+ */
+function GlassCommand({ command }: { command: string }) {
+  return (
+    <div className="glass relative mt-4 rounded-lg hover:ring-1 hover:ring-foreground">
+      <CopyCommand command={command} className="w-full border-0" />
+    </div>
   );
 }
 
@@ -78,8 +105,8 @@ function CopyCommand({ command, className }: { command: string; className?: stri
  * - the title line is `5` tall (`text-sm`), so the node is pulled up by half the
  *   difference (`-mt-2`) to put its centre on the title's centre;
  * - the connector runs from this node's bottom edge (`py-2.5 - 2 + 9 = 9.5`) to
- *   the next node's top edge (`-bottom-0.5`), never behind a node: most have
- *   no fill.
+ *   the next node's top edge (`-bottom-0.5`), never behind a node: only a done
+ *   one has a fill.
  * Rows carry `px-2` of padding, hence `left-6.5`.
  */
 const CONNECTOR = 'top-9.5 -bottom-0.5 left-6.5 w-0.5 -translate-x-1/2';
@@ -90,13 +117,14 @@ interface StepNodeProps {
 }
 
 /**
- * The step's circle carries every interaction state, so the row itself stays
- * unhighlighted:
- * - current: a primary outline;
- * - hovered: a faint primary ring set off from the circle by a 2px gap, a
- *   cue that the step is clickable (pure CSS: hovering anywhere on the row
- *   hovers the step button's overlay, and the button is the `group/step`);
- * - selected: the same ring at full strength, which wins over hover;
+ * The step's circle carries every state, so the row itself stays unhighlighted:
+ * - done: filled in the button color, with a check;
+ * - current: a 2px primary outline, the others a thin one;
+ * - selected: a primary ring around it, set off by a 2px gap. On the current step
+ *   its own outline is that ring;
+ * - hovered: the same ring, faint, a cue that the step is clickable (pure CSS:
+ *   hovering anywhere on the row hovers the step button's overlay, and the button
+ *   is the `group/step`);
  * - keyboard focus: an outline outside the ring.
  */
 function StepNode({ step, selected }: StepNodeProps) {
@@ -104,14 +132,14 @@ function StepNode({ step, selected }: StepNodeProps) {
     <span
       data-selected={selected || undefined}
       className={cn(
-        'relative z-10 -mt-2 flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-shadow',
+        'relative z-10 -mt-2 flex size-9 shrink-0 items-center justify-center rounded-full border transition-shadow',
         'ring-offset-background outline-ring group-focus-visible/step:outline-2 group-focus-visible/step:outline-offset-[6px]',
-        step.done && 'border-success bg-success text-success-foreground',
-        step.current && 'border-primary text-primary',
+        step.done && 'border-button-line bg-button text-button-foreground',
+        step.current && 'border-2 border-primary text-primary',
         !step.done && !step.current && 'border-border-strong text-muted-foreground',
-        selected
-          ? 'ring-primary ring-2 ring-offset-2'
-          : 'group-hover/step:ring-primary/45 group-hover/step:ring-2 group-hover/step:ring-offset-2'
+        !selected &&
+          'group-hover/step:ring-primary/45 group-hover/step:ring-2 group-hover/step:ring-offset-2',
+        selected && !step.current && 'ring-primary ring-2 ring-offset-2'
       )}
     >
       {step.done ? (
@@ -151,7 +179,7 @@ function TimelineStep({ step, isLast, selected, onSelect }: TimelineStepProps) {
           className={cn(
             'absolute z-0 rounded-full',
             CONNECTOR,
-            step.done ? 'bg-primary' : 'bg-border'
+            step.done ? 'bg-button/55' : 'bg-foreground/14'
           )}
         />
       )}
@@ -173,15 +201,12 @@ function TimelineStep({ step, isLast, selected, onSelect }: TimelineStepProps) {
               {step.label}
             </span>
             {step.current && (
-              <Badge className="h-4 px-1.5 text-[9.5px] tracking-wide uppercase">Next up</Badge>
+              <Badge className="h-4 px-1.5 text-[0.59375rem] tracking-wide uppercase">
+                Next up
+              </Badge>
             )}
             {step.launch && (
-              <Badge
-                variant="outline"
-                className="text-primary border-primary h-4 px-1.5 text-[9.5px] tracking-wide uppercase"
-              >
-                Launch
-              </Badge>
+              <Badge className="h-4 px-1.5 text-[0.59375rem] tracking-wide uppercase">Launch</Badge>
             )}
           </span>
           <span className="text-muted-foreground mt-0.5 block text-xs">{step.description}</span>
@@ -192,15 +217,17 @@ function TimelineStep({ step, isLast, selected, onSelect }: TimelineStepProps) {
         <CopyCommand command={step.command} className="relative z-30 w-[320px] max-w-full" />
         {step.done ? (
           step.optedOut ? (
-            <Badge variant="secondary" className="h-5 px-2 text-[10px]">
+            <Badge variant="secondary" className="h-5 px-2 text-[0.625rem]">
               Skipped
             </Badge>
           ) : (
-            <span className="text-success text-xs">✓ Done</span>
+            <span className="text-muted-foreground text-xs">✓ Done</span>
           )
         ) : partner ? (
-          <span className="text-foreground flex items-center gap-1.5 rounded-4xl border border-border px-2.5 py-1 text-xs">
-            <span className="text-muted-foreground text-[10px] tracking-wide uppercase">Rec</span>
+          <span className="flex flex-wrap items-center gap-x-1.5 rounded-4xl border border-border-strong px-2.5 py-1 text-xs">
+            <span className="text-muted-foreground text-[0.625rem] tracking-wide uppercase">
+              Rec
+            </span>
             {partner.name}
           </span>
         ) : null}
@@ -250,28 +277,25 @@ function Spotlight({
       id="setup-spotlight"
       aria-live="polite"
       aria-label={`${step.label} setup`}
-      className="relative self-start rounded-2xl border p-5"
+      className="panel-brand self-start rounded-[calc(var(--radius)*1.6)] border p-4 @xs:p-6"
     >
       <div
         data-testid="spotlight-eyebrow"
-        className={cn(
-          'text-[10px] font-semibold tracking-[0.1em] uppercase',
-          step.current ? 'text-primary' : step.done ? 'text-success' : 'text-muted-foreground'
-        )}
+        className="text-muted-foreground text-[0.625rem] font-semibold tracking-[0.1em] uppercase"
       >
         {spotlightEyebrow(step, total)}
       </div>
-      <div className="mt-3 flex items-center gap-3">
-        <div className="text-primary flex size-11 items-center justify-center rounded-xl border border-border-strong">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="bg-foreground text-background flex size-11 shrink-0 items-center justify-center rounded-[calc(var(--radius)*1.1)]">
           <Icon className="size-5" />
         </div>
-        <h3 className="text-lg font-bold tracking-tight">{step.label}</h3>
+        <h3 className="text-lg font-semibold tracking-tight">{step.label}</h3>
       </div>
       <p className="text-muted-foreground mt-3 text-sm">{step.spotlightDescription}</p>
 
       {integrations ? (
         <>
-          <div className="text-muted-foreground mt-4 mb-2 text-[10px] font-semibold tracking-wide uppercase">
+          <div className="text-muted-foreground mt-4 mb-2 text-[0.625rem] font-semibold tracking-wide uppercase">
             Integrations
           </div>
           <RadioGroup
@@ -283,7 +307,11 @@ function Spotlight({
               <label
                 key={int.id}
                 htmlFor={`int-${int.id}`}
-                className="border-border-strong has-[[data-checked]]:border-primary has-[[data-checked]]:ring-1 has-[[data-checked]]:ring-primary flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors"
+                className={cn(
+                  'glass relative flex cursor-pointer flex-wrap items-center gap-3 rounded-[calc(var(--radius)*1.1)] p-3',
+                  integrations.length > 1 &&
+                    'has-[[data-checked]]:ring-2 has-[[data-checked]]:ring-foreground'
+                )}
               >
                 <span
                   className="flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold"
@@ -291,13 +319,13 @@ function Spotlight({
                 >
                   {int.logo.text}
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
+                <span className="order-last min-w-0 basis-full @xs:order-none @xs:flex-1">
+                  <span className="flex flex-wrap items-center gap-x-2">
                     <span className="text-sm font-semibold">{int.name}</span>
                     {int.isPartner && (
                       <Badge
                         variant="outline"
-                        className="text-primary border-primary h-4 px-1.5 text-[9.5px] tracking-wide uppercase"
+                        className="h-4 px-1.5 text-[0.59375rem] tracking-wide uppercase"
                       >
                         Partner
                       </Badge>
@@ -305,36 +333,36 @@ function Spotlight({
                   </span>
                   <span className="text-muted-foreground block text-xs">{int.pitch}</span>
                 </span>
-                <RadioGroupItem value={int.id} id={`int-${int.id}`} />
+                <RadioGroupItem value={int.id} id={`int-${int.id}`} className="ml-auto" />
               </label>
             ))}
           </RadioGroup>
 
-          <CopyCommand command={command} className="mt-4 w-full" />
+          <GlassCommand command={command} />
 
           {selected &&
             showCta &&
             (isExternal(selected.url) ? (
-              <Button asChild className="mt-2.5 w-full">
+              <Button asChild className="mt-3 h-auto min-h-9 w-full py-2 whitespace-normal">
                 <a href={selected.url} target="_blank" rel="noopener noreferrer">
                   {selected.ctaLabel} →
                 </a>
               </Button>
             ) : (
-              <Button asChild className="mt-2.5 w-full">
+              <Button asChild className="mt-3 h-auto min-h-9 w-full py-2 whitespace-normal">
                 <Link to={selected.url}>{selected.ctaLabel} →</Link>
               </Button>
             ))}
         </>
       ) : (
         <>
-          <CopyCommand command={step.command} className="mt-4 w-full" />
+          <GlassCommand command={step.command} />
           {step.id === 'payments' && !step.done && (
             <button
               type="button"
               onClick={onSkipBilling}
               disabled={busy}
-              className="text-muted-foreground hover:text-foreground mt-3 block w-full text-center text-xs underline-offset-2 hover:underline disabled:opacity-50"
+              className="relative tap-area text-muted-foreground hover:text-foreground mt-3 pointer-coarse:mt-6 block w-full text-center text-xs underline-offset-2 hover:underline disabled:opacity-50"
             >
               Not charging? Skip payments
             </button>
@@ -346,7 +374,8 @@ function Spotlight({
 }
 
 export function SetupProgress() {
-  const { progress, isLoading, isError, setBillingOptOut } = useSetupStatus();
+  const { t } = useTranslation();
+  const { progress, isLoading, setBillingOptOut } = useSetupStatus();
   // `null` follows the current step, so the panel advances as steps complete
   // until the operator picks one explicitly.
   const [selectedId, setSelectedId] = useState<SetupStepId | null>(null);
@@ -362,7 +391,18 @@ export function SetupProgress() {
     );
   }
 
-  if (isError || !progress) return null;
+  if (!progress) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardDescription className="text-xs font-medium tracking-wide uppercase">
+            {t('admin.setupProgress')}
+          </CardDescription>
+          <p className="mt-2 text-sm text-destructive">{t('common.notLoaded')}</p>
+        </CardHeader>
+      </Card>
+    );
+  }
 
   // With every step complete there is no current step: default to the deploy
   // finale so the panel, and step browsing, stay available.
@@ -373,12 +413,15 @@ export function SetupProgress() {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardDescription className="text-xs font-medium tracking-wide uppercase">
-              Setup progress
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0 flex-1 basis-36">
+            <CardDescription
+              id="setup-progress-label"
+              className="text-xs font-medium tracking-wide uppercase"
+            >
+              {t('admin.setupProgress')}
             </CardDescription>
-            <CardTitle className="mt-2 text-[15px] font-medium">
+            <CardTitle className="mt-2 text-[0.9375rem] font-medium">
               {progress.complete ? (
                 <>You&rsquo;re all set. Ready for production 🚀</>
               ) : (
@@ -390,7 +433,7 @@ export function SetupProgress() {
               )}
             </CardTitle>
           </div>
-          <div className="text-right leading-none">
+          <div className="leading-none @2xs:text-right">
             <div className="text-foreground text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
               {progress.percent}%
             </div>
@@ -399,20 +442,15 @@ export function SetupProgress() {
             </div>
           </div>
         </div>
-        <div className="ring-border-strong mt-3 h-2 w-full overflow-hidden rounded-full ring-1 ring-inset">
-          <div
-            data-slot="progress-indicator"
-            className={cn(
-              'h-full rounded-full transition-all duration-500',
-              progress.complete ? 'bg-success' : 'bg-primary'
-            )}
-            style={{ width: `${progress.percent}%` }}
-          />
-        </div>
+        <Progress
+          value={progress.percent}
+          aria-labelledby="setup-progress-label"
+          className="mt-3"
+        />
       </CardHeader>
 
       <CardContent>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_366px] lg:gap-8">
+        <div className="grid grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,1fr)_366px] @4xl:gap-8">
           <div className="-mx-2">
             {progress.steps.map((step, i) => (
               <TimelineStep

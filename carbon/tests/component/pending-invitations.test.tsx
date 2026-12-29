@@ -54,7 +54,7 @@ describe('PendingInvitations', () => {
     stubFetch({ [LIST]: [list({ invitations: [acme] })] });
     await renderApp('/dashboard', routes);
     expect(await screen.findByText('Acme')).toBeInTheDocument();
-    expect(screen.getByText('MEMBER')).toBeInTheDocument();
+    expect(screen.getByText('dashboard.roles.MEMBER')).toBeInTheDocument();
     expect(screen.getByText('invitations.description')).toBeInTheDocument();
   });
 

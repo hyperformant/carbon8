@@ -28,6 +28,7 @@ Subtle, bold, minimal, clean. The page is plain black or white, most things on i
 - One page color: `#000` in the dark theme, `#fff` in the light one. Nothing is drawn behind the content.
 - A card is a 1 px line around the page color, without a fill. Two nearly equal surfaces never sit on top of each other.
 - Depth comes from the panels. Shadow, blur, glow, grain, gradient text, pale washes and tinted boxes are not used.
+- The columns of a signed-in page follow the room it has (`@container` with `@xl:`), not the window (`md:`). The navigation can take 240 px of that window.
 
 ### Panels
 

@@ -2,8 +2,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import '@/lib/i18n';
 import { buildSetupProgress, type SetupFlags } from '@/lib/setup-progress';
 
 // The Overview setup stepper: every step is browsable. Clicking a step (its
@@ -20,6 +22,8 @@ const NOTHING_DONE: SetupFlags = {
   billingOptOut: false,
 };
 
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+
 const mutate = vi.fn();
 let flags: SetupFlags = NOTHING_DONE;
 
@@ -27,7 +31,6 @@ vi.mock('@/hooks/api/useSetupStatus', () => ({
   useSetupStatus: () => ({
     progress: buildSetupProgress(flags),
     isLoading: false,
-    isError: false,
     setBillingOptOut: { mutate, isPending: false },
   }),
 }));
@@ -51,6 +54,31 @@ const rowOf = (label: RegExp) => stepButton(label).parentElement as HTMLElement;
 
 describe('SetupProgress stepper', () => {
   beforeEach(() => mutate.mockReset());
+
+  it('says how far the setup is, also to a screen reader', () => {
+    renderStepper({ ...NOTHING_DONE, email: true });
+    expect(screen.getByText('43%')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '43'
+    );
+  });
+
+  it('says that a command was copied only when it was', async () => {
+    const user = userEvent.setup();
+    renderStepper();
+    const copy = () =>
+      within(rowOf(/Email/)).getByRole('button', { name: /carbon8 configure email|Copied/ });
+
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('Not allowed'));
+    await user.click(copy());
+    expect(toast.error).toHaveBeenCalledWith('Could not be copied');
+    expect(copy()).not.toHaveTextContent('Copied');
+
+    await user.click(copy());
+    expect(copy()).toHaveTextContent('Copied to clipboard');
+    expect(await navigator.clipboard.readText()).toBe('carbon8 configure email');
+  });
 
   it('defaults to the current step with a "Next up" header', () => {
     renderStepper();
@@ -167,6 +195,9 @@ describe('SetupProgress stepper', () => {
     await user.click(stepButton(/Email/));
     expect(eyebrow()).toHaveTextContent('✓ Done · Step 3 of 7');
     expect(within(spotlight()).getAllByRole('radio')).toHaveLength(4);
+    // The chosen one of several has a ring.
+    const chosen = within(spotlight()).getByRole('radio', { checked: true });
+    expect(chosen.closest('label')).toHaveClass('has-[[data-checked]]:ring-2');
     expect(within(spotlight()).getByText('carbon8 configure email resend')).toBeInTheDocument();
   });
 

@@ -8,6 +8,8 @@ import {
 } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,32 +25,45 @@ import {
   servicesStatusQueryKey,
   useServicesStatus,
 } from '@/hooks/api/useServicesStatus';
-import { apiFetch } from '@/lib/api';
+import { apiJson } from '@/lib/api';
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || '0.1.0';
 
-async function restartService(container: string): Promise<{ success: boolean; error?: string }> {
-  const response = await apiFetch(`/api/_internal/services/status/restart/${container}`, {
-    method: 'POST',
-  });
-  return response.json();
+async function restartService(container: string, fallback: string): Promise<void> {
+  await apiJson(
+    `/api/_internal/services/status/restart/${container}`,
+    { method: 'POST' },
+    fallback
+  );
 }
 
-async function restartAllServices(): Promise<{ success: boolean }> {
-  const response = await apiFetch('/api/_internal/services/status/restart', {
-    method: 'POST',
-  });
-  return response.json();
+async function restartAllServices(fallback: string): Promise<void> {
+  const { results } = await apiJson<{ results: { success: boolean; error?: string }[] }>(
+    '/api/_internal/services/status/restart',
+    { method: 'POST' },
+    fallback
+  );
+  // The answer is 200 also when some of them did not restart.
+  const failed = results.find((result) => !result.success);
+  if (failed) throw new Error(failed.error ?? fallback);
+}
+
+/**
+ * In local development this request passes Traefik, so a restart of Traefik loses the answer.
+ * That is a TypeError and says nothing about the restart: the status read again after it does.
+ */
+function showRestartError(err: Error) {
+  if (!(err instanceof TypeError)) toast.error(err.message);
 }
 
 function StatusIcon({ status }: { status: ServiceStatus['status'] }) {
   switch (status) {
     case 'healthy':
-      return <CheckCircle2 className="size-4 text-success" />;
+      return <CheckCircle2 className="size-4 shrink-0 text-success" />;
     case 'unhealthy':
-      return <AlertCircle className="size-4 text-destructive" />;
+      return <AlertCircle className="size-4 shrink-0 text-destructive" />;
     default:
-      return <Activity className="size-4 text-warning" />;
+      return <Activity className="size-4 shrink-0 text-warning" />;
   }
 }
 
@@ -59,6 +74,7 @@ const STATUS_BADGE = {
 } as const;
 
 export function ServicesStatus() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [restartingContainers, setRestartingContainers] = useState<Set<string>>(new Set());
 
@@ -82,10 +98,11 @@ export function ServicesStatus() {
   const isRefreshing = showRefreshing;
 
   const restartMutation = useMutation({
-    mutationFn: restartService,
+    mutationFn: (container: string) => restartService(container, t('admin.restartFailed')),
     onMutate: (container) => {
       setRestartingContainers((prev) => new Set(prev).add(container));
     },
+    onError: showRestartError,
     onSettled: (_, __, container) => {
       setRestartingContainers((prev) => {
         const next = new Set(prev);
@@ -98,7 +115,7 @@ export function ServicesStatus() {
   });
 
   const restartAllMutation = useMutation({
-    mutationFn: restartAllServices,
+    mutationFn: () => restartAllServices(t('admin.restartFailed')),
     onMutate: () => {
       if (data?.services) {
         setRestartingContainers(
@@ -106,6 +123,7 @@ export function ServicesStatus() {
         );
       }
     },
+    onError: showRestartError,
     onSettled: () => {
       setRestartingContainers(new Set());
       // Refetch status after restart
@@ -175,13 +193,13 @@ export function ServicesStatus() {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div>
             <CardTitle className="flex items-center gap-2">
               <Activity className="size-5" />
               Services Status
             </CardTitle>
-            <CardDescription className="flex items-center gap-2">
+            <CardDescription className="flex flex-wrap items-center gap-x-2">
               {summary.healthy} of {summary.total} services healthy
               {isRefreshing && (
                 <span className="inline-flex items-center gap-1 text-muted-foreground">
@@ -191,7 +209,7 @@ export function ServicesStatus() {
               )}
             </CardDescription>
           </div>
-          <div className="text-right text-sm">
+          <div className="text-sm @2xs:text-right">
             <p className="font-medium">{data.environment}</p>
             <p className="text-muted-foreground">v{APP_VERSION}</p>
           </div>
@@ -204,27 +222,28 @@ export function ServicesStatus() {
             return (
               <div
                 key={service.container}
-                className="flex items-center justify-between rounded-lg border px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border px-3 py-2"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 basis-32 items-center gap-3">
                   {isRestarting ? (
-                    <RefreshCw className="size-4 animate-spin text-muted-foreground" />
+                    <RefreshCw className="size-4 shrink-0 animate-spin text-muted-foreground" />
                   ) : (
                     <StatusIcon status={service.status} />
                   )}
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-medium">{service.name}</p>
+                    {service.error && !isRestarting && (
+                      <p className="text-xs text-destructive">{service.error}</p>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex shrink-0 items-center gap-3">
                   {isRestarting ? (
                     <span className="text-xs text-muted-foreground">Restarting...</span>
                   ) : isRefreshing ? (
                     <Loader2 className="size-3 animate-spin text-muted-foreground" />
                   ) : service.latencyMs !== undefined && service.status === 'healthy' ? (
                     <span className="text-xs text-muted-foreground">{service.latencyMs}ms</span>
-                  ) : service.error ? (
-                    <span className="text-xs text-destructive">{service.error}</span>
                   ) : null}
                   {isRestarting ? null : (
                     <Badge variant={STATUS_BADGE[service.status]}>{service.status}</Badge>

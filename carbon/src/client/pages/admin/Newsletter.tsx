@@ -1,15 +1,20 @@
 import {
+  IconClock as Clock,
   IconDownload as Download,
   IconLoader2 as Loader2,
   IconMail as Mail,
   IconSearch as Search,
   IconSend as Send,
   IconTrash as Trash2,
+  IconUserCheck as UserCheck,
+  IconUserMinus as UserMinus,
   IconUsers as Users,
 } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { KpiCard } from '@/components/KpiCard';
 import { PageHeader } from '@/components/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -57,18 +62,22 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function AdminNewsletter() {
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeSubject, setComposeSubject] = useState('');
   const [composeBody, setComposeBody] = useState('');
 
-  const { data: stats } = useQuery<Stats>({
+  const { data: stats, isLoading: statsLoading } = useQuery<Stats>({
     queryKey: statsKey,
     queryFn: () => apiJson<Stats>('/api/v1/admin/newsletter/stats', {}, 'Failed to fetch stats'),
   });
 
-  const { data, isLoading, error } = useQuery<{ subscribers: Subscriber[]; total: number }>({
+  const { data, isLoading, isLoadingError, error } = useQuery<{
+    subscribers: Subscriber[];
+    total: number;
+  }>({
     queryKey: [...subscribersKey, search],
     queryFn: () => {
       const params = new URLSearchParams({ limit: '50' });
@@ -139,30 +148,35 @@ export default function AdminNewsletter() {
     <>
       <PageHeader title="Newsletter" description="Manage subscribers and send newsletters" />
 
-      <ContentPanel variant="default">
+      <ContentPanel variant="default" className="@container">
         <div className="space-y-6">
           {/* Stats */}
-          {stats && (
-            <div className="grid gap-4 sm:grid-cols-4">
-              {[
-                { label: 'Total', value: stats.total },
-                { label: 'Active', value: stats.active },
-                { label: 'Pending', value: stats.pending },
-                { label: 'Unsubscribed', value: stats.unsubscribed },
-              ].map((stat) => (
-                <Card key={stat.label}>
-                  <CardContent className="pt-4 pb-4">
-                    <div className="text-2xl font-bold">{stat.value}</div>
-                    <div className="text-xs text-muted-foreground">{stat.label}</div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
+          <div className="grid grid-cols-1 gap-4 @xs:grid-cols-2 @3xl:grid-cols-4">
+            {(
+              [
+                ['total', Users],
+                ['active', UserCheck],
+                ['pending', Clock],
+                ['unsubscribed', UserMinus],
+              ] as const
+            ).map(([key, icon]) => (
+              <KpiCard
+                key={key}
+                label={t(`admin.newsletter.${key}`)}
+                value={stats?.[key].toLocaleString(i18n.resolvedLanguage)}
+                icon={icon}
+                loading={statsLoading}
+              />
+            ))}
+          </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-2">
-            <Button onClick={() => setComposeOpen(true)} disabled={!stats?.active}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              className="h-auto min-h-9 max-w-full py-2 whitespace-normal"
+              onClick={() => setComposeOpen(true)}
+              disabled={!stats?.active}
+            >
               <Send className="size-4 mr-2" />
               Compose Newsletter
             </Button>
@@ -179,7 +193,9 @@ export default function AdminNewsletter() {
                 <Users className="size-5" />
                 Subscribers
               </CardTitle>
-              <CardDescription>{data?.total ?? 0} total subscribers</CardDescription>
+              <CardDescription>
+                {data ? `${data.total} total subscribers` : isLoading && t('common.loading')}
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="mb-4 relative">
@@ -196,38 +212,39 @@ export default function AdminNewsletter() {
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="size-6 animate-spin text-muted-foreground" />
                 </div>
-              ) : error ? (
+              ) : isLoadingError ? (
                 <div className="py-8 text-center text-destructive">
                   {error instanceof Error ? error.message : 'Failed to load subscribers'}
                 </div>
               ) : subscribers.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">
-                  No subscribers yet.
+                  {search ? t('admin.noSubscribersMatch') : 'No subscribers yet.'}
                 </p>
               ) : (
                 <div className="space-y-2">
                   {subscribers.map((sub) => (
                     <div
                       key={sub.id}
-                      className="flex items-center justify-between rounded-md border px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border px-3 py-2"
                     >
-                      <div className="flex items-center gap-3">
-                        <Mail className="size-4 text-muted-foreground" />
-                        <div>
+                      <div className="flex min-w-0 flex-1 basis-52 items-center gap-3">
+                        <Mail className="size-4 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0">
                           <div className="text-sm font-medium">{sub.email}</div>
                           {sub.name && (
                             <div className="text-xs text-muted-foreground">{sub.name}</div>
                           )}
                         </div>
-                        <StatusBadge status={sub.status} />
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="ml-auto flex flex-wrap items-center gap-2">
+                        <StatusBadge status={sub.status} />
                         <span className="text-xs text-muted-foreground">
                           {new Date(sub.created_at).toLocaleDateString()}
                         </span>
                         <Button
                           variant="ghost"
                           size="icon-sm"
+                          aria-label={t('common.deleteName', { name: sub.email })}
                           onClick={() => deleteMutation.mutate(sub.id)}
                         >
                           <Trash2 className="size-3.5" />
@@ -254,16 +271,18 @@ export default function AdminNewsletter() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Subject</Label>
+              <Label htmlFor="newsletter-subject">Subject</Label>
               <Input
+                id="newsletter-subject"
                 value={composeSubject}
                 onChange={(e) => setComposeSubject(e.target.value)}
                 placeholder="Newsletter subject..."
               />
             </div>
             <div className="space-y-2">
-              <Label>Content</Label>
+              <Label htmlFor="newsletter-content">Content</Label>
               <Textarea
+                id="newsletter-content"
                 value={composeBody}
                 onChange={(e) => setComposeBody(e.target.value)}
                 placeholder="Write your newsletter content here..."

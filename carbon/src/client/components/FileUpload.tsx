@@ -17,6 +17,7 @@ interface FileUploadProps {
   /** Optional transform (e.g. resize) applied before presigning the exact bytes to PUT. */
   prepare?: (file: File) => Promise<Blob>;
   className?: string;
+  /** Text for a small button in place of the drop area. */
   children?: React.ReactNode;
 }
 
@@ -135,9 +136,9 @@ export function FileUpload({
           onChange={handleChange}
           className="hidden"
         />
-        <button type="button" onClick={() => inputRef.current?.click()} className="cursor-pointer">
+        <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
           {children}
-        </button>
+        </Button>
       </>
     );
   }
@@ -212,10 +213,10 @@ export function AvatarUpload({
   const sizeClass = size === 'sm' ? 'size-16' : 'size-20';
 
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center gap-4">
       <div
         className={cn(
-          'relative overflow-hidden rounded-full border border-border-strong flex items-center justify-center',
+          'relative shrink-0 overflow-hidden rounded-full border border-border-strong flex items-center justify-center',
           sizeClass
         )}
       >
@@ -225,7 +226,7 @@ export function AvatarUpload({
           <span className="text-2xl text-muted-foreground">?</span>
         )}
       </div>
-      <div className="space-y-1">
+      <div className="min-w-0 flex-1 basis-40 space-y-1">
         <FileUpload
           kind="avatar"
           prepare={resizeAvatar}
@@ -234,9 +235,7 @@ export function AvatarUpload({
           onUpload={handleUpload}
           onError={setError}
         >
-          <Button type="button" variant="outline" size="sm">
-            {t('upload.changeAvatar')}
-          </Button>
+          {t('upload.changeAvatar')}
         </FileUpload>
         {error ? (
           <p className="flex items-center gap-1 text-xs text-destructive">

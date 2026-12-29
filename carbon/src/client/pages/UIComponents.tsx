@@ -48,8 +48,8 @@ export default function UIComponents() {
     <>
       <PageHeader title="UI Components" />
 
-      <ContentPanel variant="full">
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      <ContentPanel variant="full" className="@container">
+        <div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2">
           {/* Card Example */}
           <div className="flex flex-col gap-1">
             <p className="text-sm text-muted-foreground px-1.5 py-2">Card</p>
@@ -69,7 +69,7 @@ export default function UIComponents() {
                   will no longer be available on the Pro plan in November, 2025
                 </CardDescription>
               </CardHeader>
-              <CardFooter>
+              <CardFooter className="flex-wrap gap-2">
                 <Button>
                   Create Query <Plus data-icon="inline-end" />
                 </Button>
@@ -103,7 +103,7 @@ export default function UIComponents() {
               </CardHeader>
               <CardContent>
                 <form className="flex flex-col gap-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 @xs:grid-cols-2">
                     <div className="flex flex-col gap-2">
                       <Label htmlFor="name">Name</Label>
                       <Input id="name" placeholder="Enter your name" required />
@@ -140,7 +140,7 @@ export default function UIComponents() {
                     <Label htmlFor="comments">Comments</Label>
                     <Textarea id="comments" placeholder="Add any additional comments" />
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button type="submit">Submit</Button>
                     <Button type="button" variant="outline">
                       Cancel
@@ -155,7 +155,7 @@ export default function UIComponents() {
           <div className="flex flex-col gap-1">
             <p className="text-sm text-muted-foreground px-1.5 py-2">Fields</p>
             <div className="flex min-w-0 flex-1 items-start rounded-xl border border-dashed p-4 sm:p-6">
-              <fieldset className="flex w-full max-w-md flex-col gap-4">
+              <fieldset className="flex w-full max-w-md min-w-0 flex-col gap-4">
                 {/* Radio Group Section */}
                 <div className="flex flex-col gap-2">
                   <legend className="text-base font-medium">Compute Environment</legend>
@@ -193,7 +193,7 @@ export default function UIComponents() {
                 <Separator />
 
                 {/* Number Input with Button Group */}
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex flex-col gap-1">
                     <Label htmlFor="gpu-count">Number of GPUs</Label>
                     <p className="text-sm text-muted-foreground">You can add more later.</p>
@@ -275,7 +275,7 @@ export default function UIComponents() {
                 </div>
 
                 {/* Buttons */}
-                <div className="flex gap-2 pt-2">
+                <div className="flex flex-wrap gap-2 pt-2">
                   <Button type="submit">Submit</Button>
                   <Button type="button" variant="outline">
                     Cancel
@@ -301,18 +301,18 @@ export default function UIComponents() {
                       <Label htmlFor="card-name">Name on Card</Label>
                       <Input id="card-name" placeholder="John Doe" required />
                     </div>
-                    <div className="grid grid-cols-3 gap-4">
-                      <div className="col-span-2 flex flex-col gap-2">
+                    <div className="grid grid-cols-1 gap-4 @xs:grid-cols-3">
+                      <div className="flex flex-col gap-2 @xs:col-span-2">
                         <Label htmlFor="card-number">Card Number</Label>
                         <Input id="card-number" placeholder="1234 5678 9012 3456" required />
                         <p className="text-sm text-muted-foreground">Enter your 16-digit number.</p>
                       </div>
-                      <div className="col-span-1 flex flex-col gap-2">
+                      <div className="flex flex-col gap-2">
                         <Label htmlFor="cvv">CVV</Label>
                         <Input id="cvv" placeholder="123" required />
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 @xs:grid-cols-2">
                       <div className="flex flex-col gap-2">
                         <Label htmlFor="exp-month">Month</Label>
                         <Select>
@@ -377,7 +377,7 @@ export default function UIComponents() {
                   </div>
 
                   {/* Buttons */}
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button type="submit">Submit</Button>
                     <Button type="button" variant="outline">
                       Cancel

@@ -109,7 +109,7 @@ const EMAIL_INTEGRATIONS: SetupIntegration[] = [
     pitch: 'Bring your own mail server',
     url: '/docs/email',
     ctaLabel: 'Read the SMTP guide',
-    logo: { text: '⚙', bg: 'var(--chip, #2a2a2a)', fg: 'var(--muted-foreground)' },
+    logo: { text: '⚙', bg: '#2a2a2a', fg: '#ffffff' },
   },
 ];
 
