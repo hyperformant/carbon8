@@ -87,10 +87,11 @@ export function NotificationBar() {
   const isOpen = isDrawerOpen && others.length > 0;
 
   return (
-    // Never as high as the window: the button that closes the list is in it.
+    // Never as high as the window: the button that closes the list is in it. The navigation
+    // below keeps its room, "Viewing as" above it does too, and one notification always shows.
     <div
       data-lenis-prevent
-      className="filled-bar max-h-[min(70svh,calc(100svh-15rem))] overflow-y-auto"
+      className="filled-bar max-h-[max(4rem,min(70svh,calc(100svh-var(--rest))))] overflow-y-auto [--rest:15rem] not-first:[--rest:18.5rem]"
     >
       <Row notification={latest} onDismiss={dismissNotification} open={isOpen}>
         {others.length > 0 && (

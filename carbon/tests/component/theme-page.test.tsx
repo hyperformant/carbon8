@@ -173,8 +173,9 @@ describe('opening the Theme page', () => {
     fireEvent.click(row('Accent'));
     expect(row('Accent')).toHaveAttribute('aria-pressed', 'true');
     expect(row('Primary')).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByLabelText('Color picker')).toHaveValue(THEME_DEFAULTS.accent);
-    expect(screen.getByRole('textbox', { name: 'Hex value' })).toHaveValue(THEME_DEFAULTS.accent);
+    const accent = within(screen.getByRole('region', { name: 'Accent' }));
+    expect(accent.getByLabelText('Color picker')).toHaveValue(THEME_DEFAULTS.accent);
+    expect(accent.getByRole('textbox', { name: 'Hex value' })).toHaveValue(THEME_DEFAULTS.accent);
   });
 });
 
@@ -287,6 +288,14 @@ describe('changing the theme', () => {
     fireEvent.change(hex, { target: { value: THEME_DEFAULTS.primary.toUpperCase() } });
     await wait(500);
     expect(save.mock.calls).toEqual([[{ primary: null }, true]]);
+  });
+
+  it('takes a hex value without its #, as design tools copy it', async () => {
+    await openApp({ page: true });
+    const hex = screen.getByRole('textbox', { name: 'Hex value' });
+    fireEvent.change(hex, { target: { value: 'F97316' } });
+    await wait(500);
+    expect(save.mock.calls).toEqual([[{ primary: '#f97316' }, true]]);
   });
 
   it('Reset takes every value back and shows the default colors at once', async () => {

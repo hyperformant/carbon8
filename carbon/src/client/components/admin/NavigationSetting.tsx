@@ -169,7 +169,7 @@ export function NavigationSetting({ value, onChange }: NavigationSettingProps) {
           aria-labelledby={id}
           value={value}
           onValueChange={(picked) => onChange(picked as Navigation)}
-          className="grid-cols-2 gap-2.5 pointer-coarse:gap-2.5 @2xl:grid-cols-4 @2xl:gap-3.5"
+          className="grid-cols-1 gap-2.5 @min-[14rem]:grid-cols-2 pointer-coarse:gap-2.5 @2xl:grid-cols-4 @2xl:gap-3.5"
         >
           {NAVIGATIONS.map((name) => {
             const Drawing = DRAWINGS[name];

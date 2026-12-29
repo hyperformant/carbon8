@@ -41,6 +41,10 @@ describe('design rules', () => {
     expect(source).toContain('filled-bar');
   });
 
+  it('a chosen color is not marked like the focus ring, which would not show on it', () => {
+    expect(read('pages/admin/Theme.tsx')).not.toContain('outline-primary');
+  });
+
   it.each([
     'components/NotificationDrawer.tsx',
     'components/ImpersonationBanner.tsx',

@@ -42,8 +42,9 @@ function Swatch({ color, name, chosen, onClick }: SwatchProps) {
       onClick={onClick}
       style={{ backgroundColor: color }}
       className={cn(
-        'aspect-square rounded-md border border-border-strong forced-color-adjust-none',
-        chosen && 'outline-2 outline-offset-2 outline-primary'
+        'aspect-square rounded-md border border-border-strong',
+        // Inside, because the focus ring is outside. One of its two lines shows on any color.
+        chosen && 'border-2 border-foreground ring-2 ring-inset ring-background'
       )}
     />
   );
@@ -78,7 +79,7 @@ export default function AdminTheme() {
 
   const typeColor = (text: string) => {
     setTyped(text);
-    const hex = text.trim().toLowerCase();
+    const hex = text.trim().toLowerCase().replace(/^#?/, '#');
     if (HEX_COLOR.test(hex)) change({ [selected]: hex });
   };
 
@@ -149,7 +150,7 @@ export default function AdminTheme() {
             </CardAction>
           </CardHeader>
           <CardContent className="@container">
-            <div className="grid gap-x-10 gap-y-6 @2xl:grid-cols-[2fr_3fr]">
+            <div className="grid grid-cols-1 gap-x-10 gap-y-6 @2xl:grid-cols-[2fr_3fr]">
               <div className="space-y-1.5">
                 {THEME_COLORS.map((key) => (
                   <button
@@ -157,13 +158,10 @@ export default function AdminTheme() {
                     type="button"
                     aria-pressed={selected === key}
                     onClick={() => selectColor(key)}
-                    className={cn(
-                      'flex min-h-11 w-full flex-wrap items-center gap-x-3 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-accent',
-                      selected === key && 'outline-2 -outline-offset-2 outline-primary'
-                    )}
+                    className="flex min-h-11 w-full flex-wrap items-center gap-x-3 rounded-md border-2 border-transparent px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-accent aria-pressed:border-primary forced-colors:not-aria-pressed:border-[Canvas]"
                   >
                     <span
-                      className="size-6 shrink-0 rounded-sm border border-border-strong forced-color-adjust-none"
+                      className="size-6 shrink-0 rounded-sm border border-border-strong"
                       style={{ backgroundColor: theme[key] }}
                     />
                     <span className="flex-1 font-medium">{t(`theme.colorSlots.${key}`)}</span>
@@ -174,15 +172,17 @@ export default function AdminTheme() {
                 ))}
               </div>
 
-              <div className="@container space-y-4">
+              <section aria-labelledby="picked-color" className="@container space-y-4">
                 <div>
-                  <h2 className="font-medium">{t(`theme.colorSlots.${selected}`)}</h2>
+                  <h2 id="picked-color" className="font-medium">
+                    {t(`theme.colorSlots.${selected}`)}
+                  </h2>
                   <p className="text-muted-foreground">{t(`theme.colorUses.${selected}`)}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="relative size-9 pointer-coarse:size-11 shrink-0 rounded-md has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
                     <div
-                      className="size-full rounded-md border border-border-strong forced-color-adjust-none"
+                      className="size-full rounded-md border border-border-strong"
                       style={{ backgroundColor: color }}
                     />
                     <input
@@ -230,7 +230,7 @@ export default function AdminTheme() {
                     />
                   ))}
                 </fieldset>
-              </div>
+              </section>
 
               <Separator className="@2xl:col-span-2" />
 

@@ -46,10 +46,11 @@ function lookOf(place: Place, links: number) {
   if (place === 'left') {
     const many = links > 7;
     return {
-      bar: 'h-full flex-col rounded-3xl pt-5 pb-4.5',
+      // In a low window, a phone on its side, everything is closer together.
+      bar: 'h-full flex-col rounded-3xl pt-5 pb-4.5 [@media(max-height:32rem)]:py-3',
       logo: 'tap-area [&_img]:h-8',
-      switcher: 'tap-area mt-4.5 size-10.5',
-      back: 'tap-area mt-4.5 size-10.5',
+      switcher: 'tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5',
+      back: 'tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5',
       // The padding puts the links in the middle of the bar: less is below them than above.
       nav: `min-h-0 ${many ? 'pb-8' : 'pb-15'} [@media(max-height:32rem)]:pb-0`,
       list: cn('h-full flex-col items-center justify-center', many ? 'gap-0.5' : 'gap-2'),

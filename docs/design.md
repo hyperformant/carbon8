@@ -70,7 +70,7 @@ The owner picks one of four positions on the Theme page. The same links are in e
 - The current link is `panel-brand`. A link that does not fit is under More, which is `panel-brand` when the page is one of those.
 - An icon without its name shows it on hover and on focus, and says it to a screen reader.
 - On a phone, More makes a floating bar grow. The cross that closes an open menu lies on the profile icon, so nothing else in the bar moves.
-- The bars about the whole app are above the navigation and push it down. Each is a `StripRow`, so their icons, texts and buttons line up. Someone else's account is `panel-contrast`, a color no notification has.
+- The bars about the whole app are above the navigation and push it down. Each is a `StripRow`, so their icons, texts and buttons line up. Someone else's account is `panel-contrast`, black or white, and not a status color like a notification.
 
 ### Color
 

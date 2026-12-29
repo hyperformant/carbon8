@@ -444,7 +444,7 @@
     },
     "colorUses": {
       "primary": "Buttons, links, the current page in the menu and the main panels.",
-      "accent": "The second color of panels and charts, next to Primary.",
+      "accent": "The second color next to Primary, in charts, panels and on the home page.",
       "destructive": "Errors, and buttons that delete something.",
       "warning": "Notices that need attention.",
       "success": "What is done or healthy."
