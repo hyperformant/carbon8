@@ -16,6 +16,12 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
       easing: (t) => Math.min(1, 1.001 - 2 ** (-10 * t)),
       smoothWheel: true,
       touchMultiplier: 2,
+      // `overflow: hidden` does not stop Lenis. An open dialog or menu sets it to hold the
+      // page still, so then the wheel is left to the browser.
+      virtualScroll: () =>
+        ![document.documentElement, document.body].some(
+          ({ style }) => style.overflowY === 'hidden'
+        ),
     });
     lenisRef.current = lenis;
 

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 /**
  * Route-level Suspense fallback for lazy sidebar pages. It renders before the
  * page chunk loads, so it can't mirror the page's internal layout, but it does
- * match the page's *width* (via `variant`, derived from the URL in SidebarLayout)
+ * match the page's *width* (via `variant`, derived from the URL in AppLayout)
  * and the PageHeader + ContentPanel padding, so content doesn't jump on load.
  */
 export function ContentSkeleton({ variant = 'default' }: { variant?: LayoutVariant }) {

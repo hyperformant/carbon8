@@ -29,7 +29,6 @@
     "dashboard": "Dashboard",
     "uiComponents": "Forms",
     "charts": "Charts",
-    "menu": "Menu",
     "selectOrganization": "Select Organization",
     "createOrganization": "Create Organization",
     "userSettings": "User Settings",
@@ -46,13 +45,38 @@
     "logs": "Logs",
     "theme": "Theme",
     "settings": "Settings",
-    "securityEvents": "Security Events"
+    "securityEvents": "Security Events",
+    "jobs": "Jobs",
+    "backgroundJobs": "Background Jobs",
+    "aiVisibility": "AI Visibility",
+    "contact": "Contact",
+    "contactSubmissions": "Contact Submissions",
+    "newsletter": "Newsletter"
+  },
+  "navigation": {
+    "main": "Main",
+    "more": "More",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "collapse": "Show icons only",
+    "expand": "Show names",
+    "skipToContent": "Skip to content",
+    "currentOrganization": "Organization: {{name}}",
+    "organizationSettings": "Settings of {{name}}",
+    "account": "Account: {{name}}",
+    "user": "User"
+  },
+  "notificationBar": {
+    "hide": "Hide",
+    "more": "+{{count}} more",
+    "dismiss": "Dismiss: {{title}}"
   },
   "createOrg": {
     "title": "Create Organization",
     "description": "Add a new organization to manage your team and projects.",
     "nameLabel": "Organization Name",
-    "namePlaceholder": "Enter organization name"
+    "namePlaceholder": "Enter organization name",
+    "failed": "Failed to create organization"
   },
   "orgSettings": {
     "description": "Manage your organization's settings and information",
@@ -388,11 +412,11 @@
     "description": "Customize the app's brand colors and appearance",
     "lightMode": "Light Mode",
     "darkMode": "Dark Mode",
-    "colors": "Colors",
-    "selectColor": "Select a color to start customizing.",
+    "look": "Look and Feel",
     "colorPicker": "Color picker",
     "hexValue": "Hex value",
-    "tailwindColors": "Tailwind Colors",
+    "palette": "Pick a color",
+    "shades": "Shades of {{color}}",
     "borderRadius": "Border Radius",
     "radiusSharp": "Sharp",
     "radiusDefault": "{{radius}} (Default)",
@@ -404,12 +428,26 @@
     "smoothScrollEnabled": "Enable smooth scrolling",
     "smoothScrollIntensity": "Intensity",
     "smoothScrollDuration": "{{value}}s duration",
+    "navigation": {
+      "title": "Navigation",
+      "docked-left": { "name": "Docked left", "description": "Full height, with names" },
+      "docked-top": { "name": "Docked top", "description": "Full width, with names" },
+      "floating-left": { "name": "Floating left", "description": "Rounded, icons only" },
+      "floating-top": { "name": "Floating top", "description": "Rounded, icons only" }
+    },
     "colorSlots": {
       "primary": "Primary",
       "accent": "Accent",
       "destructive": "Destructive",
       "warning": "Warning",
       "success": "Success"
+    },
+    "colorUses": {
+      "primary": "Buttons, links, the current page in the menu and the main panels.",
+      "accent": "The second color of panels and charts, next to Primary.",
+      "destructive": "Errors, and buttons that delete something.",
+      "warning": "Notices that need attention.",
+      "success": "What is done or healthy."
     }
   },
   "admin": {

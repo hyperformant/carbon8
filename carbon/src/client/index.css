@@ -14,8 +14,13 @@
 html {
   position: relative;
   font-size: 112.5%;
-  scroll-padding-top: 5rem;
+  scroll-padding-top: calc(5rem + var(--top-strip-h));
   scrollbar-gutter: stable;
+  /* How high the bars at the top of the window are. TopStrip sets it. */
+  --top-strip-h: 0px;
+  /* The side of a phone on its side where the camera is: index.html lets the page use
+     the whole screen. What is at the bottom adds env(safe-area-inset-bottom) itself. */
+  --safe-x: max(env(safe-area-inset-left), env(safe-area-inset-right));
   /* Guard against horizontal overflow from full-bleed decorative glows/orbs.
      `clip` (not `hidden`) avoids creating a scroll container, so sticky/fixed
      positioning and 100vh keep working. Body uses `clip` too: `hidden` there
@@ -29,6 +34,7 @@ body {
    * computed overflow-y to `auto`, which would turn <body> into a second
    * vertical scroll container on top of <html> (→ two scrollbars). */
   overflow-x: clip;
+  padding-inline: var(--safe-x);
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -61,6 +67,13 @@ body {
   --success: oklch(0.41 0.095 178);
   --success-foreground: #fff;
   --info: var(--primary);
+  /* A bar filled with a status color, the same in both themes, as --button is */
+  --destructive-fill: oklch(0.63 0.225 30);
+  --destructive-fill-foreground: #041012;
+  --warning-fill: oklch(0.77 0.188 70);
+  --warning-fill-foreground: #041012;
+  --success-fill: oklch(0.83 0.15 168);
+  --success-fill-foreground: #041012;
   --radius: 10px;                            /* Every corner is a multiple of it */
 
   /* The two brand panels: gradient, text, second text, icons. Same in both themes.
@@ -166,9 +179,21 @@ body {
    `html:root` and loads later, so the owner's color would lose. */
 html:has([data-app]) {
   font-size: 100%;
+  scroll-padding-top: 0;
   --muted-foreground: #435155;
   --muted: var(--accent);
   --border: oklch(0.253 calc(0.04 * var(--tint, 1)) var(--hue, 200) / 0.2);
+}
+
+/* The keyboard never moves to a control under a bar. On the controls and not on the scroller:
+   there it would also count the bar itself as hidden, and the page would jump to the top. */
+[data-app] > main :is(a, button, input, select, textarea, [tabindex]) {
+  scroll-margin-block: calc(6rem + var(--top-strip-h)) 6rem;
+}
+
+/* The navigation at the bottom of a phone. Toasts stay above it (ui/sonner.tsx). */
+html:has([data-bottom-bar]) {
+  --bottom-bar-h: 5.125rem;
 }
 
 html.dark:has([data-app]) {
@@ -206,10 +231,16 @@ html.dark:has([data-app]) {
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-fill: var(--destructive-fill);
+  --color-destructive-fill-foreground: var(--destructive-fill-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-warning-fill: var(--warning-fill);
+  --color-warning-fill-foreground: var(--warning-fill-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-success-fill: var(--success-fill);
+  --color-success-fill-foreground: var(--success-fill-foreground);
   --color-info: var(--info);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
@@ -373,6 +404,11 @@ html:root body {
   --muted: oklch(from var(--foreground) 1 0 0 / calc(0.289 - 0.289 * l));
 }
 
+/* The current link of a floating bar in an owner's color that is close to the bar's. */
+.panel-contrast {
+  --panel-brand-line: color-mix(in oklab, var(--foreground) var(--mark-line, 0%), transparent);
+}
+
 /* The neutral panels keep their lightness and take the owner's hue. */
 .panel-pale,
 .dark .panel-contrast {
@@ -450,7 +486,7 @@ html:not(.dark) .panel-contrast,
   }
 }
 
-/* A bar filled with a status color (`bg-warning text-warning-foreground`). The buttons
+/* A bar filled with a status color (`bg-warning-fill text-warning-fill-foreground`). The buttons
    on it take their text, focus and hover color from the bar's text. The hover is the one
    of the two owner panels. */
 @utility filled-bar {
@@ -592,7 +628,7 @@ html:not(.dark) .panel-contrast,
   [data-slot="tabs-trigger"][data-active],
   [data-slot^="toggle"][aria-pressed="true"],
   [data-slot="progress-indicator"],
-  .panel-brand[aria-current="page"] {
+  .panel-brand[aria-current] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;

@@ -3,174 +3,126 @@ import {
   IconAlertTriangle as AlertTriangle,
   IconCircleCheck as CheckCircle2,
   IconInfoCircle as Info,
+  type TablerIcon,
   IconX as X,
 } from '@tabler/icons-react';
-import { useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { type NotificationType, useNotifications } from '@/hooks/useNotifications';
+import {
+  type Notification,
+  type NotificationType,
+  useNotifications,
+} from '@/hooks/useNotifications';
 import { cn } from '@/lib/utils';
+import { StripRow } from './StripRow';
 
-function getNotificationIcon(type: NotificationType) {
-  switch (type) {
-    case 'error':
-      return <AlertCircle className="size-4" />;
-    case 'warning':
-      return <AlertTriangle className="size-4" />;
-    case 'success':
-      return <CheckCircle2 className="size-4" />;
-    default:
-      return <Info className="size-4" />;
-  }
+const LOOKS: Record<NotificationType, { icon: TablerIcon; className: string }> = {
+  error: { icon: AlertCircle, className: 'bg-destructive-fill text-destructive-fill-foreground' },
+  warning: { icon: AlertTriangle, className: 'bg-warning-fill text-warning-fill-foreground' },
+  success: { icon: CheckCircle2, className: 'bg-success-fill text-success-fill-foreground' },
+  info: { icon: Info, className: 'bg-button text-button-foreground' },
+};
+
+interface RowProps {
+  notification: Notification;
+  onDismiss: (id: string) => void;
+  /** The whole text, however long. Else at most three lines, and on a phone only the title. */
+  open?: boolean;
+  children?: ReactNode;
 }
 
-function getNotificationStyles(type: NotificationType) {
-  switch (type) {
-    case 'error':
-      return 'bg-destructive border-destructive text-destructive-foreground';
-    case 'warning':
-      return 'bg-warning border-warning text-warning-foreground';
-    case 'success':
-      return 'bg-success border-success text-success-foreground';
-    default:
-      return 'bg-primary border-primary text-primary-foreground';
-  }
-}
-
-export function NotificationBar() {
-  const { notifications, hasNotifications, isDrawerOpen, toggleDrawer, dismissNotification } =
-    useNotifications();
-  const barRef = useRef<HTMLDivElement>(null);
-
-  // Measure bar height and set CSS variable so fixed elements (Nav, Sidebar) can offset their top
-  useEffect(() => {
-    const el = barRef.current;
-    if (!el || !hasNotifications) {
-      document.documentElement.style.removeProperty('--notification-bar-h');
-      return;
-    }
-
-    const observer = new ResizeObserver(([entry]) => {
-      const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
-      document.documentElement.style.setProperty('--notification-bar-h', `${height}px`);
-    });
-
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      document.documentElement.style.removeProperty('--notification-bar-h');
-    };
-  }, [hasNotifications]);
-
-  if (!hasNotifications) {
-    return null;
-  }
-
-  const latestNotification = notifications[0];
-
-  const handleAction = (url: string) => {
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
+function Row({ notification, onDismiss, open = false, children }: RowProps) {
+  const { t } = useTranslation();
+  const { id, title, message, type, action, dismissible } = notification;
+  const { icon, className } = LOOKS[type] ?? LOOKS.info;
 
   return (
-    <div ref={barRef} className="filled-bar sticky top-0 z-50 border-b">
-      {/* Always visible bar showing latest notification */}
-      <div
-        className={cn(
-          'flex items-center gap-3 px-4 py-2 transition-colors',
-          getNotificationStyles(latestNotification.type)
-        )}
-      >
-        <span className="shrink-0">{getNotificationIcon(latestNotification.type)}</span>
-        <div className="flex-1 min-w-0 flex items-center gap-2">
-          <span className="font-medium text-sm truncate">{latestNotification.title}</span>
-          {latestNotification.message && (
-            <span className="text-sm truncate hidden sm:inline">
-              - {latestNotification.message}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-1 pointer-coarse:gap-2 shrink-0">
-          {latestNotification.action &&
-            (() => {
-              const action = latestNotification.action;
-              return (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7"
-                  onClick={() => handleAction(action.url)}
-                >
-                  {action.label}
-                </Button>
-              );
-            })()}
-          {notifications.length > 1 && (
-            <Button variant="ghost" size="sm" className="h-7" onClick={toggleDrawer}>
-              {isDrawerOpen ? 'Hide' : `+${notifications.length - 1} more`}
+    <StripRow
+      icon={icon}
+      className={className}
+      buttons={
+        <>
+          {action && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7"
+              onClick={() => window.open(action.url, '_blank', 'noopener,noreferrer')}
+            >
+              {action.label}
             </Button>
           )}
-          {latestNotification.dismissible && (
+          {children}
+          {dismissible && (
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={() => dismissNotification(latestNotification.id)}
+              aria-label={t('notificationBar.dismiss', { title })}
+              onClick={() => onDismiss(id)}
             >
-              <X className="size-3.5" />
+              <X aria-hidden="true" className="size-3.5" />
             </Button>
           )}
-        </div>
-      </div>
+        </>
+      }
+    >
+      {/* With less room than this, the buttons are below the text. */}
+      <p className={cn('min-w-0 flex-1 basis-48', !open && 'line-clamp-3')}>
+        <span className="font-medium">{title}</span>
+        {message && <span className={cn(!open && 'max-sm:sr-only')}> - {message}</span>}
+      </p>
+    </StripRow>
+  );
+}
 
-      {/* Expanded section showing additional notifications */}
+/** The notifications for this visitor: the latest one, and the others under a button. */
+export function NotificationBar() {
+  const { t } = useTranslation();
+  const { notifications, isDrawerOpen, toggleDrawer, dismissNotification } = useNotifications();
+  const [latest, ...others] = notifications;
+
+  if (!latest) return null;
+
+  const isOpen = isDrawerOpen && others.length > 0;
+
+  return (
+    // Never as high as the window: the button that closes the list is in it.
+    <div
+      data-lenis-prevent
+      className="filled-bar max-h-[min(70svh,calc(100svh-15rem))] overflow-y-auto"
+    >
+      <Row notification={latest} onDismiss={dismissNotification} open={isOpen}>
+        {others.length > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7"
+            aria-expanded={isOpen}
+            onClick={toggleDrawer}
+          >
+            {isOpen
+              ? t('notificationBar.hide')
+              : t('notificationBar.more', { count: others.length })}
+          </Button>
+        )}
+      </Row>
+      {/* Closed it has no height, and `inert` keeps the keyboard out of it. */}
       <div
+        inert={!isOpen}
         className={cn(
-          'overflow-hidden transition-all duration-300 ease-in-out',
-          isDrawerOpen && notifications.length > 1 ? 'max-h-60' : 'max-h-0'
+          'overflow-y-auto transition-all duration-300 ease-in-out',
+          isOpen ? 'max-h-60' : 'max-h-0'
         )}
       >
-        <div className="max-h-60 overflow-y-auto border-t">
-          {notifications.slice(1).map((notification) => (
-            <div
-              key={notification.id}
-              className={cn(
-                'flex items-center gap-3 px-4 py-2 border-b last:border-b-0',
-                getNotificationStyles(notification.type)
-              )}
-            >
-              <span className="shrink-0">{getNotificationIcon(notification.type)}</span>
-              <div className="flex-1 min-w-0">
-                <span className="font-medium text-sm truncate">{notification.title}</span>
-                {notification.message && (
-                  <span className="text-sm ml-1 truncate">- {notification.message}</span>
-                )}
-              </div>
-              {notification.action &&
-                (() => {
-                  const action = notification.action;
-                  return (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 shrink-0"
-                      onClick={() => handleAction(action.url)}
-                    >
-                      {action.label}
-                    </Button>
-                  );
-                })()}
-              {notification.dismissible && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="shrink-0"
-                  onClick={() => dismissNotification(notification.id)}
-                >
-                  <X className="size-3.5" />
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
+        {others.map((notification) => (
+          <Row
+            key={notification.id}
+            notification={notification}
+            onDismiss={dismissNotification}
+            open
+          />
+        ))}
       </div>
     </div>
   );

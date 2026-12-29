@@ -37,7 +37,7 @@ export function Nav() {
   }, []);
 
   return (
-    <nav className="fixed inset-x-0 z-50 h-20" style={{ top: 'var(--notification-bar-h, 0px)' }}>
+    <nav className="fixed inset-x-0 top-(--top-strip-h) z-50 h-20 px-(--safe-x)">
       {/* Background layer that fades in/out smoothly */}
       <div
         className={cn(

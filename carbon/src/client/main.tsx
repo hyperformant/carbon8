@@ -6,9 +6,8 @@ import { BrowserRouter } from 'react-router';
 import App from './App';
 import { AuthProvider } from './components/auth/AuthProvider';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { ImpersonationBanner } from './components/ImpersonationBanner';
-import { NotificationBar } from './components/NotificationDrawer';
 import { SmoothScroll } from './components/SmoothScroll';
+import { TopStrip } from './components/TopStrip';
 import { Toaster } from './components/ui/sonner';
 import { NotificationProvider } from './hooks/useNotifications';
 import { OrganizationsProvider } from './hooks/useOrganizations';
@@ -39,8 +38,7 @@ createRoot(rootElement).render(
                 <NotificationProvider>
                   <SmoothScroll>
                     <div className="flex min-h-screen flex-col">
-                      <ImpersonationBanner />
-                      <NotificationBar />
+                      <TopStrip />
                       <div className="flex-1">
                         <App />
                       </div>

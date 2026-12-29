@@ -10,7 +10,12 @@
  * See CLAUDE.md for detailed guidance on when to use each approach.
  */
 
-export { appThemeQueryKey, useAppTheme, useChangeAppTheme } from './useAppTheme';
+export {
+  appThemeQueryKey,
+  useAppTheme,
+  useChangeAppTheme,
+  useNavigation,
+} from './useAppTheme';
 export {
   authSettingsQueryKey,
   useAuthSettings,

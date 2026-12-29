@@ -209,12 +209,13 @@ version: "1.1.0"
 
 The `order` field controls sidebar position in docs. Blog and changelog entries sort by `date` (newest first).
 
-## Changing Colors and Corners
+## Changing Colors, Corners and Navigation
 
 Super admins set the look of the app at `/admin/theme`, without a deploy. A change is saved as you make it and applies to everyone: they see it the next time they load a page.
 
 | Setting | What it changes |
 |---------|-----------------|
+| **Navigation** | Where the menu of the signed-in pages is: docked or floating, on the left or at the top. Each has its own version for a phone |
 | **Primary** | Buttons, links, the current menu item, whatever is selected, and the first color in a chart |
 | **Accent** | The second brand color: small marks and the second line in a chart |
 | **Destructive**, **Warning**, **Success** | Errors and delete buttons, warnings, and what went well |
@@ -223,7 +224,7 @@ Super admins set the look of the app at `/admin/theme`, without a deploy. A chan
 
 You pick each color once, for the light and the dark theme. The text on it, and the darker or lighter shade it needs on a white or a black page, are worked out for you, so no choice becomes unreadable. **Reset to Defaults** takes back every setting.
 
-The defaults are the variables at the top of `src/client/index.css`. The Theme page shows the five colors and the radius from `THEME_DEFAULTS` in `src/shared/theme.ts`, so change those in both files: `npm test` compares them.
+The defaults are the variables at the top of `src/client/index.css`. The Theme page shows the five colors and the radius from `THEME_DEFAULTS` in `src/shared/theme.ts`, so change those in both files: `npm test` compares them. The links in the menu are in `src/client/lib/navigation.ts`.
 
 ## Running Multiple Projects
 

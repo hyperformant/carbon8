@@ -10,8 +10,8 @@
 /* Match docs sidebar pattern: constrain to viewport, let the sidebar
    container handle overflow, not Scalar's internal nav list. */
 .scalar-wrapper .t-doc__sidebar {
-  top: 5rem !important;
-  height: calc(100vh - 5rem) !important;
+  top: calc(5rem + var(--top-strip-h)) !important;
+  height: calc(100vh - 5rem - var(--top-strip-h)) !important;
   overflow-y: auto !important;
   padding: 0 !important;
 }

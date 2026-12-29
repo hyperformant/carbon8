@@ -1,7 +1,14 @@
 import { eq, sql } from 'drizzle-orm';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
-import { HEX_COLOR, RADII, THEME_COLORS, type Theme, themeCss } from '../../../shared/theme';
+import {
+  HEX_COLOR,
+  NAVIGATIONS,
+  RADII,
+  THEME_COLORS,
+  type Theme,
+  themeCss,
+} from '../../../shared/theme';
 import { adminDb } from '../../db/client';
 import { dbErrorForLog } from '../../db/errors';
 import { appSettings } from '../../db/schema';
@@ -25,6 +32,7 @@ const themeSchema = z.strictObject({
   radius: z.enum(RADII).nullish(),
   smoothScrollEnabled: z.boolean().nullish(),
   smoothScrollIntensity: z.number().min(0).max(100).nullish(),
+  navigation: z.enum(NAVIGATIONS).nullish(),
 });
 
 /** What this process read or saved last, for when the database does not answer. */

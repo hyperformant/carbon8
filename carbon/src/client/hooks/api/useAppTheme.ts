@@ -1,5 +1,5 @@
-import { THEME_DEFAULTS, type Theme } from '@shared/theme';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { NAVIGATIONS, type Navigation, THEME_DEFAULTS, type Theme } from '@shared/theme';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useReducer, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -8,32 +8,62 @@ import { apiJson } from '@/lib/api';
 /** The query of the saved theme, and the mutation that saves it. */
 export const appThemeQueryKey = ['app-theme'] as const;
 
+const appTheme = queryOptions({
+  queryKey: appThemeQueryKey,
+  queryFn: async ({ client }) => {
+    // Back on the Theme page with a change that is not saved yet: the cache
+    // is newer than what the server would answer.
+    const cached = client.getQueryData<Theme>(appThemeQueryKey);
+    if (cached && (unsent || client.isMutating({ mutationKey: appThemeQueryKey }) > 0)) {
+      return cached;
+    }
+    const { theme } = await apiJson<{ theme: Theme }>(
+      '/api/v1/admin/theme',
+      {},
+      'Failed to load theme'
+    );
+    return theme;
+  },
+  staleTime: Number.POSITIVE_INFINITY,
+  refetchOnWindowFocus: false,
+});
+
 /**
  * The app theme. Its cache entry is the only copy: components/AppTheme.tsx
  * shows it and the Theme page changes it. Nothing refetches it on its own,
  * which could put an older theme over a change that is not saved yet.
  */
 export function useAppTheme(options?: { refetchOnMount: 'always' }) {
-  return useQuery({
-    queryKey: appThemeQueryKey,
+  return useQuery({ ...appTheme, ...options });
+}
+
+const navigationQueryKey = ['app-navigation'] as const;
+const NAVIGATION_WAIT_MS = 3000;
+
+/**
+ * Where the navigation of this tab is, or undefined while that is not known yet.
+ * It comes from the saved theme. When that fails or takes over 3 seconds it is the
+ * default, and it stays that: the bar never moves on its own, only when the owner
+ * picks another place (useChangeAppTheme).
+ */
+export function useNavigation(): Navigation | undefined {
+  const { data } = useQuery({
+    queryKey: navigationQueryKey,
     queryFn: async ({ client }) => {
-      // Back on the Theme page with a change that is not saved yet: the cache
-      // is newer than what the server would answer.
-      const cached = client.getQueryData<Theme>(appThemeQueryKey);
-      if (cached && (unsent || client.isMutating({ mutationKey: appThemeQueryKey }) > 0)) {
-        return cached;
-      }
-      const { theme } = await apiJson<{ theme: Theme }>(
-        '/api/v1/admin/theme',
-        {},
-        'Failed to load theme'
+      const wait = new Promise<Theme>((resolve) => {
+        setTimeout(resolve, NAVIGATION_WAIT_MS, {});
+      });
+      const theme = await Promise.race([client.ensureQueryData(appTheme), wait]).catch(
+        (): Theme => ({})
       );
-      return theme;
+      // Also the default for a saved name that this version of the app does not have.
+      return NAVIGATIONS.find((name) => name === theme.navigation) ?? THEME_DEFAULTS.navigation;
     },
     staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
-    ...options,
   });
+  return data;
 }
 
 /** The changes that no request carries yet. */
@@ -103,6 +133,7 @@ export function useChangeAppTheme() {
 
   const change = (values: Theme) => {
     client.setQueryData<Theme>(appThemeQueryKey, (theme) => ({ ...theme, ...values }));
+    if (values.navigation) client.setQueryData(navigationQueryKey, values.navigation);
     redraw();
     unsent = { ...unsent, ...values };
     clearTimeout(timer.current);

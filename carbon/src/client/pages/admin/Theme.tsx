@@ -3,19 +3,51 @@ import { IconLoader2 as Loader2, IconMoon as Moon, IconSun as Sun } from '@table
 import { useTheme } from 'next-themes';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NavigationSetting } from '@/components/admin/NavigationSetting';
 import { ContentPanel } from '@/components/ContentPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { useAppTheme, useChangeAppTheme } from '@/hooks/api';
-import { TAILWIND_COLORS } from '@/lib/tailwind-colors';
+import { nearestFamily, TAILWIND_COLORS } from '@/lib/tailwind-colors';
 import { cn } from '@/lib/utils';
 
 type ThemeColor = (typeof THEME_COLORS)[number];
+
+/** The families of the palette: the colors, then the five grays it begins with. */
+const FAMILIES = [...TAILWIND_COLORS.slice(5), ...TAILWIND_COLORS.slice(0, 5)];
+
+/** Eleven in a row, as many as a family has shades. For a finger, as many as fit at 44px. */
+const SWATCHES =
+  'grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 @xl:grid-cols-11 pointer-fine:@xs:grid-cols-11';
+
+interface SwatchProps {
+  color: string;
+  name: string;
+  chosen: boolean;
+  onClick: () => void;
+}
+
+function Swatch({ color, name, chosen, onClick }: SwatchProps) {
+  return (
+    <button
+      type="button"
+      title={name}
+      aria-pressed={chosen}
+      onClick={onClick}
+      style={{ backgroundColor: color }}
+      className={cn(
+        'aspect-square rounded-md border border-border-strong forced-color-adjust-none',
+        chosen && 'outline-2 outline-offset-2 outline-primary'
+      )}
+    />
+  );
+}
 
 export default function AdminTheme() {
   const { t } = useTranslation();
@@ -24,27 +56,30 @@ export default function AdminTheme() {
     refetchOnMount: 'always',
   });
   const { change, reset } = useChangeAppTheme();
-  const [selected, setSelected] = useState<ThemeColor | null>(null);
-  // What the hex field shows, which while typing is not a color yet.
-  const [hexInput, setHexInput] = useState('');
+  const [selected, setSelected] = useState<ThemeColor>('primary');
+  // What is typed in the hex field, which is not a color yet.
+  const [typed, setTyped] = useState<string>();
 
   const theme = { ...THEME_DEFAULTS, ...data };
   const isDark = resolvedTheme === 'dark';
 
+  const color = theme[selected];
+  const family = nearestFamily(color);
+
   const selectColor = (key: ThemeColor) => {
     setSelected(key);
-    setHexInput(theme[key]);
+    setTyped(undefined);
   };
 
-  const pickColor = (text: string) => {
-    setHexInput(text);
+  const pickColor = (hex: string) => {
+    change({ [selected]: hex });
+    setTyped(undefined);
+  };
+
+  const typeColor = (text: string) => {
+    setTyped(text);
     const hex = text.trim().toLowerCase();
-    if (selected && HEX_COLOR.test(hex)) change({ [selected]: hex });
-  };
-
-  const handleReset = () => {
-    reset();
-    setSelected(null);
+    if (HEX_COLOR.test(hex)) change({ [selected]: hex });
   };
 
   const radiusLabel = (radius: string) => {
@@ -85,67 +120,122 @@ export default function AdminTheme() {
       <PageHeader title={t('theme.title')} description={t('theme.description')} />
 
       <ContentPanel variant="wide">
-        <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-          {/* Left Column - Settings */}
-          <div className="space-y-6">
-            {/* Colors, with a toggle to look at them in the other theme */}
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('theme.colors')}</CardTitle>
-                <CardAction>
+        <NavigationSetting
+          value={theme.navigation}
+          onChange={(navigation) => change({ navigation })}
+        />
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('theme.look')}</CardTitle>
+            {/* To look at the colors in the other theme. */}
+            <CardAction>
+              <button
+                type="button"
+                onClick={() => setTheme(isDark ? 'light' : 'dark')}
+                className="relative tap-area flex items-center gap-2 rounded-4xl border border-border-strong px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                {isDark ? (
+                  <>
+                    <Moon className="size-3.5" />
+                    {t('theme.darkMode')}
+                  </>
+                ) : (
+                  <>
+                    <Sun className="size-3.5" />
+                    {t('theme.lightMode')}
+                  </>
+                )}
+              </button>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="@container">
+            <div className="grid gap-x-10 gap-y-6 @2xl:grid-cols-[2fr_3fr]">
+              <div className="space-y-1.5">
+                {THEME_COLORS.map((key) => (
                   <button
+                    key={key}
                     type="button"
-                    onClick={() => setTheme(isDark ? 'light' : 'dark')}
-                    className="relative tap-area flex items-center gap-2 rounded-4xl border border-border-strong px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  >
-                    {isDark ? (
-                      <>
-                        <Moon className="size-3.5" />
-                        {t('theme.darkMode')}
-                      </>
-                    ) : (
-                      <>
-                        <Sun className="size-3.5" />
-                        {t('theme.lightMode')}
-                      </>
+                    aria-pressed={selected === key}
+                    onClick={() => selectColor(key)}
+                    className={cn(
+                      'flex min-h-11 w-full flex-wrap items-center gap-x-3 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-accent',
+                      selected === key && 'outline-2 -outline-offset-2 outline-primary'
                     )}
+                  >
+                    <span
+                      className="size-6 shrink-0 rounded-sm border border-border-strong forced-color-adjust-none"
+                      style={{ backgroundColor: theme[key] }}
+                    />
+                    <span className="flex-1 font-medium">{t(`theme.colorSlots.${key}`)}</span>
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                      {theme[key]}
+                    </span>
                   </button>
-                </CardAction>
-              </CardHeader>
-              <CardContent className="space-y-1">
-                {THEME_COLORS.map((key) => {
-                  const isActive = selected === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={() => selectColor(key)}
-                      className={cn(
-                        'flex w-full items-center gap-3 rounded-md px-3 py-2 pointer-coarse:min-h-11 text-left text-sm transition-colors hover:bg-accent',
-                        isActive && 'ring-1 ring-primary'
-                      )}
-                    >
-                      <div
-                        className="size-4 shrink-0 rounded-[calc(var(--radius)*0.4)] border border-border-strong"
-                        style={{ backgroundColor: theme[key] }}
-                      />
-                      <span className="flex-1 font-medium">{t(`theme.colorSlots.${key}`)}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground font-mono">
-                        {theme[key]}
-                      </span>
-                    </button>
-                  );
-                })}
-              </CardContent>
-            </Card>
+                ))}
+              </div>
 
-            {/* Border Radius */}
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('theme.borderRadius')}</CardTitle>
-              </CardHeader>
-              <CardContent>
+              <div className="@container space-y-4">
+                <div>
+                  <h2 className="font-medium">{t(`theme.colorSlots.${selected}`)}</h2>
+                  <p className="text-muted-foreground">{t(`theme.colorUses.${selected}`)}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="relative size-9 pointer-coarse:size-11 shrink-0 rounded-md has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
+                    <div
+                      className="size-full rounded-md border border-border-strong forced-color-adjust-none"
+                      style={{ backgroundColor: color }}
+                    />
+                    <input
+                      type="color"
+                      aria-label={t('theme.colorPicker')}
+                      value={color}
+                      onChange={(e) => pickColor(e.target.value)}
+                      className="absolute inset-0 size-full cursor-pointer opacity-0"
+                    />
+                  </div>
+                  <Input
+                    aria-label={t('theme.hexValue')}
+                    value={typed ?? color}
+                    onChange={(e) => typeColor(e.target.value)}
+                    onBlur={() => setTyped(undefined)}
+                    placeholder="#000000"
+                    className="font-mono"
+                  />
+                </div>
+                <fieldset className={SWATCHES}>
+                  <legend className="mb-2 text-xs text-muted-foreground">
+                    {t('theme.palette')}
+                  </legend>
+                  {FAMILIES.map(({ name, shades }) => (
+                    <Swatch
+                      key={name}
+                      color={shades[5].hex}
+                      name={name}
+                      chosen={name === family.name}
+                      onClick={() => pickColor(shades[5].hex)}
+                    />
+                  ))}
+                </fieldset>
+                <fieldset className={SWATCHES}>
+                  <legend className="mb-2 text-xs text-muted-foreground">
+                    {t('theme.shades', { color: family.name })}
+                  </legend>
+                  {family.shades.map(({ name, hex }) => (
+                    <Swatch
+                      key={name}
+                      color={hex}
+                      name={`${name} (${hex})`}
+                      chosen={hex === color}
+                      onClick={() => pickColor(hex)}
+                    />
+                  ))}
+                </fieldset>
+              </div>
+
+              <Separator className="@2xl:col-span-2" />
+
+              <div className="space-y-3">
+                <h2 className="font-medium">{t('theme.borderRadius')}</h2>
                 <Select
                   value={theme.radius}
                   onValueChange={(radius) => {
@@ -163,22 +253,18 @@ export default function AdminTheme() {
                     ))}
                   </SelectContent>
                 </Select>
-              </CardContent>
-            </Card>
-            {/* Smooth Scrolling */}
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('theme.smoothScrolling')}</CardTitle>
-                <CardAction>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-4">
+                  <h2 className="font-medium">{t('theme.smoothScrolling')}</h2>
                   <Switch
                     aria-label={t('theme.smoothScrollEnabled')}
                     checked={theme.smoothScrollEnabled}
                     onCheckedChange={(checked) => change({ smoothScrollEnabled: checked })}
                   />
-                </CardAction>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center justify-between text-sm">
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-x-4">
                   <span id="smooth-scroll-intensity" className="text-muted-foreground">
                     {t('theme.smoothScrollIntensity')}
                   </span>
@@ -199,91 +285,20 @@ export default function AdminTheme() {
                   step={5}
                   disabled={!theme.smoothScrollEnabled}
                 />
-              </CardContent>
-            </Card>
-            {/* Reset Button */}
-            <Button variant="outline" onClick={handleReset}>
-              {t('theme.resetToDefaults')}
-            </Button>
-          </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
-          {/* Right Column - Color Picker */}
-          <div>
-            {selected ? (
-              <Card className="sticky top-6">
-                <CardHeader>
-                  <CardTitle>{t(`theme.colorSlots.${selected}`)}</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  {/* Color swatch + hex input + native picker */}
-                  <div className="flex items-center gap-3">
-                    <div className="relative size-9 pointer-coarse:size-11 shrink-0 rounded-md has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
-                      <div
-                        className="size-full rounded-md border border-border-strong"
-                        style={{ backgroundColor: theme[selected] }}
-                      />
-                      <input
-                        type="color"
-                        aria-label={t('theme.colorPicker')}
-                        value={theme[selected]}
-                        onChange={(e) => pickColor(e.target.value)}
-                        className="absolute inset-0 size-full cursor-pointer opacity-0"
-                      />
-                    </div>
-                    <Input
-                      aria-label={t('theme.hexValue')}
-                      value={hexInput}
-                      onChange={(e) => pickColor(e.target.value)}
-                      placeholder="#000000"
-                      className="font-mono"
-                    />
-                  </div>
-
-                  {/* Tailwind Colors Grid */}
-                  <div>
-                    <h3 className="mb-3 text-sm font-semibold">{t('theme.tailwindColors')}</h3>
-                    <div className="space-y-2">
-                      {TAILWIND_COLORS.map((family) => (
-                        <div key={family.name} className="flex flex-wrap items-center gap-1.5">
-                          <span className="w-16 shrink-0 text-xs text-muted-foreground capitalize pointer-coarse:w-full">
-                            {family.name}
-                          </span>
-                          <div className="flex flex-wrap gap-0.5 pointer-coarse:gap-2">
-                            {family.shades.map((shade) => {
-                              const isSelected = theme[selected] === shade.hex;
-                              return (
-                                <button
-                                  key={shade.shade}
-                                  type="button"
-                                  title={`${shade.name} (${shade.hex})`}
-                                  aria-pressed={isSelected}
-                                  onClick={() => pickColor(shade.hex)}
-                                  className={cn(
-                                    'size-5 pointer-coarse:size-11 shrink-0 rounded-[calc(var(--radius)*0.4)] border transition-transform hover:scale-125',
-                                    isSelected
-                                      ? 'ring-2 ring-primary ring-offset-1 ring-offset-background border-primary'
-                                      : 'border-border-strong'
-                                  )}
-                                  style={{ backgroundColor: shade.hex }}
-                                />
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ) : (
-              <Card>
-                <CardContent className="py-12 text-center text-muted-foreground">
-                  <p className="text-sm">{t('theme.selectColor')}</p>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        </div>
+        <Button
+          variant="outline"
+          onClick={() => {
+            reset();
+            setTyped(undefined);
+          }}
+        >
+          {t('theme.resetToDefaults')}
+        </Button>
       </ContentPanel>
     </>
   );

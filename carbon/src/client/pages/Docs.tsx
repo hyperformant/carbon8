@@ -243,7 +243,7 @@ export function DocsPage() {
       <div className="mx-auto max-w-7xl px-6 pt-28 pb-24">
         <div className="flex gap-10">
           {/* Desktop sidebar */}
-          <aside className="hidden lg:block w-56 shrink-0 sticky top-28 h-[calc(100vh-8rem)] overflow-y-auto">
+          <aside className="hidden lg:block w-56 shrink-0 sticky top-[calc(7rem+var(--top-strip-h))] h-[calc(100vh-8rem-var(--top-strip-h))] overflow-y-auto">
             <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Documentation
             </h3>
@@ -254,7 +254,7 @@ export function DocsPage() {
           <Button
             variant="outline"
             size="icon-sm"
-            className="fixed bottom-6 right-6 z-50 bg-background lg:hidden"
+            className="fixed right-[calc(1.5rem+var(--safe-x))] bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-50 bg-background lg:hidden"
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             {sidebarOpen ? <X className="size-4" /> : <Menu className="size-4" />}
@@ -273,7 +273,7 @@ export function DocsPage() {
               }}
             >
               <aside
-                className="absolute left-0 top-20 bottom-0 w-64 bg-background border-r p-6 overflow-y-auto"
+                className="absolute left-0 top-[calc(5rem+var(--top-strip-h))] bottom-0 w-[calc(16rem+var(--safe-x))] bg-background border-r p-6 pl-[calc(1.5rem+var(--safe-x))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={() => {}}
               >

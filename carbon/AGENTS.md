@@ -160,7 +160,7 @@ await adminDb.insert(items).values({ ... });
 ### Adding a Page
 
 1. Create component in `src/client/pages/`: `<PageHeader title="...">` (it also names the browser tab), then the content in `<ContentPanel variant="...">`. Give the route the same variant in `src/client/lib/route-layout.ts`, so the title, the content and the loading placeholder line up
-2. Add route in `src/client/App.tsx` next to the other signed-in pages, which share the layout with the menu and `<ProtectedRoute>`
+2. Add route in `src/client/App.tsx` next to the other signed-in pages, which share `<AppLayout>` (the navigation) and `<ProtectedRoute>`. Its link goes in `src/client/lib/navigation.ts`: the menu reads that list in all four positions a super admin can pick at `/admin/theme`. A part that is `sticky` at the top starts at `calc(var(--top-strip-h)+var(--app-bar-h,0px))`, below the bars
 3. Classify it for search: add the path to `PRIVATE_ROUTES` in `src/shared/routes.ts` (served `200` + `noindex`), or, for a public page, a manifest entry in `scripts/generate-seo.ts`. Unclassified routes return `404` on a hard load; `tests/structural/route-indexing.test.ts` enforces this.
 
 ### The Home Page

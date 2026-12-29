@@ -56,6 +56,22 @@ Subtle, bold, minimal, clean. The page is plain black or white, most things on i
 | `--border-strong` | Labels, tracks, icon tiles, outline buttons, menus and dialogs |
 | `--input` | A field you type into or tick. Its line shows where to click, so it reaches contrast 3 |
 
+### Navigation
+
+The owner picks one of four positions on the Theme page. The same links are in every one, from `carbon/src/client/lib/navigation.ts`.
+
+| Position | Wide screen | Phone |
+|---|---|---|
+| Docked left (default) | Full height, with names. It can shrink to icons | A bar at the top; the menu slides in from the left |
+| Docked top | Full width, with names | A bar at the top; the menu opens down from it |
+| Floating left | A rounded `panel-contrast` bar, icons only | The bar is at the bottom |
+| Floating top | The same bar on its side | The bar is at the top |
+
+- The current link is `panel-brand`. A link that does not fit is under More, which is `panel-brand` when the page is one of those.
+- An icon without its name shows it on hover and on focus, and says it to a screen reader.
+- On a phone, More makes a floating bar grow. The cross that closes an open menu lies on the profile icon, so nothing else in the bar moves.
+- The bars about the whole app are above the navigation and push it down. Each is a `StripRow`, so their icons, texts and buttons line up. Someone else's account is `panel-contrast`, a color no notification has.
+
 ### Color
 
 - The values are in `carbon/src/client/index.css`. For a color an owner picks, `carbon/src/shared/theme.ts` works out every shade. Components use those variables and hold no color value of their own.
