@@ -114,14 +114,9 @@ export default function OrgDetails() {
 
   return (
     <>
-      <PageHeader title={t('orgSettings.title')} />
+      <PageHeader title={organization.name} description={t('orgSettings.description')} />
 
-      <ContentPanel variant="narrow">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">{organization.name}</h2>
-          <p className="text-muted-foreground">{t('orgSettings.description')}</p>
-        </div>
-
+      <ContentPanel variant="default">
         <Card>
           <CardHeader className="flex flex-row items-start justify-between">
             <div>
@@ -214,8 +209,8 @@ export default function OrgDetails() {
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogMedia className="bg-destructive/10">
-              <TriangleAlert className="text-destructive" />
+            <AlertDialogMedia className="border-destructive text-destructive">
+              <TriangleAlert />
             </AlertDialogMedia>
             <AlertDialogTitle>
               {t('orgSettings.deleteConfirmTitle', { name: organization.name })}

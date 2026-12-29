@@ -8,6 +8,7 @@
 import { THEME_DEFAULTS, type Theme, themeCss } from '@shared/theme';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -46,8 +47,10 @@ async function openApp({ page }: { page: boolean }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const app = (pageOpen: boolean) => (
     <QueryClientProvider client={client}>
-      <AppTheme />
-      {pageOpen && <AdminTheme />}
+      <MemoryRouter initialEntries={['/admin/theme']}>
+        <AppTheme />
+        {pageOpen && <AdminTheme />}
+      </MemoryRouter>
     </QueryClientProvider>
   );
   const { rerender } = render(app(page));
@@ -106,7 +109,7 @@ describe('the open app', () => {
 describe('opening the Theme page', () => {
   it.each<[string, Theme]>([
     ['nothing stored', {}],
-    ['a stored theme', { primary: '#f97316', radius: '1rem', smoothScrollEnabled: false }],
+    ['a stored theme', { primary: '#f97316', radius: '16px', smoothScrollEnabled: false }],
   ])('saves nothing and changes nothing, with %s', async (_name, theme) => {
     stored = theme;
     const app = await openApp({ page: true });
@@ -220,7 +223,7 @@ describe('changing the theme', () => {
           accent: '#123456',
           smoothScrollIntensity: 70,
           smoothScrollEnabled: false,
-          radius: '0rem',
+          radius: '0px',
         },
         true,
       ],
@@ -241,7 +244,7 @@ describe('changing the theme', () => {
   });
 
   it('sends null for a value that is the default again, and waits for a whole hex value', async () => {
-    stored = { primary: '#f97316', radius: '1rem' };
+    stored = { primary: '#f97316', radius: '16px' };
     await openApp({ page: true });
     fireEvent.click(row('Primary'));
     const hex = screen.getByRole('textbox', { name: 'Hex value' });
@@ -256,7 +259,7 @@ describe('changing the theme', () => {
   });
 
   it('Reset takes every value back and shows the default colors at once', async () => {
-    stored = { primary: '#f97316', radius: '1rem' };
+    stored = { primary: '#f97316', radius: '16px' };
     await openApp({ page: true });
     fireEvent.click(screen.getByRole('button', { name: 'Reset to Defaults' }));
     await wait(1);

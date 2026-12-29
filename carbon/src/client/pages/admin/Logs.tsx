@@ -10,7 +10,7 @@ export default function AdminLogs() {
     <>
       <PageHeader title="Logs" description="Application and audit logs" />
 
-      <div className="flex flex-1 flex-col gap-4 overflow-hidden p-6">
+      <div className="flex flex-1 flex-col gap-4 overflow-hidden px-4 py-6 md:px-8">
         <DockerLogs grafanaUrl={grafanaUrl} />
       </div>
     </>

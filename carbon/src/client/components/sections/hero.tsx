@@ -54,7 +54,7 @@ export default function Hero({
   );
   // Neutral placeholder: swap for a <Screenshot .../> of your own app.
   const mockup = mockupProp ?? (
-    <div className="bg-muted/40 text-muted-foreground grid aspect-[16/10] w-full place-items-center text-sm">
+    <div className="text-muted-foreground grid aspect-[16/10] w-full place-items-center text-sm">
       {t('home.hero.mockup')}
     </div>
   );

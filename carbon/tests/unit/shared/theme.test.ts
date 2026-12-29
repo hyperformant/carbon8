@@ -2,29 +2,46 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TAILWIND_COLORS } from '@/lib/tailwind-colors';
-import { THEME_COLORS, THEME_DEFAULTS, type Theme, themeCss } from '@shared/theme';
+import { RADII, THEME_COLORS, THEME_DEFAULTS, type Theme, themeCss } from '@shared/theme';
 
-// The CSS a theme becomes. The contrast formula is written out here instead of
-// imported, so a mistake in the module cannot approve itself.
+// The CSS a theme becomes, on top of the index.css it changes. The color
+// formulas are written out here instead of imported, so a mistake in the module
+// cannot approve itself.
+
+type Vars = Record<string, string>;
+type Lab = [number, number, number];
+
+function linear(hex: string): number[] {
+  return [1, 3, 5].map((at) => {
+    const v = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+}
 
 function contrast(a: string, b: string): number {
   const [low, high] = [a, b]
     .map((hex) => {
-      const [r, g, b] = [1, 3, 5].map((at) => {
-        const v = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const [red, green, blue] = linear(hex);
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
     })
     .sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
 }
 
-/** What a browser paints for `oklch(L C H)`: channels that do not fit sRGB are cut off. */
-function painted(css: string): string {
-  const [L, C, H] = (/^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(css) ?? []).slice(1).map(Number);
-  const a = C * Math.cos((H * Math.PI) / 180);
-  const b = C * Math.sin((H * Math.PI) / 180);
+function toLab(hex: string): Lab {
+  const [red, green, blue] = linear(hex);
+  const l = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
+  const m = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
+  const s = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+/** Channels that do not fit sRGB are cut off, as a browser does. */
+function toHex([L, a, b]: Lab): string {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
@@ -39,69 +56,347 @@ function painted(css: string): string {
   return `#${channels.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
-const indexCss = readFileSync(join(import.meta.dirname, '../../../src/client/index.css'), 'utf8');
-
-/** A variable's value in the `:root` or `.dark` block of index.css. */
-function inIndexCss(selector: ':root' | '.dark', name: string): string {
-  const start = indexCss.indexOf(`\n${selector} {`);
-  const block = indexCss.slice(start, indexCss.indexOf('\n}', start));
-  return new RegExp(`^\\s*${name}:\\s*([^;]+);`, 'm').exec(block)?.[1] ?? `${name} is not in ${selector}`;
+/** Lightness, chroma and hue in degrees: what `l c h` stand for in `oklch(from <color> ...)`. */
+function toLch(hex: string): Lab {
+  const [l, a, b] = toLab(hex);
+  return [l, Math.hypot(a, b), (Math.atan2(b, a) * 180) / Math.PI];
 }
 
-/** The two shades a color gets, each with the text on it: [shade, text] for light and for dark. */
-function shades(color: string): { light: [string, string]; dark: [string, string] } {
-  const found: string[] = themeCss({ primary: color }).match(/#[0-9a-f]{6}/g) ?? [];
-  expect(found, `${color}: a shade and its text for each theme`).toHaveLength(4);
-  return { light: [found[0], found[1]], dark: [found[2], found[3]] };
+/** The number a calc() of plain numbers comes to. */
+function calc(text: string): number {
+  const number = '(-?\\d+(?:\\.\\d+)?)';
+  const step = (pattern: string, result: (...found: string[]) => string) =>
+    text.replace(new RegExp(pattern), (_, ...found) => result(...found));
+  const next = [
+    step(`(?:calc)?\\(${number}\\)`, (a) => a),
+    step(`${number} \\* ${number}`, (a, b) => (Number(a) * Number(b)).toFixed(6)),
+    step(`${number} ([+-]) ${number}`, (a, sign, b) =>
+      (Number(a) + Number(sign + b)).toFixed(6)
+    ),
+  ].find((result) => result !== text);
+  return next === undefined ? Number(text) : calc(next);
 }
 
-describe('THEME_DEFAULTS', () => {
-  it.each(THEME_COLORS)('%s is what the .dark value in index.css paints', (key) => {
-    const name = key === 'accent' ? '--secondary-accent' : `--${key}`;
-    expect(THEME_DEFAULTS[key]).toBe(painted(inIndexCss('.dark', name)));
+/** A color or a calc() with up to one more pair of brackets in it. */
+const BRACKETS = '\\((?:[^()]|\\([^()]*\\))*\\)';
+
+/** What a browser shows for a value. A see-through color needs the color it lies on. */
+function paint(value: string, vars: Vars, under?: string): string {
+  const known = value.replace(
+    /var\((--[a-z0-9-]+)(?:, ([^()]+))?\)/g,
+    (_, name, fallback) => vars[name] ?? fallback
+  );
+  if (known !== value) return paint(known, vars, under);
+  if (/^#[0-9a-f]{6}$/.test(value)) return value;
+  if (/^#[0-9a-f]{3}$/.test(value)) return value.replace(/[0-9a-f]/g, '$&$&');
+
+  const over = (color: string, alpha: number): string => {
+    if (alpha === 1) return color;
+    if (!under) throw new Error(`"${value}" is see-through, on what?`);
+    const [top, bottom] = [color, under].map((hex) => hex.match(/[0-9a-f]{2}/g) as string[]);
+    const mixed = top.map((channel, i) =>
+      Math.round(
+        Number.parseInt(channel, 16) * alpha + Number.parseInt(bottom[i], 16) * (1 - alpha)
+      )
+    );
+    return `#${mixed.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  };
+
+  if (value === 'transparent') return over('#000000', 0);
+  const mix = /^color-mix\(in oklab, (.+) ([\d.]+)%, (.+)\)$/.exec(value);
+  if (mix) {
+    const share = Number(mix[2]) / 100;
+    if (mix[3] === 'transparent') return over(paint(mix[1], vars), share);
+    const [one, other] = [toLab(paint(mix[1], vars)), toLab(paint(mix[3], vars))];
+    return toHex(one.map((v, i) => v * share + other[i] * (1 - share)) as Lab);
+  }
+  const from = new RegExp(`^oklch\\(from (#[0-9a-f]+|oklch${BRACKETS}) (.+)\\)$`).exec(value);
+  if (from) {
+    const [l, c, h] = toLch(paint(from[1], vars)).map((channel) => channel.toFixed(6));
+    const channels = from[2].replace(/\b[lch]\b/g, (name) => ({ l, c, h })[name] as string);
+    return paint(`oklch(${channels})`, vars, under);
+  }
+  const [name, ...numbers] = value
+    .replace(new RegExp(`calc${BRACKETS}`, 'g'), (found) => String(calc(found)))
+    .split(/[ ()/]+/)
+    .filter(Boolean);
+  const [x, y, z, alpha = 1] = numbers.map(Number);
+  if (!['rgb', 'oklch'].includes(name) || [x, y, z, alpha].some(Number.isNaN)) {
+    throw new Error(`Cannot tell which color "${value}" is`);
+  }
+  if (name === 'rgb') {
+    return over(`#${[x, y, z].map((v) => v.toString(16).padStart(2, '0')).join('')}`, alpha);
+  }
+  const hue = (z * Math.PI) / 180;
+  // A lightness over 1 is white and one under 0 is black.
+  const lightness = Math.min(1, Math.max(0, x));
+  return over(toHex([lightness, y * Math.cos(hue), y * Math.sin(hue)]), alpha);
+}
+
+/** index.css with every selector list on one line, so a rule is found by all of its selectors. */
+const indexCss = readFileSync(
+  join(import.meta.dirname, '../../../src/client/index.css'),
+  'utf8'
+).replaceAll(',\n', ', ');
+
+function declarations(css: string): Vars {
+  return Object.fromEntries(
+    [...css.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map((found) => [found[1], found[2]])
+  );
+}
+
+/** The variables one rule of index.css sets. */
+function rule(selectors: string): Vars {
+  const start = indexCss.indexOf(`\n${selectors} {`);
+  if (start < 0) throw new Error(`index.css has no rule for ${selectors}`);
+  return declarations(indexCss.slice(start, indexCss.indexOf('\n}', start)));
+}
+
+/** What the app pages set on top of both themes, and on top of the dark one. */
+const APP = rule('html:has([data-app])');
+const APP_DARK = rule('html.dark:has([data-app])');
+
+/** The variables of a page with a saved theme, in the order in which they win. */
+function page(theme: Theme): Record<'light' | 'dark' | 'light app' | 'dark app', Vars> {
+  const css = themeCss(theme);
+  const saved = (selector: string) =>
+    declarations(css.split(`${selector}{`)[1]?.split('}')[0] ?? '');
+  const light = { ...rule(':root'), ...saved('html:root') };
+  const dark = { ...rule(':root'), ...rule('.dark'), ...saved('html:root'), ...saved('html.dark') };
+  return {
+    light,
+    dark,
+    'light app': { ...light, ...APP },
+    'dark app': { ...dark, ...APP, ...APP_DARK },
+  };
+}
+
+const COLORS = TAILWIND_COLORS.flatMap((family) => family.shades.map((shade) => shade.hex));
+
+/** All five colors in one, so a page checks each of them. */
+const everywhere = (hex: string): Theme =>
+  Object.fromEntries(THEME_COLORS.map((key) => [key, hex]));
+
+/** The page without a saved theme, then with every color the picker offers. */
+const PAGES = [
+  { color: 'the defaults', ...page({}) },
+  ...COLORS.map((hex) => ({ color: hex, ...page(everywhere(hex)) })),
+];
+
+const neutral = {
+  light: rule('.panel-pale, .dark .panel-contrast'),
+  dark: rule('html:not(.dark) .panel-contrast, .panel-deep'),
+};
+const OWNER = rule('.panel-brand, .panel-accent');
+
+/** Each panel with the themes it looks the same in and the rules that make it. */
+const PANELS: [string, ('light' | 'dark')[], Vars][] = [
+  ['panel-brand', ['light', 'dark'], { ...rule('.panel-brand'), ...OWNER }],
+  ['panel-accent', ['light', 'dark'], { ...rule('.panel-accent'), ...OWNER }],
+  ['panel-pale', ['light', 'dark'], neutral.light],
+  ['panel-contrast (white)', ['dark'], { ...neutral.light, ...rule('.dark .panel-contrast') }],
+  ['panel-contrast (near-black)', ['light'], neutral.dark],
+  ['panel-deep', ['light', 'dark'], { ...neutral.dark, ...rule('.panel-deep') }],
+];
+const EVERY_PANEL = rule(
+  '.panel-brand, .panel-accent, .panel-contrast, .panel-pale, .panel-deep'
+);
+
+describe('THEME_DEFAULTS are what index.css paints', () => {
+  it.each([
+    ['primary', ':root', '--button'],
+    ['primary', '.dark', '--primary'],
+    ['accent', ':root', '--panel-accent-from'],
+    ['destructive', '.dark', '--destructive'],
+    ['warning', '.dark', '--warning'],
+    ['success', '.dark', '--success'],
+  ] as const)('%s: %s %s', (key, selector, name) => {
+    expect(paint(rule(selector)[name], {})).toBe(THEME_DEFAULTS[key]);
   });
 
-  it('radius is the --radius in index.css', () => {
-    expect(THEME_DEFAULTS.radius).toBe(inIndexCss(':root', '--radius'));
+  it('radius, which is also one of the choices', () => {
+    expect(rule(':root')['--radius']).toBe(THEME_DEFAULTS.radius);
+    expect(RADII).toContain(THEME_DEFAULTS.radius);
+  });
+
+  it('every corner is a multiple of the radius, so 0 is sharp everywhere', () => {
+    const corners = Object.entries(rule('@theme inline')).filter(([name]) =>
+      name.startsWith('--radius-')
+    );
+    expect(corners.length).toBeGreaterThan(5);
+    for (const [name, value] of corners) {
+      expect(value, name).toMatch(/^(var\(--radius\)|calc\(var\(--radius\) \* [\d.]+\))$/);
+    }
   });
 });
 
-describe('themeCss: every color the picker offers stays readable', () => {
-  const colors = TAILWIND_COLORS.flatMap((family) => family.shades.map((shade) => shade.hex));
-
+describe('every color the picker offers can be read', () => {
   it('has the whole picker to check', () => {
-    expect(colors.length).toBeGreaterThan(200);
+    expect(COLORS.length).toBeGreaterThan(200);
   });
 
   it.each([
-    ['as text on a white page', (hex: string) => contrast(shades(hex).light[0], '#ffffff')],
-    ['as text on a black page', (hex: string) => contrast(shades(hex).dark[0], '#000000')],
-    ['under the text on a light theme button', (hex: string) => contrast(...shades(hex).light)],
-    ['under the text on a dark theme button', (hex: string) => contrast(...shades(hex).dark)],
-  ])('%s', (_where, measure) => {
-    expect(colors.filter((hex) => measure(hex) < 4.5)).toEqual([]);
+    ['--primary', '--background', 4.5],
+    ['--primary-foreground', '--primary', 4.5],
+    ['--button-foreground', '--button', 4.5],
+    ['--button-foreground', '--button-hover', 4.5],
+    ['--secondary-accent', '--background', 4.5],
+    ['--secondary-accent-foreground', '--secondary-accent', 4.5],
+    ['--destructive', '--background', 4.5],
+    ['--destructive-foreground', '--destructive', 4.5],
+    ['--warning', '--background', 4.5],
+    ['--warning-foreground', '--warning', 4.5],
+    ['--success', '--background', 4.5],
+    ['--success-foreground', '--success', 4.5],
+    ['--muted-foreground', '--background', 4.5],
+    // A hovered row, and inline code.
+    ['--primary', '--accent', 4.5],
+    ['--secondary-accent', '--accent', 4.5],
+    ['--destructive', '--accent', 4.5],
+    ['--warning', '--accent', 4.5],
+    ['--success', '--accent', 4.5],
+    ['--muted-foreground', '--accent', 4.5],
+    ['--primary', '--muted', 4.5],
+    // Marks, field lines and the focus ring.
+    ['--chart-1', '--background', 3],
+    ['--chart-3', '--background', 3],
+    ['--chart-5', '--background', 3],
+    ['--input', '--background', 3],
+    ['--ring', '--background', 3],
+  ])('on the page: %s on %s', (name, under, need) => {
+    const faults = PAGES.flatMap(({ color, ...looks }) =>
+      Object.entries(looks).flatMap(([look, vars]) => {
+        const surface = paint(vars[under], vars, paint(vars['--background'], vars));
+        const reached = contrast(paint(vars[name], vars, surface), surface);
+        return reached < need ? [`${color}, ${look}: ${reached.toFixed(2)}`] : [];
+      })
+    );
+    expect(faults).toEqual([]);
+  });
+
+  it.each(PANELS)('on both ends of %s, and its button', (_name, themes, own) => {
+    const faults = PAGES.flatMap((saved) =>
+      themes.flatMap((theme) => {
+        const vars = { ...saved[theme], ...EVERY_PANEL, ...own };
+        const get = (name: string) => paint(vars[name], vars);
+        /** At the worse end of the panel, on the panel itself or on a sheet that lies on it. */
+        const least = (name: string, sheet = 'transparent') =>
+          Math.min(
+            ...['--panel-from', '--panel-to'].map((end) => {
+              const surface = paint(sheet, vars, get(end));
+              return contrast(paint(vars[name], vars, surface), surface);
+            })
+          );
+        const { '--accent': hover, '--glass': glass } = vars;
+        return (
+          [
+            ['text', least('--foreground'), 4.5],
+            ['text, hovered', least('--foreground', hover), 4.5],
+            ['text on glass', least('--foreground', glass), 4.5],
+            ['second text', least('--muted-foreground'), 4.5],
+            ['second text on glass', least('--muted-foreground', glass), 4.5],
+            ['icons', least('--panel-mark'), 3],
+            ['icons on glass', least('--panel-mark', glass), 3],
+            ['field line', least('--input'), 3],
+            ['focus ring', least('--ring'), 3],
+            ['button', least('--button'), 3],
+            ['button text', contrast(get('--button-foreground'), get('--button')), 4.5],
+            ['hovered button', contrast(get('--button-foreground'), get('--button-hover')), 4.5],
+          ] as const
+        )
+          .filter(([, reached, need]) => reached < need)
+          .map(([what, reached]) => `${saved.color}, ${theme}, ${what}: ${reached.toFixed(2)}`);
+      })
+    );
+    expect(faults).toEqual([]);
   });
 });
 
 describe('themeCss: what it writes', () => {
   it('writes a color for both themes, as picked where it already reads', () => {
     // Orange reads on black, not on white, where it gets darker and stays orange.
-    expect(themeCss({ primary: '#f97316' })).toBe(
-      'html:root{--primary:#c05400;--primary-foreground:#ffffff;}\n' +
-        'html.dark{--primary:#f97316;--primary-foreground:#1b0a03;}\n'
+    expect(themeCss({ destructive: '#f97316' })).toBe(
+      'html:root{--destructive:#ae4c00;--destructive-foreground:#ffffff;}\n' +
+        'html.dark{--destructive:#f97316;--destructive-foreground:#1b0a03;}\n'
     );
   });
 
-  it('writes accent as --secondary-accent, and status colors without a text color', () => {
-    const css = themeCss({ accent: '#a855f7', destructive: '#ef4444' });
-    expect(css.match(/--[a-z-]+(?=:)/g)).toEqual([
-      ...['--secondary-accent', '--secondary-accent-foreground', '--destructive'],
-      ...['--secondary-accent', '--secondary-accent-foreground', '--destructive'],
+  it('paints buttons and panels in the picked color itself, in both themes', () => {
+    const { light, dark } = page({ primary: '#1e3a8a', accent: '#f97316' });
+    for (const vars of [light, dark]) {
+      expect(vars['--button']).toBe('#1e3a8a');
+      expect(vars['--panel-brand-from']).toBe('#1e3a8a');
+      expect(vars['--panel-accent-from']).toBe('#f97316');
+    }
+  });
+
+  it('names the picked Accent apart from --accent, the fill under a hovered row', () => {
+    const [picked, plain] = [page({ accent: '#a855f7' }), page({})];
+    for (const theme of ['light', 'dark'] as const) {
+      expect(picked[theme]['--accent']).toBe(plain[theme]['--accent']);
+      expect(picked[theme]['--secondary-accent']).not.toBe(plain[theme]['--secondary-accent']);
+    }
+  });
+
+  it('gives a button or panel a line where its color is almost the page color', () => {
+    const { light, dark } = page({ primary: '#fef9c3', accent: '#0f172a' });
+    expect([light['--panel-brand-line'], dark['--panel-brand-line']]).toEqual([
+      'var(--input)',
+      'transparent',
+    ]);
+    expect([light['--panel-accent-line'], dark['--panel-accent-line']]).toEqual([
+      'transparent',
+      'var(--input)',
     ]);
   });
 
+  it('gives lines, charts and the dark and neutral panels the hue of the picked Primary', () => {
+    for (const color of ['#1e3a8a', '#e11d48', '#65a30d']) {
+      const { light } = page({ primary: color });
+      const panels = PANELS.slice(2).map(([, , own]) => ({ ...light, ...EVERY_PANEL, ...own }));
+      const hues = [
+        toLch(paint(light['--chart-1'], light))[2],
+        toLch(paint(light['--primary-on-dark'], light))[2],
+        ...panels.map((vars) => toLch(paint(vars['--panel-to'], vars))[2]),
+        Number(light['--hue']),
+      ];
+      for (const hue of hues) {
+        const apart = Math.abs(hue - toLch(color)[2]) % 360;
+        expect(Math.min(apart, 360 - apart), color).toBeLessThan(12);
+      }
+    }
+  });
+
+  it('makes the neutral panels gray for a gray Primary', () => {
+    const { light } = page({ primary: '#737373' });
+    for (const [, , own] of PANELS.slice(2)) {
+      const vars = { ...light, ...EVERY_PANEL, ...own };
+      for (const name of ['--panel-from', '--panel-to', '--foreground', '--muted-foreground']) {
+        expect(paint(vars[name], vars), name).toMatch(/^#(..)\1\1$/);
+      }
+    }
+  });
+
+  it('writes no variable that index.css does not use', () => {
+    const written = COLORS.flatMap((hex) => Object.keys(declarations(themeCss(everywhere(hex)))));
+    const unused = [...new Set(written)].filter(
+      (name) => !indexCss.includes(`var(${name})`) && !indexCss.includes(`var(${name},`)
+    );
+    expect(unused).toEqual([]);
+  });
+
+  it('writes no variable that the app pages set again, where the saved color would lose', () => {
+    const written = Object.keys(declarations(themeCss({ ...everywhere('#1e3a8a'), radius: '4px' })));
+    expect(written).toContain('--radius');
+    for (const selector of ['html:has([data-app])', 'html.dark:has([data-app])']) {
+      const again = Object.keys(rule(selector));
+      expect(again.length).toBeGreaterThan(0);
+      expect(again.filter((name) => written.includes(name))).toEqual([]);
+    }
+  });
+
   it('writes a radius once, for both themes', () => {
-    expect(themeCss({ radius: '1rem' })).toBe('html:root{--radius:1rem;}\n');
+    expect(themeCss({ radius: '16px' })).toBe('html:root{--radius:16px;}\n');
   });
 
   it('writes nothing for an empty theme, a default, or a setting that is not CSS', () => {
@@ -119,8 +414,8 @@ describe('themeCss: what it writes', () => {
     ['three digits', { primary: '#fff' }],
     ['eight digits', { primary: '#11223344' }],
     ['upper case', { primary: '#AABBCC' }],
-    ['a radius with declarations', { radius: '1rem;} html{--primary:red' }],
-    ['a radius that is not a preset', { radius: '99rem' }],
+    ['a radius with declarations', { radius: '16px;} html{--primary:red' }],
+    ['a radius that is not a preset', { radius: '99px' }],
     ['values that are not text', { primary: 112233, accent: ['#112233'], radius: null }],
     ['an unknown field', { body: '#112233', light: { primary: '#112233' } }],
   ])('SECURITY: leaves out %s', (_name, theme) => {

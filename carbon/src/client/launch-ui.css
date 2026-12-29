@@ -1,6 +1,6 @@
 /*
  * Launch UI foundation layer (MIT, https://github.com/launch-ui/launch-ui),
- * retinted to this template's "Refined Depth" palette.
+ * retinted to this template's colors.
  *
  * Launch UI's marketing blocks lean on a small set of brand tokens, custom
  * utilities and keyframes. Rather than entangle them with index.css's OKLCH
@@ -46,7 +46,7 @@
 }
 
 :root {
-  /* Retint: Launch UI's brand -> the Depth teal (mode-aware via --primary). */
+  /* Retint: Launch UI's brand -> Primary (mode-aware). */
   --brand: var(--primary);
   --brand-foreground: var(--primary);
   /* Launch UI's line-* utilities draw a hairline only when this is set. */

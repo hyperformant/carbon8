@@ -55,7 +55,6 @@
     "namePlaceholder": "Enter organization name"
   },
   "orgSettings": {
-    "title": "Organization Settings",
     "description": "Manage your organization's settings and information",
     "infoTitle": "Organization Information",
     "infoDescription": "Basic details about this organization.",

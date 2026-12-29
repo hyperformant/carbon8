@@ -117,7 +117,7 @@ export function PasskeySettings() {
                 maxLength={100}
                 required
               />
-              <Button type="submit" disabled={busy || !name.trim()}>
+              <Button type="submit" className="h-auto" disabled={busy || !name.trim()}>
                 {t('security.passkeys.add')}
               </Button>
             </div>

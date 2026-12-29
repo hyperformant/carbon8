@@ -1,7 +1,8 @@
 # Plan: the approved look in the template
 
 Status: Brandon gave the go-ahead on 2026-12-29 and it is being built, one pull
-request per step in the order below. Written against `5bbfb7dc`. This is a
+request per step. Steps 3, 4 and 5 are built at the same time, at Brandon's
+request (see "Size and sequencing"). Written against `5bbfb7dc`. This is a
 working document: when the work ships, its decision goes into `docs/decisions/`
 and this file is deleted.
 
@@ -77,12 +78,12 @@ Built as recommended unless Brandon says otherwise before the step starts.
 | # | Decision | Recommendation | Before |
 |---|---|---|---|
 | D1 | Which colors the Theme page offers | Five, one value each for both themes: Primary, Accent, Destructive, Warning, Success. The version for text on black or white, and the text color on buttons and panels, are worked out, so no choice becomes unreadable. Background Start, Background End and Card go: the page is plain black or white and app cards have no fill. Primary Dim goes: no component uses it. Primary Text goes: it is worked out. The approved Theme picture still lists the old ones because it was drawn over today's page | Step 1 |
-| D2 | The dashboard shown on `/` and in the landing hero | The real components with sample data, not an image. It looks like the picture and follows the owner's colors, logo and language. An image would show Carbon8's logo and teal in every project made from the template. Cost: about 120 lines, and the home page loads the card components (no charts) | Step 4 |
+| D2 | The dashboard shown on `/` and in the landing hero | The real components with sample data, not an image. It looks like the picture and follows the owner's colors, logo and language. An image would show Carbon8's logo and teal in every project made from the template. Cost: about 120 lines, and the home page loads the card components (no charts) | Step 5 |
 
 ## Rules for every change
 
-- One step is one pull request on a branch in the main checkout, merged when
-  green. Run `npm ci` in `carbon/` first; the installed packages are old.
+- One step is one pull request, merged when green. Steps 1 to 3 are built in the
+  main checkout, 4 and 5 beside step 3, each in a worktree of its own.
 - No release between step 2 and step 5, because the look is half old and half
   new in that window. `release.yml` only runs when Brandon starts it.
 - The picture is the spec and the values at the end of this file are its
@@ -147,7 +148,9 @@ Built as recommended unless Brandon says otherwise before the step starts.
 that reaches 4.5, otherwise black or white, whichever reads better. A panel's
 second color is a 93% mix that moves away from the text. The version used as
 text on a page keeps the hue and gets darker (light theme) or lighter (dark
-theme) until it reaches 4.5. Unchanged colors use the exact values below.
+theme) until it reaches 5.4, which leaves 4.5 in a row under the mouse. A button
+or panel whose color is almost the page's gets a line around it. Unchanged colors
+use the exact values below.
 
 **Rejected:** writing the colors into the HTML. The server keeps rendered pages
 in memory (`carbon/src/server/lib/seo.ts`), so a save would have to clear that
@@ -288,17 +291,16 @@ admin area works at 768 px wide and at 650 px high.
    `components/admin/ServicesStatus.tsx`, `pages/Charts.tsx` and
    `pages/admin/Crawlers.tsx`: chart shapes are a solid color or a line, tracks
    are outlined.
-6. New `components/DashboardPreview.tsx` (D2): the sidebar, greeting, figures
-   and lists with sample data, scaled to its frame, hidden from screen readers
-   and from the keyboard. Step 5 uses it on `/` and `/carbon8`.
+6. The greeting, figures and lists of the dashboard become parts with plain
+   props, so the preview of step 5 can show them with sample data.
 7. Then every page that only inherits is opened in both themes and fixed where
    it needs it: settings, organizations, the admin lists, onboarding, forms,
    blog, changelog, docs, legal, contact, API docs (its colors are set in
    `pages/ApiDocs.tsx` and `carbon/src/server/index.ts`), not found, loading and
    error states. `PageSpinner` in `App.tsx` is still blue.
 
-**Tests:** new `carbon/tests/component/kpi-card.test.tsx` and
-`dashboard-preview.test.tsx`. `dashboard-non-admin`, `services-status-panel`,
+**Tests:** new `carbon/tests/component/kpi-card.test.tsx`.
+`dashboard-non-admin`, `services-status-panel`,
 `setup-progress`, `host-maintenance-notice` and `onboarding-finish` follow their
 pages. `pages/admin/Dashboard.tsx` leaves the `UNTESTED` list.
 
@@ -325,9 +327,13 @@ both themes and on a phone.
    `components/ShimmerBadge.tsx`, `components/ui/pricing-column.tsx`, the
    `exciting` and `glow` button variants with `sparkle`, and the glass and glow
    utilities in `launch-ui.css`.
-6. The decision record in `docs/decisions/`, and this file is deleted.
+6. Last, once steps 3 and 4 are merged: new `components/DashboardPreview.tsx`
+   (D2) with the menu of step 3 and the greeting, figures and lists of step 4,
+   on sample data, scaled to its frame, hidden from screen readers and from the
+   keyboard. It fills the frames on `/` and `/carbon8`.
+7. The decision record in `docs/decisions/`, and this file is deleted.
 
-**Tests:** `GrowthSection`, `FAQSection`, `nav-no-phone-home`,
+**Tests:** new `carbon/tests/component/dashboard-preview.test.tsx`. `GrowthSection`, `FAQSection`, `nav-no-phone-home`,
 `login-error-alert`, `login-signup-captcha`, `passkeys`, `password-reset` and
 `two-factor-code-form` follow their components; new
 `carbon/tests/component/price-card.test.tsx`. New guard
@@ -394,26 +400,32 @@ themes. On a panel they are solid near-black with light text.
 | Use | Dark | Light |
 |---|---|---|
 | Page | `#000` | `#fff` |
-| Primary: links, switch, slider, selected outline | `oklch(.82 .14 192)` | `oklch(.52 .124 192)` |
+| Primary: links, switch, slider, selected outline | `oklch(.82 .14 192)` | `oklch(.495 .124 192)` |
 | Accent marks | `#f237b1` | `#ad1276` |
 | Section accents on marketing pages | `oklch(.82 .14 192)` | `oklch(.50 .105 194)` |
 | App: second text | `#b4c0c2` | `#435155` |
 | App: line | `rgb(200 244 244 / .24)` | `rgb(4 40 42 / .20)` |
 | App: stronger line (labels, tracks, outline buttons) | `rgb(200 244 244 / .30)` | `rgb(4 40 42 / .28)` |
+| Field line (fields, checkboxes, radio buttons, switches that are off) | `rgb(200 244 244 / .40)` | `rgb(4 40 42 / .50)` |
 | Marketing: text, second text | `#f3f6f6`, `#a9b3b5` | `#0a1214`, `#4c5a5d` |
 | Marketing: line, inner fill | white at 10%, 5.5% | `rgb(8 38 42)` at 13%, 4.5% |
 | Destructive | `oklch(.63 .225 30)` | `oklch(.55 .21 30)` |
 | Success text | `oklch(.83 .15 168)` | `oklch(.41 .095 178)` |
-| Warning text | `oklch(.77 .188 70)` | `oklch(.55 .12 75)` |
+| Warning text | `oklch(.77 .188 70)` | `oklch(.53 .12 75)` |
 | Chart 1, 2, 3, 4 | `oklch(.82 .14 192)`, `#f237b1`, `#cef0ef`, `#f237b1` | `oklch(.62 .115 192)`, `#ad1276`, `oklch(.33 .055 195)`, `#ad1276` |
 
 Small marks and chart lines use the accent-mark pink, never the panel pink:
 color-blind readers cannot tell the panel pink from teal at that size.
 
-Two corrections to the pictures, both for contrast:
+Four corrections to the pictures, all for contrast:
 
-- Outlines of fields on a teal or pink panel are near-black at 65%, not 45%
-  (2.2, needs 3; 65% gives 3.1 or more on every panel).
+- Outlines of fields on a teal or pink panel are near-black at 68%, not 45%
+  (2.2, needs 3).
+- Outlines of fields on the page are stronger than in the pictures, where they
+  reach about 2 (needs 3).
+- Primary and Warning text in the light theme are a little darker than in the
+  pictures (`.52` and `.55`), so they also read in a table row under the mouse,
+  where they reached 4.2 (needs 4.5).
 - Rows a price card leaves out are `oklch(.505 .040 198)`, not `.515` (4.49 at
   the lower edge, needs 4.5).
 
@@ -508,9 +520,10 @@ the plain page.
 
 ## Size and sequencing
 
-About 2 hours 35 minutes in order: 5 pull requests, each with 12 seconds of
-local checks, 3 to 4 minutes of CI, and one or two rounds of pictures. Step 5
-can run beside steps 3 and 4 in a worktree, which brings it to about 2 hours;
-only the dashboard preview has to wait for step 4.
+Steps 1 and 2 come first, because everything uses their values. Steps 3, 4 and 5
+are then built at the same time and merged in that order; each later branch
+takes in the earlier ones and is checked again. Only the dashboard preview needs
+the other two steps, so it is built last. When all five are merged, every page
+is checked once more in both themes and all four navigation positions.
 
 Each step is one squash commit and can be reverted alone, last one first.

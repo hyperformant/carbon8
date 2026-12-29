@@ -156,8 +156,9 @@ describe('SetupProgress stepper', () => {
     expect(circle(/Payments/).className).not.toContain('group-hover/step:ring');
     expect(circle(/Payments/).className).toMatch(/(^|\s)ring-primary(\s|$)/);
     expect(circle(/Email/)).not.toHaveAttribute('data-selected');
-    // The current step keeps its glow whether or not it is selected.
-    expect(circle(/Email/).className).toContain('shadow-[0_0_0_4px_var(--glow-primary)]');
+    // The current step keeps its own outline whether or not it is selected, and only it has one.
+    expect(circle(/Email/).className).toMatch(/(^|\s)border-primary(\s|$)/);
+    expect(circle(/Payments/).className).not.toMatch(/(^|\s)border-primary(\s|$)/);
   });
 
   it('shows a done header with the command and integrations still browsable', async () => {

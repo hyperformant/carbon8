@@ -160,9 +160,9 @@ function getTypeBadgeVariant(type: NotificationType) {
     case 'error':
       return 'destructive';
     case 'warning':
-      return 'outline';
+      return 'warning';
     case 'success':
-      return 'default';
+      return 'success';
     default:
       return 'secondary';
   }
@@ -308,7 +308,7 @@ export default function AdminNotifications() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 pointer-coarse:gap-3">
                       <Switch
                         checked={notification.isActive}
                         onCheckedChange={() => handleToggleActive(notification)}

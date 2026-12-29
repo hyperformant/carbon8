@@ -35,14 +35,11 @@ function PricingCard({
 }: PricingCardProps) {
   return (
     <div
-      className={cn(
-        'relative flex flex-col rounded-2xl border p-6 transition-shadow',
-        popular ? 'border-primary shadow-lg shadow-primary/10' : 'border-border'
-      )}
+      className={cn('relative flex flex-col rounded-2xl border p-6', popular && 'border-primary')}
     >
       {popular && (
         <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-          <Badge>Most popular</Badge>
+          <Badge className="bg-background">Most popular</Badge>
         </div>
       )}
 
@@ -61,11 +58,9 @@ function PricingCard({
             {feature.included ? (
               <Check className="mt-0.5 size-4 shrink-0 text-primary" />
             ) : (
-              <X className="mt-0.5 size-4 shrink-0 text-muted-foreground/50" />
+              <X className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             )}
-            <span className={feature.included ? '' : 'text-muted-foreground/50'}>
-              {feature.text}
-            </span>
+            <span className={feature.included ? '' : 'text-muted-foreground'}>{feature.text}</span>
           </li>
         ))}
       </ul>

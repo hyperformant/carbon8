@@ -257,7 +257,7 @@ const TerminalWindow = ({ onComplete }: { onComplete: () => void }) => {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="mt-2 border border-border/40 rounded px-3 py-2 bg-muted/50 dark:bg-white/[0.02] text-xs"
+            className="mt-2 border border-border-strong rounded-sm px-3 py-2 text-xs"
           >
             <div className="text-muted-foreground mb-1.5">Configuration</div>
             <div className="space-y-0.5 text-foreground">
@@ -320,7 +320,7 @@ const TerminalWindow = ({ onComplete }: { onComplete: () => void }) => {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="mt-2 border border-border/40 rounded px-3 py-2 bg-muted/50 dark:bg-white/[0.02] text-xs"
+            className="mt-2 border border-border-strong rounded-sm px-3 py-2 text-xs"
           >
             <div className="text-muted-foreground mb-1">Next steps</div>
             <div className="text-foreground space-y-0.5">
@@ -425,10 +425,7 @@ const DashboardPreview = () => {
                   </div>
                   <div className="text-muted-foreground text-[10px]">{project.users} users</div>
                 </div>
-                <button
-                  type="button"
-                  className="p-1 hover:bg-black/10 dark:hover:bg-white/10 rounded"
-                >
+                <button type="button" className="p-1 hover:bg-accent rounded-sm">
                   <MoreHorizontal className="w-4 h-4 text-muted-foreground" />
                 </button>
               </div>
@@ -485,7 +482,7 @@ export default function Hero() {
     <div className="relative min-h-screen w-full bg-background text-foreground overflow-x-hidden selection:bg-primary/30">
       <Nav />
 
-      <main className="relative z-10 flex flex-col items-center justify-center min-h-screen bg-canvas px-4 pt-32 pb-32">
+      <main className="relative z-10 flex flex-col items-center justify-center min-h-screen px-4 pt-32 pb-32">
         <div className="text-center max-w-4xl mx-auto mb-6 relative">
           <motion.h1
             initial={{ opacity: 0, y: 20 }}

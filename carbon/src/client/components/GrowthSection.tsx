@@ -58,8 +58,8 @@ export function GrowthSection() {
       icon: Hexagon,
       accent: {
         icon: 'text-muted-foreground',
-        iconBox: 'border-border/50 bg-muted/50',
-        bg: 'bg-muted/30 dark:bg-background/50',
+        iconBox: 'border-border-strong',
+        bg: '',
         shadow: '',
         glow: 'oklch(0.7 0.02 250 / 0.06)',
         edge: 'rgba(255, 255, 255, 0.08)',
@@ -188,7 +188,7 @@ function ModeCard({ mode }: { mode: Mode }) {
 
           {/* Deploy mode behind the benefit */}
           <div className="relative z-[1] mb-6">
-            <span className="inline-flex rounded-full bg-muted/60 px-2.5 py-0.5 text-xs text-muted-foreground">
+            <span className="inline-flex rounded-full border border-border-strong px-2.5 py-0.5 text-xs text-muted-foreground">
               {mode.mode}
             </span>
           </div>

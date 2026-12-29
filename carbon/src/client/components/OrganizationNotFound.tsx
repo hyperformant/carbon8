@@ -13,9 +13,7 @@ export function OrganizationNotFound() {
         <p className="text-muted-foreground">
           The organization you're looking for doesn't exist or you don't have access.
         </p>
-        <Button className="mt-4" onClick={() => navigate('/dashboard')}>
-          Go to Dashboard
-        </Button>
+        <Button onClick={() => navigate('/dashboard')}>Go to Dashboard</Button>
       </ContentPanel>
     </>
   );

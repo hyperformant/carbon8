@@ -159,13 +159,24 @@ await adminDb.insert(items).values({ ... });
 
 ### Adding a Page
 
-1. Create component in `src/client/pages/`. Use `SidebarProvider` + `AppSidebar` + `SidebarInset` layout (see existing pages)
-2. Add route in `src/client/App.tsx` wrapped in `<ProtectedRoute>`
+1. Create component in `src/client/pages/`: `<PageHeader title="...">` (it also names the browser tab), then the content in `<ContentPanel variant="...">`. Give the route the same variant in `src/client/lib/route-layout.ts`, so the title, the content and the loading placeholder line up
+2. Add route in `src/client/App.tsx` next to the other signed-in pages, which share the layout with the menu and `<ProtectedRoute>`
 3. Classify it for search: add the path to `PRIVATE_ROUTES` in `src/shared/routes.ts` (served `200` + `noindex`), or, for a public page, a manifest entry in `scripts/generate-seo.ts`. Unclassified routes return `404` on a hard load; `tests/structural/route-indexing.test.ts` enforces this.
 
 ### The Home Page
 
 `src/client/pages/Home.tsx` (`/`) is yours to rewrite. It is built from the generic sections in `src/client/components/sections/`; their default copy is `home.*` in the locale files, and each section also takes its copy as props. `src/client/pages/Carbon8Home.tsx` (`/carbon8`, served `noindex`) is Carbon8's own marketing page, kept as a worked example of a full landing page: copy from it, point `/` at it, or remove its route.
+
+### Colors, Panels and Corners
+
+The page is plain black or white. What stands out on it is an outline or a flat panel in a strong color. Don't add shadow, blur, glow, gradient text or tinted boxes, and never put two nearly equal surfaces on top of each other.
+
+- **Values**: the top of `src/client/index.css`. A super admin changes the colors and corners at `/admin/theme` without a deploy (`src/shared/theme.ts` writes the same variables), so a component never holds a color value or a fixed corner. Use the names (`text-primary`, `border-border`, `rounded-xl`), or `rounded-[calc(var(--radius)*1.6)]` for a size in between. To change a default, edit `index.css` and `THEME_DEFAULTS` in `theme.ts` together; `tests/unit/shared/theme.test.ts` compares them.
+- **Panels**: `panel-brand` and `panel-accent` are the two brand colors, `panel-contrast` is white in the dark theme and near-black in the light one, `panel-pale` and `panel-deep` are for marketing sections. The class also sets the text, line, focus and button colors of everything on it, so `<Card className="panel-brand">` needs no other color classes inside. `text-panel-mark` is for icons and for text from 24px up.
+- **Lines**: `border-border` for cards and dividers, `border-border-strong` for labels, tracks and outline buttons, `border-input` for a field you type into or tick.
+- **Fills**: `bg-button` for the main button, `bg-accent` for hover, `bg-muted` for loading placeholders and code only. A notice is an `<Alert>`: outlined in its color, not filled.
+- **Contrast**: text 4.5 (3 from 24px up), outlines and marks that carry meaning 3, in both themes.
+- **Size**: a page outside the signed-in layout that is a tool, not something to read, gets `data-app` on its root element for the 16px base. A control gives a finger 44px without being larger on a desktop: `pointer-coarse:h-11`, or `relative tap-area`.
 
 ### Rebranding the logo
 
@@ -383,7 +394,7 @@ Files go from the browser straight to the S3 bucket. They never touch the server
 
 - **Prefer existing patterns**: follow the established code style in existing routes/components
 - **Auth is the in-process auth API** (`src/server/auth/`, `/api/auth/*`). On the client use `useAuth()` (`src/client/components/auth/AuthProvider.tsx`), which wraps `authClient` (`src/client/lib/auth-client.ts`); don't hand-roll sign-in, session or two-factor calls
-- **Two UI libraries**: build UI from **Shadcn UI** primitives (`src/client/components/ui/`) for interface elements (buttons, inputs, dialogs, dropdowns, tabs, tooltips, badges) and **Launch UI** blocks (MIT, vendored copy/paste; retinted to the OKLCH palette) for marketing/landing sections (hero, feature grids, pricing, FAQ, CTA). Write a custom component only when neither covers the need, and note what was missing in a short comment.
+- **Two UI libraries**: build UI from **Shadcn UI** primitives (`src/client/components/ui/`) for interface elements (buttons, inputs, dialogs, dropdowns, tabs, tooltips, badges) and **Launch UI** blocks (MIT, vendored copy/paste, in the app's own colors) for marketing/landing sections (hero, feature grids, pricing, FAQ, CTA). Write a custom component only when neither covers the need, and note what was missing in a short comment.
 - **Add Shadcn components** with `npx shadcn@latest add [component-name]`
 
 ---

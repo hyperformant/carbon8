@@ -1,21 +1,16 @@
 import type { LayoutVariant } from '@/components/ContentPanel';
 
 /**
- * Route → content width mapping for the sidebar app.
+ * The width of every page in the signed-in layout, by its path. PageHeader takes
+ * its width from here, so the title lines up with the content. So does
+ * ContentSkeleton, which shows before the page's own code has loaded.
  *
- * The lazy-route Suspense fallback (ContentSkeleton) renders *before* the page
- * chunk loads, so it can't read the page's own `<ContentPanel variant>`. It can,
- * however, derive the width from the URL. This map is that lookup, keeping the
- * loading skeleton the same width as the page it stands in for.
+ * KEEP IN SYNC with each page's `<ContentPanel variant>`: the census test
+ * (tests/unit/client/route-layout-census.test.ts) fails if they differ, or if a
+ * page in App.tsx has no entry.
  *
- * KEEP IN SYNC with each page's `<ContentPanel variant>`. The census test
- * (tests/unit/client/route-layout-census.test.ts) fails if a sidebar route in
- * App.tsx has no explicit entry here.
- *
- * Matching is longest-prefix by list order: an entry matches when the pathname
- * equals it or begins with `${entry}/`. List more specific prefixes anywhere:
- * `/admin/settings` and `/settings` never collide because neither is a prefix
- * of the other.
+ * The first match wins: an entry matches its own path and everything below it,
+ * so a longer path comes before a shorter one.
  */
 const ROUTE_VARIANTS: Array<readonly [string, LayoutVariant]> = [
   ['/dashboard', 'full'],
@@ -27,11 +22,11 @@ const ROUTE_VARIANTS: Array<readonly [string, LayoutVariant]> = [
   ['/admin/organizations', 'full'],
   ['/admin/users', 'full'],
   ['/admin/notifications', 'full'],
-  ['/admin/logs', 'default'],
+  ['/admin/logs', 'full'],
   ['/admin/infrastructure', 'default'],
   ['/admin/theme', 'wide'],
   ['/admin/jobs', 'default'],
-  ['/admin/security-events', 'default'],
+  ['/admin/security-events', 'full'],
   ['/admin/crawlers', 'full'],
   ['/admin/contact', 'default'],
   ['/admin/newsletter', 'default'],

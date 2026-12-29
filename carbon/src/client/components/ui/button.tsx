@@ -6,24 +6,24 @@ import { cn } from '@/lib/utils';
 import { SparkBurst } from '../effects/SparkBurst';
 
 const buttonVariants = cva(
-  "cursor-pointer focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 rounded-4xl border border-transparent text-sm leading-none font-medium focus-visible:ring-[3px] aria-invalid:ring-[3px] [&_svg:not([class*='size-'])]:size-4 inline-flex items-center justify-center whitespace-nowrap transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none shrink-0 [&_svg]:shrink-0 outline-none group/button select-none",
+  "cursor-pointer relative tap-area rounded-md border border-transparent text-sm leading-none font-medium aria-invalid:border-destructive [&_svg:not([class*='size-'])]:size-4 inline-flex items-center justify-center whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none shrink-0 [&_svg]:shrink-0 group/button select-none",
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-primary-foreground hover:brightness-115',
+        default: 'border-button-line bg-button text-button-foreground hover:bg-button-hover',
         exciting:
-          'relative overflow-visible border-transparent bg-primary text-primary-foreground hover:brightness-115',
+          'overflow-visible border-button-line bg-button text-button-foreground hover:bg-button-hover',
         outline:
-          'border-border! bg-input/30 hover:bg-input/60 hover:border-border/80 hover:text-foreground hover:brightness-125 aria-expanded:bg-muted aria-expanded:text-foreground',
+          'border-border-strong hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground',
         secondary:
-          'border-transparent bg-secondary text-secondary-foreground hover:brightness-125 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
+          'border-border-strong hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground',
         ghost:
-          'border-transparent hover:bg-foreground/8 hover:text-foreground dark:hover:brightness-125 aria-expanded:bg-muted aria-expanded:text-foreground',
+          'hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground',
         destructive:
-          'border-transparent bg-destructive/10 hover:bg-destructive/25 hover:brightness-115 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/20 text-destructive focus-visible:border-destructive/40',
-        link: 'border-transparent text-primary underline-offset-4 hover:underline hover:brightness-115',
+          'border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground',
+        link: 'text-primary underline-offset-4 hover:underline',
         // Launch UI marketing blocks use this glass "glow" variant (glass-* from launch-ui.css).
-        glow: 'glass-4 hover:glass-5 shadow-md',
+        glow: 'glass-4 hover:glass-5 border-border-strong',
       },
       size: {
         default:
@@ -102,10 +102,7 @@ function Button({
       // semantics (role, keyboard activation) instead of warning. An explicit
       // nativeButton in props still wins via the spread below.
       nativeButton={!resolvedRender}
-      className={cn(
-        buttonVariants({ variant, size, className }),
-        hasSparkle && 'relative overflow-visible'
-      )}
+      className={cn(buttonVariants({ variant, size, className }), hasSparkle && 'overflow-visible')}
       {...props}
       onMouseEnter={handleMouseEnter}
       onClick={handleClick}

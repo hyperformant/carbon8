@@ -65,7 +65,7 @@ function SettingToggle({
   });
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-4">
       <div className="space-y-0.5">
         <div className="font-medium">{label}</div>
         <div className="text-sm text-muted-foreground">{description}</div>

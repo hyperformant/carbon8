@@ -120,7 +120,7 @@ export default function AdminContactSubmissions() {
                 {submissions.map((submission) => (
                   <div
                     key={submission.id}
-                    className="flex items-center justify-between rounded-lg border p-3 hover:bg-muted/50 transition-colors cursor-pointer"
+                    className="flex items-center justify-between rounded-lg border p-3 hover:bg-accent transition-colors cursor-pointer"
                     onClick={() => {
                       setSelectedSubmission(submission);
                       if (submission.status === 'unread') {
@@ -147,7 +147,7 @@ export default function AdminContactSubmissions() {
                         {new Date(submission.created_at).toLocaleDateString()}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 ml-2">
+                    <div className="flex items-center gap-1 pointer-coarse:gap-3 ml-2">
                       <Button
                         variant="ghost"
                         size="icon-sm"

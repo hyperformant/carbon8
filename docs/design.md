@@ -19,15 +19,60 @@ Business vision and brand design guidelines.
 
 ---
 
-## Visual Design Language: "High-Performance Industrial" inspired by F1
+## Visual Design Language
 
-*Design inspiration: F1 car aesthetics - precision engineering, carbon fiber textures, and aerodynamic forms.*
+Subtle, bold, minimal, clean. The page is plain black or white, most things on it are a thin outline, and a few flat panels in a strong color carry the weight. The default colors are teal and pink. An owner picks both on the Theme page (`/admin/theme`), and every rule here still holds.
 
-### Style
+### Page and cards
 
-- Theme: Precision, strikingly refined, performance
-- Colors: Gloss Black, Crisp White Reflections, Teal Accents
-- Aesthetic: Dark, Moody, Minimal, Spacious, Through Lens with Depth of Field and elements at varied depths.
+- One page color: `#000` in the dark theme, `#fff` in the light one. Nothing is drawn behind the content.
+- A card is a 1 px line around the page color, without a fill. Two nearly equal surfaces never sit on top of each other.
+- Depth comes from the panels. Shadow, blur, glow, grain, gradient text, pale washes and tinted boxes are not used.
+
+### Panels
+
+| Class | Color | Use it for |
+|---|---|---|
+| `panel-brand` | The owner's Primary: teal | The current link in the menu, a greeting, the next step, the main figure |
+| `panel-accent` | The owner's Accent: pink | A second color beside it: one figure card, an organization's letter. Never next to a status |
+| `panel-contrast` | White in the dark theme, near-black in the light one | What stands out without a color: a figure card, a floating bar |
+| `panel-pale` | Pale teal in both themes | Marketing sections only |
+| `panel-deep` | Deep teal in both themes | Marketing sections only |
+
+- The class also sets the text, line, focus ring, button and chart colors of everything on the panel. A label, field or button there needs no classes of its own, and `<Card className="panel-brand">` works.
+- `text-panel-mark` is a third color for icons and for text from 24 px up. It is too weak for small text.
+- Red, amber and green do not read on teal or pink. There a status is a word in the panel's text color, and an error goes in a pale box.
+- The three neutral panels take the hue of the owner's Primary. A gray Primary makes them gray.
+
+### Clear glass
+
+`.glass` is a box on a panel: a light sheet with one bright edge, strongest along the top, and no blur. On the plain page it is only an outline.
+
+### Lines, by job
+
+| Variable | Use it for |
+|---|---|
+| `--border` | Cards, rows, dividers |
+| `--border-strong` | Labels, tracks, icon tiles, outline buttons, menus and dialogs |
+| `--input` | A field you type into or tick. Its line shows where to click, so it reaches contrast 3 |
+
+### Color
+
+- The values are in `carbon/src/client/index.css`. For a color an owner picks, `carbon/src/shared/theme.ts` works out every shade. Components use those variables and hold no color value of their own.
+- `--button` fills buttons and is the same in both themes. `--primary` colors links and marks what is selected. It is darker in the light theme, so it reads on white.
+- Small pink marks and chart lines use `--secondary-accent`, never the pink of the panel. At that size color-blind readers cannot tell the panel's pink from teal.
+- Destructive, warning and success color a word, an icon, an outline or a small mark such as a dot or a meter. A notice is outlined. Only the bar across the top of the page is filled with one.
+- `bg-muted` is for loading placeholders and code.
+
+### Contrast
+
+Text reaches 4.5, or 3 from 24 px up. Outlines and marks that carry meaning reach 3. That holds in both themes, on every panel, on a hovered row and for every color an owner can pick. `carbon/tests/unit/shared/theme.test.ts` checks it for every color in the picker.
+
+### Corners and sizes
+
+- `--radius` is 10 px and every corner is a multiple of it: 6 for small marks, 9 for buttons and fields, 10 for the command box, 14 for cards, 18 to 28 for large panels. Labels are pills, avatars are circles.
+- An owner changes it on the Theme page. With 0 only round things stay round: switches, radio buttons, avatars. So a corner is never a fixed length: `rounded-xl` or `rounded-[calc(var(--radius)*1.6)]`, not `rounded-[16px]`.
+- The signed-in app, sign-in and onboarding are marked `data-app` and use a 16 px base. Pages to read use 18 px.
 
 ### UI Framework
 
@@ -40,16 +85,15 @@ Business vision and brand design guidelines.
 
 ---
 
-## Core UX & Interaction Mechanics
+## Interaction
 
-- **The Narrative (Scrollytelling):** The user moves *through* the content, not just down a page.
-    - *Transformation:* The Hero section visually demonstrates the value proposition by morphing a **CLI Terminal** (The Work) into a **Live Dashboard** (The Reward) in a repeating animation.
-- **Depth of Field (DoF):** The UI behaves like a camera lens. The active section is in crisp focus, while previous/next sections are heavily blurred (Bokeh effect) in the background.
-- **Physics:** Elements have weight and magnetism. Elements move closer to the camera when as they get closer to the vertical center of the viewport and then retreat back as they approach moving out of frame. Buttons pull slightly toward the cursor; cards have "proximity glows" where borders light up when the mouse is near.
-- **Texture:**
-    - **Film Grain:** A subtle noise overlay to add tactile realism (anodized metal feel).
-    - **Fresnel Edges:** Glass objects have glowing 1px edges that catch the light, differentiating them from matte plastic.
-    - **Floor Reflections:** 3D objects are anchored by mirroring them on a reflective "shop floor" to create weight.
+- **Focus:** one ring everywhere, 2 px with a 2 px gap, so it shows next to a filled button and on every panel. Where a list would cut it off, as in a menu, it lies inside the item.
+- **Selected:** a solid fill or an extra outline, so it shows without telling colors apart.
+- **Hover:** a faint fill that keeps the text readable, or a line that turns Primary on a card that is a link.
+- **Touch:** every control gives a finger 44 px without being larger on a desktop: a `pointer-coarse:` size, or `tap-area`.
+- **Menus and dialogs:** the page color with a line, over a plain dim.
+- **Charts:** a shape is one solid color or a line. The two brand colors come first.
+- **Motion:** things move once, when they appear or when you act. The landing hero is the exception: it keeps turning a **CLI terminal** (the work) into a **live dashboard** (the reward). With reduced motion it is shown finished.
 
 ---
 

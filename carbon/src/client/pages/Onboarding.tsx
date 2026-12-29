@@ -45,7 +45,10 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center px-4 py-16">
+    <div
+      data-app
+      className="min-h-screen bg-background flex flex-col items-center justify-center px-4 py-16"
+    >
       <SEO title={t('onboarding.getStarted')} />
 
       {/* Progress */}
@@ -59,7 +62,7 @@ export default function Onboarding() {
                   ? 'bg-primary text-primary-foreground'
                   : i === step
                     ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted text-muted-foreground'
+                    : 'border border-border-strong text-muted-foreground'
               )}
             >
               {i < step ? <Check className="size-4" /> : i + 1}
@@ -225,12 +228,13 @@ function PlanStep({ onNext, error }: { onNext: () => void; error: string }) {
           <button
             key={plan.id}
             type="button"
+            aria-pressed={selected === plan.id}
             onClick={() => setSelected(plan.id)}
             className={cn(
               'flex w-full items-center justify-between rounded-lg border p-4 text-left transition-colors',
               selected === plan.id
-                ? 'border-primary bg-primary/5'
-                : 'border-border hover:bg-muted/50'
+                ? 'border-primary ring-1 ring-primary'
+                : 'border-border-strong hover:bg-accent'
             )}
           >
             <div>

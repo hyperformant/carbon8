@@ -50,7 +50,7 @@ export function ContentIndex<T extends ContentItem>({
             <article key={item.slug} className="group">
               <Link
                 to={`${basePath}/${item.slug}`}
-                className="block rounded-xl border p-6 transition-colors hover:bg-muted/50"
+                className="block rounded-xl border p-6 transition-colors hover:border-primary hover:ring-1 hover:ring-primary"
               >
                 <h2 className="mb-2 text-xl font-bold tracking-tight group-hover:text-primary transition-colors">
                   {item.frontmatter.title}
@@ -126,7 +126,7 @@ export function ContentEntry<T extends ContentItem>({
           <MetaLine date={item.frontmatter.date}>{renderMeta(item)}</MetaLine>
         </header>
 
-        <article className="prose dark:prose-invert max-w-none">
+        <article className="prose max-w-none">
           <item.Component />
         </article>
 

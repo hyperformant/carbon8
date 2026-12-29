@@ -41,7 +41,7 @@ function BreadcrumbLink({ className, render, ...props }: useRender.ComponentProp
     defaultTagName: 'a',
     props: mergeProps<'a'>(
       {
-        className: cn('hover:text-foreground transition-colors', className),
+        className: cn('relative tap-area hover:text-foreground transition-colors', className),
       },
       props
     ),

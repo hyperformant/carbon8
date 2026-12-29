@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Wordmark } from '@/components/Logo';
+import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
 /**
@@ -10,34 +11,30 @@ import { Card } from '@/components/ui/card';
  */
 export function AuthCardLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div data-app className="min-h-screen flex flex-col bg-background">
       <header className="h-20">
         <div className="mx-auto max-w-7xl h-full px-6 flex items-center">
-          <Link to="/" className="group">
+          <Link to="/" className="group relative tap-area">
             <Wordmark />
           </Link>
         </div>
       </header>
 
       <div className="flex-1 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md shadow-lg shadow-primary/5">{children}</Card>
+        <Card className="w-full max-w-md">{children}</Card>
       </div>
     </div>
   );
 }
 
 /**
- * A full-width link styled as the primary button, for a card whose only
+ * A full-width link that looks like the primary button, for a card whose only
  * action is to go somewhere else (an expired two-factor step, a dead reset
- * link). The Button component cannot render as a Link (no asChild), so the
- * link carries the button's classes itself.
+ * link). `Button asChild` would announce it as a button.
  */
 export function AuthLinkButton({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link
-      to={to}
-      className="inline-flex items-center justify-center w-full h-9 px-3 rounded-4xl bg-primary text-primary-foreground hover:bg-primary/80 text-sm font-medium transition-all"
-    >
+    <Link to={to} className={buttonVariants({ className: 'w-full pointer-coarse:h-11' })}>
       {children}
     </Link>
   );

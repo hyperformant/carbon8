@@ -59,7 +59,7 @@
 - App pages use `<SidebarProvider>` + `<AppSidebar />` + `<SidebarInset>` layout
 
 ### UI
-- **Two design libraries**: Shadcn UI primitives (`src/client/components/ui/`) for interface elements; Launch UI blocks (MIT, vendored copy/paste; retinted to the OKLCH palette) for marketing/landing sections. Build custom only when neither fits, and comment why.
+- **Two design libraries**: Shadcn UI primitives (`src/client/components/ui/`) for interface elements; Launch UI blocks (MIT, vendored copy/paste, in the app's own colors) for marketing/landing sections. Build custom only when neither fits, and comment why.
 - Shadcn UI components in `src/client/components/ui/`
 - Use `cn()` from `@/lib/utils` for conditional classes
 - Use `toast` from `sonner` for notifications

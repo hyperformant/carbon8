@@ -48,9 +48,9 @@ const subscribersKey = ['admin', 'newsletter-subscribers'];
 const statsKey = ['admin', 'newsletter-stats'];
 
 function StatusBadge({ status }: { status: string }) {
-  const variants: Record<string, 'default' | 'secondary' | 'outline' | 'destructive'> = {
+  const variants: Record<string, 'default' | 'warning' | 'outline'> = {
     active: 'default',
-    pending: 'secondary',
+    pending: 'warning',
     unsubscribed: 'outline',
   };
   return <Badge variant={variants[status] || 'outline'}>{status}</Badge>;

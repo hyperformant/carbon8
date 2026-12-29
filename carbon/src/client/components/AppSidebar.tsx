@@ -305,7 +305,7 @@ export function AppSidebar() {
                 <SidebarMenu>
                   <SidebarMenuItem>
                     <DropdownMenu>
-                      <DropdownMenuTrigger className="flex w-full items-center rounded-md border border-border text-left text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-10 transition-colors cursor-pointer group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0">
+                      <DropdownMenuTrigger className="flex w-full items-center rounded-md border border-border text-left text-sm focus-visible:-outline-offset-3 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-10 transition-colors cursor-pointer group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0">
                         <IconSlot>
                           <Building2 className="size-4" />
                         </IconSlot>
@@ -333,7 +333,7 @@ export function AppSidebar() {
                                   e.stopPropagation();
                                   navigate(`/organizations/${org.id}/details`);
                                 }}
-                                className="p-1.5 -mr-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent-foreground/10 transition-colors"
+                                className="relative tap-area p-1.5 -mr-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
                               >
                                 <Settings className="size-3.5" />
                               </button>
@@ -478,7 +478,7 @@ export function AppSidebar() {
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  className="relative size-9 flex items-center justify-center rounded-md hover:bg-accent transition-colors"
+                  className="relative tap-area size-9 flex items-center justify-center rounded-md hover:bg-accent transition-colors"
                 >
                   <Sun className="size-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 absolute" />
                   <Moon className="size-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100 absolute" />

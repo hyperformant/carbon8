@@ -73,7 +73,7 @@ export default function UIComponents() {
                 <Button>
                   Create Query <Plus data-icon="inline-end" />
                 </Button>
-                <Badge variant="secondary" className="ml-auto">
+                <Badge variant="warning" className="ml-auto">
                   Warning
                 </Badge>
               </CardFooter>
@@ -154,7 +154,7 @@ export default function UIComponents() {
           {/* Fields Example */}
           <div className="flex flex-col gap-1">
             <p className="text-sm text-muted-foreground px-1.5 py-2">Fields</p>
-            <div className="flex min-w-0 flex-1 items-start rounded-[var(--radius-card)] border border-dashed p-4 sm:p-6">
+            <div className="flex min-w-0 flex-1 items-start rounded-xl border border-dashed p-4 sm:p-6">
               <fieldset className="flex w-full max-w-md flex-col gap-4">
                 {/* Radio Group Section */}
                 <div className="flex flex-col gap-2">
@@ -162,10 +162,10 @@ export default function UIComponents() {
                   <p className="text-sm text-muted-foreground">
                     Select the compute environment for your cluster.
                   </p>
-                  <RadioGroup defaultValue="kubernetes" className="mt-2 gap-3">
+                  <RadioGroup defaultValue="kubernetes" className="mt-2 pointer-coarse:gap-3">
                     <label
                       htmlFor="kubernetes"
-                      className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-input p-4 has-[[data-checked]]:border-ring has-[[data-checked]]:bg-accent"
+                      className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border-strong p-4 has-[[data-checked]]:border-primary has-[[data-checked]]:ring-1 has-[[data-checked]]:ring-primary"
                     >
                       <div className="flex flex-col gap-1">
                         <span className="font-medium">Kubernetes</span>
@@ -177,7 +177,7 @@ export default function UIComponents() {
                     </label>
                     <label
                       htmlFor="vm"
-                      className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-input p-4 has-[[data-checked]]:border-ring has-[[data-checked]]:bg-accent"
+                      className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border-strong p-4 has-[[data-checked]]:border-primary has-[[data-checked]]:ring-1 has-[[data-checked]]:ring-primary"
                     >
                       <div className="flex flex-col gap-1">
                         <span className="font-medium">Virtual Machine</span>
@@ -246,7 +246,7 @@ export default function UIComponents() {
                 {/* Checkbox */}
                 <label
                   htmlFor="terms"
-                  className="flex cursor-pointer items-center gap-3 rounded-xl border border-input p-4 has-[[data-checked]]:border-ring has-[[data-checked]]:bg-accent"
+                  className="flex cursor-pointer items-center gap-3 rounded-xl border border-border-strong p-4 has-[[data-checked]]:border-primary has-[[data-checked]]:ring-1 has-[[data-checked]]:ring-primary"
                 >
                   <Checkbox id="terms" defaultChecked />
                   <span className="font-normal">I agree to the terms and conditions</span>

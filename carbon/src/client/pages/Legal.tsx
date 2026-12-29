@@ -74,7 +74,7 @@ export default function LegalRoute() {
           <p className="text-lg text-muted-foreground">{page.description}</p>
         </header>
 
-        <article className="prose dark:prose-invert max-w-none">
+        <article className="prose max-w-none">
           <page.Component projectName={PROJECT_DISPLAY_NAME} adminEmail={ADMIN_EMAIL} />
         </article>
       </div>

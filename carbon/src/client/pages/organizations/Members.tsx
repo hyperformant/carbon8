@@ -148,22 +148,20 @@ export default function Members() {
 
   return (
     <>
-      <PageHeader title="Organization Settings" />
-
-      <ContentPanel variant="default">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight">Team Members</h2>
-            <p className="text-muted-foreground">Manage who has access to {organization.name}</p>
-          </div>
-          {isAdmin && (
+      <PageHeader
+        title="Team Members"
+        description={`Manage who has access to ${organization.name}`}
+        actions={
+          isAdmin && (
             <Button onClick={() => setIsAddMemberOpen(true)}>
               <UserPlus className="mr-2 size-4" />
               Add Member
             </Button>
-          )}
-        </div>
+          )
+        }
+      />
 
+      <ContentPanel variant="default">
         <Card>
           <CardHeader>
             <CardTitle>Members ({members.length})</CardTitle>
