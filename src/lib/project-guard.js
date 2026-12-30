@@ -2,12 +2,13 @@
  * Shared "are we in a Carbon8 project?" guard.
  *
  * Every CLI subcommand that mutates or reads a project's tree must call
- * `assertInProjectDir()` as its FIRST action — before banners, secret
- * scans, prompt-clears, or anything else that touches the cwd. An
- * accidental invocation from a parent directory (e.g. ~/repos) would
- * otherwise descend into every sibling repo, dump real tokens to the
- * scrollback (when a secret-scan runs), or print a confusing fatal
- * error before any "not in a project" message ever appears.
+ * `assertInProjectDir()` as its FIRST action (up, down and reset call
+ * `assertInLocalDevDir()`), before banners, secret scans, prompt-clears, or
+ * anything else that touches the cwd. An accidental invocation from a
+ * parent directory (e.g. ~/repos) would otherwise descend into every
+ * sibling repo, dump real tokens to the scrollback (when a secret-scan
+ * runs), or print a confusing fatal error before any "not in a project"
+ * message ever appears.
  *
  * The check is deliberately strict: a Carbon8 project always has
  * `docker-compose.yml` at its root (templated by `carbon8 create`),
@@ -16,6 +17,8 @@
  * repo that only has a compose file is rejected.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import * as p from '@clack/prompts';
 import { findProjectRoot, hasDockerCompose, loadProjectConfig } from './config.js';
 
@@ -46,4 +49,28 @@ export function assertInProjectDir(cwd = process.cwd()) {
     process.exit(1);
   }
   return projectConfig;
+}
+
+/**
+ * True in the template's own source folder (carbon/ of a checkout), by its
+ * package name: `create` gives every project another one.
+ */
+function isTemplateSource(cwd) {
+  try {
+    const pkg = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf-8'));
+    return pkg.name === 'carbon8-template' && hasDockerCompose(cwd);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The guard of the commands that only run the local stack (up, down, reset).
+ * They also work in the template's own source folder, which has no
+ * `.carbon8.json`: that is where `pnpm dev` runs them.
+ *
+ * @param {string} [cwd] - Working directory (defaults to process.cwd())
+ */
+export function assertInLocalDevDir(cwd = process.cwd()) {
+  if (!isTemplateSource(cwd)) assertInProjectDir(cwd);
 }

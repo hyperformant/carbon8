@@ -20,6 +20,7 @@ import {
   loadManifest,
   parseArgs,
 } from './lib/manifest.js';
+import { migrationFailure, resetCommand } from './lib/migration-failure.js';
 
 /**
  * Read environment value from .env / .env.local (shell wins, a blank export falls through, then .env.local over .env)
@@ -221,7 +222,7 @@ if (!args.prod) {
 function diagnoseFailure() {
   try {
     // Both streams, the way `2>&1` read them: no shell needed for that.
-    const result = spawnSync('docker', ['compose', 'logs', '--tail', '20', 'app', 'db'], {
+    const result = spawnSync('docker', ['compose', 'logs', '--tail', '20', 'app', 'app-migrate', 'db'], {
       encoding: 'utf-8',
       env: { ...process.env, ...getPortEnvVars() },
     });
@@ -238,12 +239,21 @@ function diagnoseFailure() {
 │  This happens when you recreate a project without        │
 │  removing the old Docker volumes.                        │
 │                                                          │
-│  Fix:  carbon8 reset                                    │
+│  Fix:  ${resetCommand().padEnd(50)}│
 │                                                          │
 │  This will remove volumes and reinitialize the database. │
 │  ⚠  All local database data will be lost.                │
 └──────────────────────────────────────────────────────────┘\x1b[0m
 `);
+      return;
+    }
+
+    // Compose only says that app-migrate exited with 1. The step logged why,
+    // as one JSON line (src/server/db/migrate-cli.ts).
+    const failed = logs.split('\n').find((line) => line.includes('"Database migrations failed"'));
+    if (failed) {
+      const { err } = JSON.parse(failed.slice(failed.indexOf('{')));
+      console.error(migrationFailure(err.message));
     }
   } catch {
     // Diagnostic check failed, don't block the error exit

@@ -14,8 +14,10 @@
  * ADMIN_PASSWORD (src/server/auth/bootstrap-admin.ts).
  */
 import { existsSync } from 'node:fs';
+import { dbErrorForLog } from '../src/server/db/errors';
 import { runMigrateStep } from '../src/server/db/migrate-cli';
 import { resolveDbPort } from '../src/server/db/port';
+import { migrationFailure } from './lib/migration-failure.js';
 
 if (existsSync('.env.local')) process.loadEnvFile('.env.local');
 
@@ -43,6 +45,9 @@ try {
     console.log('Database migrations are up to date');
   }
 } catch (err) {
-  console.error('Database migrations failed:', err instanceof Error ? err.message : err);
+  // The database's reason: Drizzle's own message is the SQL that failed. A
+  // refused connection has no message, only a code.
+  const { message, code } = dbErrorForLog(err) as Error & { code?: string };
+  console.error(migrationFailure(message || code));
   process.exitCode = 1;
 }
