@@ -461,14 +461,20 @@ describe('terminology census', () => {
   // The README-side extraction they shared is still exercised by the
   // provider-coverage test below.
 
-  it('every registered provider is named in README.md, FEATURES.md and the deployment docs page', () => {
+  it('every registered provider is named in README.md, FEATURES.md, the deployment docs page and the FAQ', () => {
     // The registry is the truth: registering a provider in
     // src/lib/providers/index.js is what makes `-provider <id>` work, and a
     // provider a customer can deploy to but cannot find in the docs is
     // shipped-and-invisible. Scaleway was exactly that until ef0caf53.
     // Derived from PROVIDERS so a sixth provider is enforced on the day it is
     // registered, with no test edit.
-    const enumerations = ['README.md', 'FEATURES.md', 'carbon/content/docs/deployment.mdx'];
+    const enumerations = [
+      'README.md',
+      'FEATURES.md',
+      'carbon/content/docs/deployment.mdx',
+      // The FAQ's answer is the only text there that names one.
+      'carbon/src/client/locales/en.json',
+    ];
     const providers = Object.values(PROVIDERS).map((P) => normalizeProviderName(P.NAME));
     expect(providers.length, 'PROVIDERS is empty — the registry import broke').toBeGreaterThan(3);
     const offenders: string[] = [];

@@ -759,11 +759,11 @@
       "subheading": "Common questions, direct answers.",
       "q1": {
         "question": "What do I get out of the box?",
-        "answer": "A full-stack app with React 19, Hono API, your own Postgres database, auth, billing, file uploads, blog, docs, i18n, Kubernetes manifests, and Docker Compose for local dev."
+        "answer": "A full-stack app with React 19, Hono API, your own Postgres database, auth, teams, billing, an admin panel, file uploads, blog, docs, i18n, and the Docker Compose and Kubernetes files to deploy it."
       },
       "q2": {
         "question": "Can I modify or customize everything?",
-        "answer": "Yes. Every line is yours, generated once and yours to keep. No vendor lock-in, no runtime dependency on Carbon8."
+        "answer": "Yes. Every line is yours, generated once and yours to keep. No vendor lock-in, and no Carbon8 service your app needs to run."
       },
       "q3": {
         "question": "What cloud providers are supported?",
@@ -771,7 +771,7 @@
       },
       "q4": {
         "question": "How does deployment work?",
-        "answer": "Run \"carbon8 deploy\" and one command does the whole job: rents and configures a server in your own cloud account, installs your stack, turns on HTTPS (the browser padlock) automatically, and sets up scheduled backups. Once it is live, the same CLI handles scaling and restore, plus failover in the HA modes."
+        "answer": "Run \"carbon8 deploy\" and one command does the whole job: rents and configures a server in your own cloud account, installs your stack, turns on HTTPS (the browser padlock) automatically, and sets up scheduled backups. Once it is live, the same CLI handles scaling and restore, plus failover on Kubernetes HA."
       },
       "q5": {
         "question": "Which setup do I need?",
@@ -787,15 +787,15 @@
       },
       "q8": {
         "question": "What happens if Carbon8 shuts down?",
-        "answer": "Nothing changes for your app. The generated code is MIT-licensed with zero runtime dependency on Carbon8; it's just a codebase you own outright. The CLI is MIT too. Your infrastructure runs in your own cloud account."
+        "answer": "Your app keeps running. It lives in your own cloud account and needs no Carbon8 service. The generated code is MIT licensed and yours outright. The CLI is MIT too, and the server images it uses are built from public source, so you can build them yourself."
       },
       "q9": {
         "question": "Do I need DevOps experience to deploy?",
-        "answer": "No. The CLI handles provisioning, SSL, scaling, backups, and monitoring. You need an account with a supported provider, a domain, and SMTP credentials for email. That's it. All the Kubernetes manifests and Docker Compose files live in your project if you want to understand or customize what's being set up."
+        "answer": "No. The CLI handles provisioning, SSL, scaling, backups, and system updates. All you need is an account with a supported provider. Add a domain to turn on HTTPS, and SMTP credentials when your app should send email. All the Kubernetes manifests and Docker Compose files live in your project if you want to understand or customize what's being set up."
       },
       "q10": {
         "question": "I'm building with AI. What stops my agent from making a security mistake?",
-        "answer": "Guardrails your agent is required to follow, not asked to. Generated projects ship with security rules AI agents must obey: row-level security on every table (the database itself refusing to show one customer another customer's data), sign-in checks, and input validation. There's also a scanner that blocks secret keys from ever being committed, and confirmation gates on anything destructive. The architecture helps too: browser code, server code, and the database are three separate pieces, so an agent can't accidentally put a secret where the public can see it."
+        "answer": "Guardrails your agent is required to follow, not asked to. Generated projects ship with security rules AI agents must obey: row-level security on every table (the database itself refusing to show one customer another customer's data), sign-in checks, and input validation. The tests that run before every push fail when a table has no row-level security. There's also a scanner that stops a commit or a deploy when it finds a secret key, and confirmation gates on anything destructive. The architecture helps too: browser code, server code, and the database are three separate pieces, so your secrets have a place the public never sees."
       },
       "q11": {
         "question": "What does it cost to run?",
@@ -919,7 +919,7 @@
       "stack": {
         "question": "What's the tech stack?",
         "answerFrontend": "React 19, Vite, Tailwind CSS v4, and Shadcn UI on the front end, typed end to end.",
-        "answerBackend": "Your own Postgres, Better Auth, and Drizzle run on one server. TanStack Query handles server state."
+        "answerBackend": "Hono, Better Auth, and Drizzle on the back end, with your own Postgres. TanStack Query handles server state."
       },
       "billing": {
         "question": "How does billing work?",
