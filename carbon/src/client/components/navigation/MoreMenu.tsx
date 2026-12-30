@@ -10,14 +10,14 @@ interface MoreProps {
   /** The links that do not fit in the bar. */
   links: NavLink[];
   current: string;
-  icon?: boolean;
+  show?: 'both' | 'icon' | 'name';
 }
 
 /** After the links of a bar: opens the ones that do not fit. Marked when the page is one of them. */
 export function MoreButton({
   links,
   current,
-  icon = false,
+  show = 'name',
   className,
   ...props
 }: MoreProps & ComponentProps<'button'>) {
@@ -35,9 +35,9 @@ export function MoreButton({
       )}
       {...props}
     >
-      {icon && <Dots aria-hidden="true" />}
-      <span className={cn(icon && 'sr-only')}>{t('navigation.more')}</span>
-      {!icon && (
+      {show !== 'name' && <Dots aria-hidden="true" />}
+      <span className={cn(show === 'icon' && 'sr-only')}>{t('navigation.more')}</span>
+      {show === 'name' && (
         <ChevronDown
           aria-hidden="true"
           className="size-4 transition-transform group-aria-expanded:rotate-180"
@@ -51,7 +51,7 @@ export function MoreButton({
 export function MoreMenu({
   links,
   current,
-  icon,
+  show,
   className,
   ...beside
 }: MoreProps & Beside & { className?: string }) {
@@ -60,9 +60,9 @@ export function MoreMenu({
 
   return (
     <Popover open={open && links.length > 0} onOpenChange={setOpen}>
-      <IconName name={t('navigation.more')} disabled={!icon || open} {...beside}>
+      <IconName name={t('navigation.more')} disabled={show !== 'icon' || open} {...beside}>
         <PopoverTrigger
-          render={<MoreButton links={links} current={current} icon={icon} className={className} />}
+          render={<MoreButton links={links} current={current} show={show} className={className} />}
         />
       </IconName>
       <PopoverContent

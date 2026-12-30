@@ -497,7 +497,7 @@
       "title": "Navigation",
       "docked-left": { "name": "Docked left", "description": "Full height, with names" },
       "docked-top": { "name": "Docked top", "description": "Full width, with names" },
-      "floating-left": { "name": "Floating left", "description": "Rounded, icons only" },
+      "floating-left": { "name": "Floating left", "description": "Rounded, icons or names" },
       "floating-top": { "name": "Floating top", "description": "Rounded, icons only" }
     },
     "colorSlots": {

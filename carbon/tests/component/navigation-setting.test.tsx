@@ -25,7 +25,7 @@ const bar = () => {
   const element = document.querySelector('main')?.previousElementSibling as HTMLElement;
   if (element.querySelector('[data-slot=sidebar]')) return 'docked-left';
   if (!element.querySelector('.panel-contrast')) return 'docked-top';
-  return element.className.includes('w-18') ? 'floating-left' : 'floating-top';
+  return element.querySelector('header.w-18') ? 'floating-left' : 'floating-top';
 };
 
 beforeEach(() => {
