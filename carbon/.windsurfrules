@@ -49,7 +49,7 @@
 - Don't build a parallel auth path: extend the existing auth instance (plugins, hooks) instead
 
 ### API Routes
-- Create in `src/server/routes/v1/`, mount in `src/server/index.ts`
+- Create in `src/server/routes/v1/`, mount in `src/server/index.ts`, describe in `src/server/openapi.ts`
 - Validate input with Zod schemas
 - Get user via `c.get('user')`, query via `withUserDb(user.id, (tx) => ...)`
 

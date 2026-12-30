@@ -51,7 +51,7 @@ setupRoutes.get('/', async (c) => {
   });
 });
 
-const patchSchema = z.object({ billingOptOut: z.boolean() });
+export const patchSchema = z.object({ billingOptOut: z.boolean() });
 
 setupRoutes.patch('/', async (c) => {
   const user = c.get('user');

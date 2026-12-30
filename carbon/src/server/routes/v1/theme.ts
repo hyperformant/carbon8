@@ -24,7 +24,7 @@ const themeRoutes = new Hono<{ Variables: HonoVariables }>();
 // list is refused, because dropping it would store less than the caller sent
 // and still answer 200. null takes the saved value away: the default is back.
 const colorField = z.string().regex(HEX_COLOR, 'Must be a color like #1a2b3c').nullish();
-const themeSchema = z.strictObject({
+export const themeSchema = z.strictObject({
   ...(Object.fromEntries(THEME_COLORS.map((key) => [key, colorField])) as Record<
     (typeof THEME_COLORS)[number],
     typeof colorField

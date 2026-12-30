@@ -32,7 +32,7 @@ for (const p of ['/checkout', '/setup', '/portal']) {
 // VALIDATION SCHEMAS
 // ============================================================================
 
-const checkoutSchema = z.object({
+export const checkoutSchema = z.object({
   priceId: z.string().min(1, 'Price ID is required'),
   type: z.enum(['user', 'organization']),
   organizationId: z.string().uuid().optional(),
@@ -40,7 +40,7 @@ const checkoutSchema = z.object({
   cancelUrl: z.string().url().optional(),
 });
 
-const portalSchema = z.object({
+export const portalSchema = z.object({
   type: z.enum(['user', 'organization']),
   organizationId: z.string().uuid().optional(),
   returnUrl: z.string().url().optional(),
@@ -485,7 +485,7 @@ billingRoutes.post('/checkout', requireAal2, requireOrgRole(ORG_BILLING_ROLES), 
 // SETUP (add payment method without subscribing, Stripe-only feature)
 // ============================================================================
 
-const setupSchema = z.object({
+export const setupSchema = z.object({
   type: z.enum(['user', 'organization']),
   organizationId: z.string().uuid().optional(),
 });

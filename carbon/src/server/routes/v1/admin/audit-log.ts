@@ -19,7 +19,7 @@ const adminAuditLogRoutes = new Hono<{ Variables: HonoVariables }>();
 // Super admin plus a verified second factor while MFA is on (requireSuperAdmin).
 adminAuditLogRoutes.use('*', requireSuperAdmin);
 
-const querySchema = z.object({
+export const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   type: z.enum(AUDIT_EVENT_TYPES).optional(),

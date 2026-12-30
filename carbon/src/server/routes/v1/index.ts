@@ -41,7 +41,7 @@ v1Routes.route('/admin/setup', setupRoutes);
 
 // The name is trimmed before the length checks, so a name of spaces only is
 // refused (as in updateOrganizationSchema).
-const createOrganizationSchema = z.object({
+export const createOrganizationSchema = z.object({
   name: z
     .string()
     .trim()
@@ -56,7 +56,7 @@ const createOrganizationSchema = z.object({
 });
 
 // Trimmed before the length checks, so a name of spaces only is refused.
-const updateOrganizationSchema = z.object({
+export const updateOrganizationSchema = z.object({
   name: z
     .string()
     .trim()
@@ -64,16 +64,16 @@ const updateOrganizationSchema = z.object({
     .max(100, 'Name must be 100 characters or less'),
 });
 
-const addMemberSchema = z.object({
+export const addMemberSchema = z.object({
   email: z.string().email('Valid email is required'),
   role: z.enum(['ADMIN', 'MEMBER']).default('MEMBER'),
 });
 
-const updateMemberRoleSchema = z.object({
+export const updateMemberRoleSchema = z.object({
   role: z.enum(['OWNER', 'ADMIN', 'MEMBER']),
 });
 
-const createNotificationSchema = z.object({
+export const createNotificationSchema = z.object({
   title: z.string().min(1, 'Title is required').max(200, 'Title must be 200 characters or less'),
   message: z.string().max(1000, 'Message must be 1000 characters or less').optional(),
   type: z.enum(['info', 'warning', 'error', 'success']).default('info'),
@@ -87,10 +87,10 @@ const createNotificationSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
-const updateNotificationSchema = createNotificationSchema.partial();
+export const updateNotificationSchema = createNotificationSchema.partial();
 
 // Pagination schema for admin list endpoints - prevents DoS via excessive limits or complex searches
-const adminPaginationSchema = z.object({
+export const adminPaginationSchema = z.object({
   search: z
     .string()
     .max(100, 'Search query too long')

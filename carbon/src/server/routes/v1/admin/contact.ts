@@ -60,7 +60,7 @@ adminContactRoutes.get('/', async (c) => {
 /**
  * Update submission status
  */
-const updateStatusSchema = z.object({
+export const updateStatusSchema = z.object({
   status: z.enum(['unread', 'read', 'replied', 'archived']),
 });
 

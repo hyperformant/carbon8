@@ -599,7 +599,7 @@
         "userDocsLabel": "User Docs",
         "userDocsDescription": "The guides at /docs, plus their links in the navigation, footer, pricing, and dashboard",
         "apiDocsLabel": "API (API Docs, OpenAPI Spec, Swagger)",
-        "apiDocsDescription": "The reference at /api/docs, the spec at /api/openapi.json, and Swagger UI at /api/swagger. These travel together; the spec is what the viewers render.",
+        "apiDocsDescription": "The reference at /api/docs, the spec at /api/openapi.json, and, in development only, Swagger UI at /api/swagger. These travel together; the spec is what the viewers render.",
         "userDocsUpdateFailed": "Failed to update user docs setting",
         "apiDocsUpdateFailed": "Failed to update API docs setting"
       }
