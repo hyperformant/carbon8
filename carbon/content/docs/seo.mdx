@@ -34,7 +34,7 @@ The same script writes the route metadata the server injects, so all four output
 Two things decide what lands in these files:
 
 - `draft: true` in a page's frontmatter keeps it out of all of them, and out of the sitemap and the RSS feed (`/rss.xml`, made from your blog posts). In the browser it hides blog posts only.
-- Turning off **User Docs** in **Admin → Settings** hides the docs from people who use a browser, not from crawlers. The build has already written them. To take a page away from both, delete its MDX file.
+- Turning off **User Docs** in **Super Admin → Settings** hides the docs from people who use a browser, not from crawlers. The build has already written them. To take a page away from both, delete its MDX file.
 
 ## Customizing
 
@@ -90,7 +90,7 @@ On-site markup only matters once crawlers find you.
 
 ## AI Visibility dashboard
 
-Once the crawlers arrive, **Admin → AI Visibility** shows what they did. The server classifies every document request by user agent against a built-in crawler registry (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Bingbot, Googlebot, Amazonbot, CCBot, and friends) and records the hit. Asset and API requests are skipped, so the numbers reflect pages, markdown mirrors, and `llms.txt` rather than JavaScript bundles.
+Once the crawlers arrive, **Super Admin → AI Visibility** shows what they did. The server classifies every document request by user agent against a built-in crawler registry (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Bingbot, Googlebot, Amazonbot, CCBot, and friends) and records the hit. Asset and API requests are skipped, so the numbers reflect pages, markdown mirrors, and `llms.txt` rather than JavaScript bundles.
 
 The page answers the questions worth acting on:
 
@@ -98,6 +98,6 @@ The page answers the questions worth acting on:
 - **What are they actually fetching?** A most-crawled-pages table. If your pricing page never appears but your changelog does, that's a content gap, not a markup bug. Addresses that are not a page of your site are counted together as `<other>`.
 - **Are they getting errors?** Each hit records the status the crawler received. Any 5xx shows up as a warning at the top of the page and in the 5xx column of both tables, the same day it happens. Search engines drop pages that keep answering with server errors, so treat this as an outage signal.
 
-Only the crawler name, the requested path, the response status, a truncated user-agent string, and a timestamp are stored: **no IP addresses**, so this adds no personal-data surface. Raw hits are kept for 90 days and rolled up nightly into a daily table that's kept for 400 days; both jobs run on `pg_cron` and can be triggered by hand from **Admin → Jobs** (`rollup-crawler-hits` and `cleanup-crawler-hits`).
+Only the crawler name, the requested path, the response status, a truncated user-agent string, and a timestamp are stored: **no IP addresses**, so this adds no personal-data surface. Raw hits are kept for 90 days and rolled up nightly into a daily table that's kept for 400 days; both jobs run on `pg_cron` and can be triggered by hand from **Super Admin → Jobs** (`rollup-crawler-hits` and `cleanup-crawler-hits`).
 
 An empty dashboard usually means the site isn't reachable yet rather than that something is broken: crawlers can only visit a public domain, and `robots.txt` has to let them in.

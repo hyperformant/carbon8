@@ -155,7 +155,6 @@ const SPEC = {
     'What you can change:',
     '  Compose                VPS server type (blue-green; the app pauses for the cutover)',
     '  Kubernetes             Worker / master / database server types (in-place)',
-    '  Kubernetes             Worker bounds (autoscaler floor + ceiling)',
   ].join('\n'),
   positional: [
     {
@@ -173,7 +172,7 @@ const SPEC = {
       name: 'direct',
       boolean: true,
       description:
-        "Compose: build the app image on the new server instead of on this machine. A deploy run with -direct already does this; use it when this machine's docker cannot build amd64",
+        "Compose: build the app image on the new server instead of on this machine. Scale does this by itself when your last deploy built it on the server; use it when this machine's docker cannot build amd64",
     },
     {
       name: 'type',

@@ -95,8 +95,9 @@ export const SPEC = {
   description: [
     'Drops you into an interactive bash with KUBECONFIG, VC_SSH_KEY,',
     `${shellSpecProvider.CLI_TOKEN_ENV}, ${shellSpecProvider.K8S_ASSETS.networkEnvVar}, and VC_ENV exported so kubectl + hcloud`,
-    'work against the named environment. Use SSH directly for per-node debug',
-    '(master IP + ssh key path are in the welcome banner).',
+    'work against the named environment. Use SSH directly for per-node debug:',
+    "ssh and scp here already use the environment's key, and `carbon8 status`",
+    "lists each server's address.",
     '',
     'Exports:',
     '  KUBECONFIG       <cwd>/.carbon8/kubeconfig-<env>',

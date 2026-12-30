@@ -203,7 +203,7 @@ export default function AdminSettings() {
             </CardHeader>
             <CardContent>
               <pre className="overflow-x-auto rounded-lg border p-3 text-xs">
-                {`# .env.local
+                {`# .env, and .env.local for your own machine
 SMTP_HOST=smtp.resend.com
 SMTP_PORT=465
 SMTP_USER=resend

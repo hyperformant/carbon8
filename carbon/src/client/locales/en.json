@@ -791,7 +791,7 @@
       },
       "q9": {
         "question": "Do I need DevOps experience to deploy?",
-        "answer": "No. The CLI handles provisioning, SSL, scaling, backups, and system updates. All you need is an account with a supported provider. Add a domain to turn on HTTPS, and SMTP credentials when your app should send email. All the Kubernetes manifests and Docker Compose files live in your project if you want to understand or customize what's being set up."
+        "answer": "No. The CLI handles provisioning, SSL, scaling, backups, and system updates. You need an account with a supported provider and a domain for your app, plus SMTP credentials when it should send email. All the Kubernetes manifests and Docker Compose files live in your project if you want to understand or customize what's being set up."
       },
       "q10": {
         "question": "I'm building with AI. What stops my agent from making a security mistake?",

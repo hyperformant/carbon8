@@ -154,7 +154,7 @@ two leaves the environment's entry in the state file, so `destroy` can still
 finish.
 
 An environment's settings are state. Editing an environment by hand (a server
-type, worker bounds, a bucket pin, a backup schedule) means editing
+type, a bucket pin, a backup schedule) means editing
 `.carbon8/state.json`. Git ignores that file, so the edit stays on the
 machine that made it and never reaches a teammate through a commit.
 

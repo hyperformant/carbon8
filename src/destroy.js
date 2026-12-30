@@ -258,11 +258,11 @@ const SPEC = {
     { command: 'carbon8 destroy', description: 'prompts for env' },
     { command: 'carbon8 destroy prod', description: 'env seeded' },
     {
-      command: 'carbon8 destroy prod -y',
+      command: 'carbon8 destroy staging -y',
       description: 'destroy without confirmation (dangerous!)',
     },
     {
-      command: 'carbon8 destroy prod -y -purge',
+      command: 'carbon8 destroy staging -y -purge',
       description: 'also delete its backups and uploads',
     },
     {

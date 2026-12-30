@@ -20,12 +20,13 @@ carbon8 <command>          # bare command, opens guided prompts
 carbon8 <command> [seeds]  # positional/flag seeds skip matching prompts
 ```
 
-**Carbon8 is interactive-by-default.** Running a bare command always opens a
-guided prompt flow, so you never have to memorise flags. Positionals and flags are
+**Carbon8 is interactive-by-default.** A bare command asks for everything it
+needs, so you never have to memorise flags. A command with nothing to ask, like
+`up` or `status`, just runs. Positionals and flags are
 *optional prompt seeds*: when present they pre-fill the corresponding prompt and
-skip it. When absent, the prompt asks you. CI and piped-stdin contexts that
-can't prompt fail with a canonical error that names exactly which flags would
-unblock the invocation.
+skip it. When absent, the prompt asks you. In CI or behind a pipe nobody can
+answer, so a command that would have to ask stops with an error instead of
+waiting.
 
 **Flag form:** carbon8 uses **single-dash flags only** (`-h`, not `--help`).
 Multi-letter flags are spelled out (`-env`, `-mode`, `-source`). Only `-h`,
@@ -103,8 +104,9 @@ carbon8 create my-saas -y -admin-email admin@example.com -admin-password correct
 carbon8 create my-saas -install
 ```
 
-Generates secure secrets (auth secret, database and replication passwords), copies the
-template, initializes a git repository (with pre-commit + pre-push hooks),
+Asks for the project name, the admin email and the admin password (at least 15
+characters). Then it generates secure secrets (auth secret, database and replication passwords), copies the
+template, initializes a git repository with a first commit (and pre-commit + pre-push hooks),
 and optionally runs `npm install`. The app creates the admin user the first time it starts.
 
 {/* BEGIN GENERATED: flags create */}
@@ -119,7 +121,7 @@ and optionally runs `npm install`. The app creates the admin user the first time
 | `-display-name <name>` | Human-facing product name shown in browser titles, the PWA manifest, and emails (default: derived from project name) |
 {/* END GENERATED: flags create */}
 
-A git repository is initialized automatically (with pre-commit + pre-push hooks). If `git` isn't on PATH, this step is skipped silently with a hint to run `git init` manually afterwards.
+A git repository is initialized automatically (with pre-commit + pre-push hooks). If `git` isn't on PATH, this step is skipped, with a hint to run `git init` manually afterwards.
 
 ---
 
@@ -138,7 +140,12 @@ carbon8 up
 Auto-detects the project's package manager and runs the `dev:start` script,
 which boots Docker services (PostgreSQL, Traefik, local S3), runs database
 migrations, and starts the Hono API and Vite dev servers. If ports are already
-in use, a port offset is applied automatically.
+in use, a port offset is applied automatically. The first run installs the
+project's packages before it starts.
+
+`up` keeps running while you work. Ctrl+C stops the API and Vite, and
+`carbon8 down` stops the Docker services. If this project is already running in
+another terminal, a second `up` stops and tells you so.
 
 On first run, `up` pins the stack name in your project's `.env` as
 `COMPOSE_PROJECT_NAME`. That name ties your containers and database volumes to
@@ -225,8 +232,9 @@ carbon8 status -json
 ```
 
 When run outside a project directory, shows a summary of all registered
-projects. When run inside a project, shows detailed environment status. Live
-server checks require your provider's API token in the environment (for
+projects. When run inside a project, shows your local stack and, for each
+environment, its servers, app health, certificate, backups, replication and
+which servers wait for a restart. Live server checks require your provider's API token in the environment (for
 example `HETZNER_API_TOKEN` or `DIGITALOCEAN_API_TOKEN`).
 
 {/* BEGIN GENERATED: flags status */}
@@ -257,7 +265,8 @@ counters, with nothing to add.
 `add` also sets the feature's flag (`REDIS_ENABLED`)
 to `true` in `.env` and `.env.local`. The app reads it at runtime to know which
 features an environment runs (the rows on the Services status panel), so nothing about a feature is built into
-the app image. Deploy again for a running environment to pick it up.
+the app image. Restart your local stack (`carbon8 down && carbon8 up`) to use it
+there, and deploy again for a running environment to pick it up.
 
 CI/CD and external services (Stripe, OAuth, SMTP, etc.) live in
 [`carbon8 configure`](#configure) instead.
@@ -288,7 +297,8 @@ carbon8 remove redis -force
 
 Service data (volumes, databases) is preserved; only the files `add` wrote
 are removed. The feature's flag (`REDIS_ENABLED`) becomes `false`, so after
-the next compose deploy the Services panel stops listing it. On k8s and
+the next compose deploy the Services panel stops listing it. Restart your local
+stack (`carbon8 down && carbon8 up`) to stop it there. On k8s and
 k8s-ha Redis stays: it is built in.
 
 {/* BEGIN GENERATED: flags remove */}
@@ -303,8 +313,8 @@ k8s-ha Redis stays: it is built in.
 
 ## configure
 
-Interactive wizard for configuring external services (billing, OAuth, SMTP,
-CI/CD).
+Interactive wizard for configuring cloud credentials and external services
+(payments, OAuth, SMTP, CI/CD).
 
 {/* BEGIN GENERATED: flags configure */}
 | Flag | Description |
@@ -316,6 +326,9 @@ CI/CD).
 # Configure a new project after creation
 carbon8 configure
 
+# Go straight to one feature, and to its provider
+carbon8 configure email resend
+
 # Let a deployed k8s cluster pull from your repo
 carbon8 configure cicd prod
 
@@ -323,17 +336,50 @@ carbon8 configure cicd prod
 carbon8 configure globalization
 ```
 
-Walks you through enabling features and entering API keys, then writes
-everything to `.env.local` and `.env`. Configured credentials are deployed
-automatically when you run `carbon8 deploy`.
+Walks you through one feature at a time and asks for its API keys. App settings
+go to `.env.local` and `.env`, and reach your servers the next time you run
+`carbon8 deploy`. Cloud and DNS credentials go to `.env.local` only, so they are
+never shipped.
 
 A deploy ships `.env`, in every mode. `.env.local` is this machine: local dev
 reads it, and your provider credentials live there. If you edit a value by
 hand, edit `.env` to change what is deployed.
 
-**Configurable features:** CI/CD (GitHub Actions), Billing (Stripe / Paddle /
-Polar), Google OAuth, Microsoft OAuth, SMTP / Email, Plausible Analytics,
-Globalization (which languages the app ships).
+| Feature | Direct command | What it sets up |
+|---------|----------------|-----------------|
+| Providers | `configure providers` | Your cloud provider's API token and object storage keys, and a Cloudflare token for DNS |
+| CI/CD | `configure cicd` | GitHub Actions builds your app image, see [below](#configure-cicd-subcommand) |
+| Payments | `configure payments` | Stripe. Create your products in Stripe first: the command lists their prices, and you pick the ones your public pricing page shows. Then set the two [plan prices](/docs/deployment#plan-prices) by hand, because checkout needs them |
+| OAuth | `configure oauth google` or `microsoft` | Sign-in with Google or Microsoft |
+| SMTP / Email | `configure email resend`, `postmark`, `sendgrid` or `smtp` | The service that sends your app's email |
+| Globalization | `configure globalization` | Which languages the app ships, see [below](#configure-globalization-subcommand) |
+| Analytics | `configure analytics` | Plausible |
+
+The app can take payments through Paddle or Polar too. The command doesn't set
+those up: put their [variables](/docs/deployment#environment-variables) in `.env`
+yourself.
+
+### `configure storage` subcommand
+
+Gives one environment's app its own object storage key. It is optional, and only
+for Hetzner.
+
+```bash
+carbon8 configure storage prod
+```
+
+A Hetzner key opens every bucket in its project, so by default the app uses the
+same key as the deploy. With a second key, the next `carbon8 deploy` hands the
+app that key and shuts it out of every other carbon8 bucket, your backups
+included. The environment must have been deployed once. The key is saved in
+`.env.local`.
+
+After you replace a key and delete the old one in the Hetzner console, run
+`carbon8 configure storage -forget <key id>` so the bucket rules stop naming it.
+
+DigitalOcean and Linode need none of this: each deploy makes the app a key for
+its own bucket. On Vultr and Scaleway a key can't be limited to one bucket, so
+the app shares the deploy key.
 
 ### `configure globalization` subcommand
 
@@ -376,7 +422,10 @@ carbon8 configure cicd          # stage 1 only
 carbon8 configure cicd prod     # stage 1, plus stage 2 if prod is k8s
 ```
 
-**Stage 1** installs `.github/workflows/carbon8-build.yml` (and the
+**Stage 1** needs a GitHub repository. If your project has no `origin` on
+GitHub yet, it asks for the owner and whether the repository is private
+(recommended) or public, then creates it. After that it installs
+`.github/workflows/carbon8-build.yml` (and the
 `.nvmrc` it reads) if missing. On every push to `main` that workflow tests your
 app and builds its image to `ghcr.io`; it never connects to a server, and it is
 the only workflow carbon8 installs. Once a build of `main` is green, it also
@@ -396,7 +445,8 @@ repo under `k8s/` fails instead of going green (after a rename, run
 Flux repository URL (`ssh://git@github.com/<owner>/<repo>`) at your GitHub
 owner and repo, and marks `cicdEnabled: true` in `.carbon8.json`, where it
 also records that owner and repo (`github`). It runs in every deploy mode, and
-it leaves the commit to you: it prints the `git add` to run. `carbon8
+it leaves the commit to you: it names the files it changed and prints the
+command that commits and pushes them. `carbon8
 upgrade` reads these edits as its own, not yours: a file only the CLI changed is
 upgraded like an untouched one and keeps your owner and repo.
 
@@ -416,7 +466,9 @@ before that branch follows `main`): set its `ref` to
 `branch: carbon8/deploy`, or take the new file the same way. So is a build
 workflow with no `deploy-branch` job (one stage 1 installed before it
 existed, or one you changed): its green builds never move the branch, so take
-the new workflow with `carbon8 upgrade` and push it to `main`. An add-on's
+the new workflow with `carbon8 upgrade` and push it to `main`. So is a
+Deployment under `k8s/base` that declares `replicas:`, since Flux would put
+that count back over the autoscaler's: remove the line. An add-on's
 volume is not Flux's: the claim names your provider's
 storage class, so `carbon8 deploy <env>` creates it, like the database's.
 
@@ -490,8 +542,9 @@ Then it makes its changes, in this order:
 Then it hands each cluster over in turn, the primary first (after a failover,
 that is the `-standby` stack). On each it:
 
-1. installs Flux v2.10.0 with `kubectl`, unless Flux is already there (you
-   don't need the `flux` CLI), and waits for its four controllers either way;
+1. installs Flux v2.10.0 with `kubectl` (you don't need the `flux` CLI), or
+   upgrades an older Flux to it. A newer Flux stays as it is. Either way it
+   waits for Flux's four controllers;
 2. gives Flux a new read-only deploy key of that cluster's own (below);
 3. puts the image pull Secret in place when your image is private, and
    deletes one an earlier run stored when it is public;
@@ -688,16 +741,18 @@ carbon8 upgrade -dry
 # Interactive upgrade
 carbon8 upgrade
 
-# Non-interactive: update safe files, skip merge files
+# Non-interactive: update safe files, save the other new versions beside yours
 carbon8 upgrade -y
 ```
 
-User source code (`src/**`, `content/**`, `migrations/**`) is never touched.
+User source code (`src/**`, `content/**`, `db/migrations/**`) is never touched.
 Files are classified into three categories:
 
 - **Safe**: auto-replaced if you haven't modified them
 - **Merge**: always shown for review (e.g. `docker-compose.yml`, `package.json`)
 - **Never**: your code, never touched (e.g. `src/**`, `db/migrations/**`, `.env`)
+
+For each merge file that differs, and each safe file you changed, `upgrade` asks what to do: look at the differences, replace your file (yours is kept beside it as `.upgrade-backup`), save the new version beside yours as `.upgrade-new`, or skip it. With `-y` it asks nothing and saves each new version as `.upgrade-new`. When `package.json` changes, it updates the lockfile too. Then look at the result with `git diff` and commit it.
 
 The add-ons you installed with `carbon8 add` are upgraded too: their compose, Kubernetes and volume files are compared against the add-on as this CLI ships it, under the same three categories. Each add-on's integration doc stays yours.
 
@@ -721,10 +776,18 @@ A project created before the per-project state passphrase gets one too. It encry
 
 ## telemetry
 
-Control anonymous usage analytics. `carbon8` sends command names,
-versions, and (when inside a project) the provider and deploy mode (never
-arguments, paths, or personal data) to help prioritize development. The
-version update check is separate and always runs (it carries no data).
+Control anonymous usage analytics, which help prioritize development. For each
+command, `carbon8` sends its name (never its arguments), the versions of the
+CLI and of Node, your operating system and processor type, and a random id made
+for your machine. Inside a project it adds the project's random id, the
+provider and the deploy mode.
+
+When a command crashes, it also sends the error message and the lines of
+Carbon8's own code the error came from. Your home folder, your user name, IP
+addresses and anything that looks like a token or a key are taken out first.
+
+The check for a new version is separate and carries no data. It runs at most
+once a day, never in CI, and also with analytics off.
 
 {/* BEGIN GENERATED: flags telemetry */}
 _No flags beyond -h and -v._
@@ -762,23 +825,47 @@ carbon8 deploy
 carbon8 deploy prod
 
 # Scripted HA k8s deploy to Helsinki
-carbon8 deploy prod -mode k8s-ha -region hel1 -y
+carbon8 deploy prod -provider hetzner -mode k8s-ha -region hel1 -y
 
 # Scripted single-server deploy to a new DigitalOcean environment
 carbon8 deploy prod -provider digitalocean -region nyc3 -mode compose -y
 
 # Scripted compose deploy at an explicit placement (no region default)
-carbon8 deploy prod -region fsn1 -server-type cpx22 -y
+carbon8 deploy prod -provider hetzner -region fsn1 -server-type cpx22 -y
 
 # Redo a previously-failed deploy from scratch
 carbon8 deploy prod -full
 ```
 
-Most settings (server type, S3, DNS, backup schedule, worker bounds) come from
-the interactive prompt or the environment's entry in `.carbon8/state.json`.
-Power users who want one-shot scripted deploys set that entry once and re-run
-with `-y` to skip confirmations. The file is git-ignored, so an entry you set
-by hand stays on this machine.
+The first deploy of an environment asks for its name, the cloud provider, the
+mode, the provider's API token, the region (with the monthly price of the
+servers there), the storage keys, the DNS provider and the domain. Kubernetes HA
+also asks for a standby region. Then it shows a summary, and creates no server
+until you confirm. The answers go to `.carbon8/state.json`, and the next deploy
+uses them again. The file is git-ignored, so your project's state bucket keeps a
+copy.
+
+It asks for no server type: it picks a low-cost one that fits the mode and is in
+stock. Pass `-server-type` to choose it yourself, or change it later with
+[`carbon8 scale`](#scale). Backups run by themselves, and
+[Environments](/docs/environments#backups) says how to change their schedule.
+
+With `-y` it asks nothing, so a new environment needs `-provider`, the token
+and storage keys in `.env.local` or your shell, and its domain in
+`.carbon8/state.json` (see
+[DNS Configuration](/docs/deployment#dns-configuration)). Without `-mode` it
+gets `compose`.
+
+On Compose with [CI/CD](#configure-cicd-subcommand) set up, a deploy also asks
+where your app is built. **Direct** builds the files you have here, on your
+server. **Push** ships the image GitHub Actions built for your current commit.
+If there is none yet, it offers to push `main`, then waits up to 35 minutes for
+the build. `-y` takes Push, which needs the `gh` CLI with permission to read
+packages:
+
+```bash
+gh auth refresh -h github.com -s read:packages
+```
 
 A running environment keeps its mode: `-mode` naming the one it runs deploys
 it as always, and naming another stops before anything is asked or touched,
@@ -814,10 +901,8 @@ on the server keeps running. Take a copy with `carbon8 backup`, dump the
 rows you want to keep, then `carbon8 destroy` and `carbon8 deploy` for
 a fresh database and load the rows by hand.
 
-> Server types, worker bounds, domain, DNS provider, S3 credentials, and backup
-> schedules are configured interactively or via `.carbon8/state.json`, and they don't
-> have CLI flags. The "does this deserve a flag?" question is the forcing
-> function for elegance: anything you'd set once and forget belongs in the
+> The domain, the DNS provider, the storage keys and the backup schedule have no
+> flags. You set them once and forget them, so they belong in a prompt or a
 > config file.
 
 ---
@@ -834,10 +919,10 @@ carbon8 destroy
 carbon8 destroy prod
 
 # Skip confirmation (dangerous!)
-carbon8 destroy prod -y
+carbon8 destroy staging -y
 
 # Also delete its backups and uploads
-carbon8 destroy prod -y -purge
+carbon8 destroy staging -y -purge
 
 # Scripted production destroy (the typed confirmation as a flag)
 carbon8 destroy prod -y -confirm myapp-prod
@@ -858,6 +943,12 @@ opens nothing, since its private half was only in the destroyed cluster, and a l
 ```bash
 gh repo deploy-key delete <id>
 ```
+
+It asks you to confirm, then to type `<project>-<env>`. Before it deletes
+anything, it offers one last backup, so you can bring the data back later. With
+`-y` it takes that backup without asking. If the backup fails, the destroy
+stops, and `-force` destroys without it. With `-purge` there is no last backup,
+since that deletes the backups.
 
 > Production environments (`prod` or `production`) require a type-to-confirm
 > prompt **even with `-y`**. This is a hard guard that can't be bypassed.
@@ -933,7 +1024,7 @@ carbon8 restore
 carbon8 restore prod -l
 
 # Latest base backup + all WAL, non-interactively
-carbon8 restore prod -y -source latest
+carbon8 restore staging -y -source latest
 
 # Point-in-time recovery
 carbon8 restore prod -source 2026-06-22T14:30:00Z
@@ -983,8 +1074,8 @@ carbon8 failover
 # Preview the failover plan
 carbon8 failover prod -dry
 
-# Execute without confirmation
-carbon8 failover prod -y
+# Execute without a prompt (production needs the typed confirmation as a flag)
+carbon8 failover prod -y -confirm prod
 ```
 
 Behavior depends on deployment topology:
@@ -1040,7 +1131,6 @@ carbon8 scale -env prod -type cx33 -y
 |----------|---------------------|
 | Compose | VPS server type (blue-green; the app pauses for the cutover) |
 | Kubernetes | Worker / master / database server types (in place; on Vultr each worker is replaced) |
-| Kubernetes | Worker bounds (autoscaler floor + ceiling) |
 
 A compose scale builds the new server, fences writes on the old one, pushes
 a base backup, restores it on the new server and moves DNS. The app pauses
@@ -1070,7 +1160,7 @@ carbon8 scale prod
 |------|-------------|
 | `-y` | Skip confirmations (required with -type) |
 | `-env <name>` | Environment seed (alternative to positional) |
-| `-direct` | Compose: build the app image on the new server instead of on this machine. A deploy run with -direct already does this; use it when this machine's docker cannot build amd64 |
+| `-direct` | Compose: build the app image on the new server instead of on this machine. Scale does this by itself when your last deploy built it on the server; use it when this machine's docker cannot build amd64 |
 | `-type <id>` | Server type to scale to, from the environment's own provider catalog (e.g. cx33 on Hetzner, s-4vcpu-8gb on DigitalOcean). Compose: resizes the VPS. K8s: resizes all roles, except on Vultr, where each worker is replaced by a new server on the type. HA: the primary takes it and the standby the same type, or its location's equivalent where that type is not sold; k8s-ha resizes the standby first and the primary once the standby streams again. |
 {/* END GENERATED: flags scale */}
 
@@ -1120,6 +1210,8 @@ The command exits 0 only when the environment is known to be current. It exits 1
 
 `-json` prints the plan and the result as JSON, for scripts, including `stillDue`, the servers that still need a restart at the end, `recheckSkipped`, the servers it couldn't check again after the update, and `reporterFailed`, the servers where the planned reporter install failed. Without `-y` it prints the plan and stops there.
 
+A Compose server also keeps Traefik, the proxy that takes every request, up to date by itself. Every six hours it reads Carbon8's signed list of tested patches and moves to the newest patch of the version it runs. Requests fail for a few seconds while Traefik restarts, and the server goes back to the old patch if your app stops answering. To turn this off, set `CARBON8_SELF_UPDATE=off` in `.env` and deploy. On Kubernetes, your next deploy brings these patches.
+
 This is not `carbon8 upgrade`. That one updates your project's infrastructure files from the template. `update` installs system updates and restarts servers.
 
 {/* BEGIN GENERATED: flags update */}
@@ -1157,8 +1249,13 @@ environment provider's own CLI token variable, so `kubectl` and that provider's
 CLI "just work" against the named environment. On Hetzner that is
 `HCLOUD_TOKEN` plus `HCLOUD_NETWORK`; a provider whose controller manager reads
 its network identity from instance metadata instead (DigitalOcean, for example)
-exports the token alone. Use SSH directly for per-node debug. The master IP and
-SSH key path are in the welcome banner.
+exports the token alone. Use SSH directly for per-node debug: `ssh` and `scp`
+in this shell already use the environment's key, and `carbon8 status` lists the
+address of each server.
+
+On k8s-ha, `KUBECONFIG` is the cluster that serves your app.
+`VC_PRIMARY_KUBECONFIG` and `VC_STANDBY_KUBECONFIG` name the two sides, and the
+welcome banner prints the command that switches between them.
 
 ---
 
@@ -1192,7 +1289,12 @@ Streams sections to stdout AND writes the full report to
 (default, excludes `egress`). `tls` lists every Certificate, CertificateRequest,
 Order and Challenge with its reason, and the last two hours of the cert-manager
 controller log: when an order fails, the reason Let's Encrypt gave is on its
-Challenge, not on the Order.
+Challenge, not on the Order. `hcloud` works on Hetzner only. On k8s-ha it reads
+both clusters.
+
+On Compose there is no cluster to read, so it collects the state of the
+containers, their latest logs, the certificate file's state and the disk usage
+over SSH, whichever section you name.
 
 ---
 
@@ -1215,9 +1317,12 @@ carbon8 console master
 carbon8 console myproject-prod-db
 ```
 
-The `<node>` argument is a substring matched against server names. It prints
+It needs Hetzner's `hcloud` CLI, and your `HETZNER_API_TOKEN` in `.env.local`
+or your shell. The `<node>` argument is a substring matched against server
+names, and it has to match one server only. The command prints
 the server's Hetzner Cloud Console link, where the console opens behind your
-own Hetzner login. For a raw noVNC session it names the
+own Hetzner login. Replace the `_` in the link with your project's id, which is
+in the address bar once you are signed in. For a raw noVNC session it names the
 `hcloud server request-console <id>` command to run yourself: carbon8 never
 fetches the console password, so it stays out of its output and your logs. It
 does not open a browser.
@@ -1252,23 +1357,26 @@ carbon8 access prune
 
 Every command that needs SSH or k8s-API access (`deploy`, `shell`, `diagnose`,
 `scale`, `failover`, `backup`, `restore`, `destroy`, `update`,
-`configure cicd <env>`) auto-detects the
+`configure cicd <env>`, and `status` in a terminal) auto-detects the
 operator's public IP and persists it under `operatorCidrs` in
 `.carbon8/state.json`. When the environment's firewall was last pushed a list
 without it (its `operatorCidrsPushed` record), the command pushes the saved list
 through the environment's provider API. Once the record holds your address,
 later commands from it push nothing, and refresh its `lastUsedAt` at most once
-a day. A push sends the whole saved list. The file is git-ignored, so the
-list is this machine's own.
+a day. A push sends the whole saved list. Every
+machine that works on the project shares it, through the copy of that file in
+your project's state bucket.
 
 **A run that won't prompt does *not* auto-detect under CI** (CI sets
 `CI=true`), since CI runners have ephemeral IPs that would pollute the list.
 That is `-y` on the commands that take it, and any `configure cicd <env>` run
-with no terminal on stdin. Outside CI such a run still detects, and `shell` and
-`diagnose` always do when they have the environment's provider token (without
-one they skip the check). In CI, set
-`ALLOWED_SSH_IPS="1.2.3.4/32,5.6.7.8/32"`: a fresh checkout has no
-`.carbon8/state.json`, so it has no saved list.
+with no terminal on stdin. `shell`, `diagnose` and `status` don't detect under
+CI either. Outside CI such a run still detects, and so do `shell` and
+`diagnose` when they have the environment's provider token (without
+one they skip the check). CI uses the saved list, so add your runner's address
+to it once, from your machine, with `carbon8 access add <cidr>`. When there is
+no list yet, because the first deploy runs in CI, set
+`ALLOWED_SSH_IPS="1.2.3.4/32,5.6.7.8/32"`. It is not read once a list exists.
 
 If you somehow lock yourself out (no API token for the environment's provider,
 or its API unreachable), edit the firewall in your provider's web console. On
@@ -1279,9 +1387,19 @@ bypasses the firewall entirely.
 
 ## Environment Variables
 
+These are for the CLI on your machine. The variables your app reads are in
+[Deployment](/docs/deployment#environment-variables). Keep tokens, keys and the
+passphrase in the project's `.env.local`, or export them in your shell, which
+wins.
+
 | Variable | Description |
 |----------|-------------|
 | `HETZNER_API_TOKEN`, `DIGITALOCEAN_API_TOKEN`, `LINODE_API_TOKEN`, `VULTR_API_TOKEN`, `SCALEWAY_SECRET_KEY` | Your environment provider's API token. Enables live server status checks and deployment. You only need the one for the provider that environment uses. |
-| `CLOUDFLARE_API_TOKEN` | Required for Cloudflare DNS operations |
+| `HETZNER_ACCESS_KEY` and `HETZNER_SECRET_KEY`, and the same pair for `DIGITALOCEAN_`, `LINODE_`, `VULTR_` and `SCALEWAY_` | Your provider's object storage keys. Your backups, your app's uploads and the deploy state go there. |
+| `SCALEWAY_DEFAULT_PROJECT_ID` | Scaleway only: the project your servers are created in |
+| `VULTR_STORAGE_REGION` | Vultr only: the location of your object storage, since its keys open only that one |
+| `CLOUDFLARE_API_TOKEN` | Required for Cloudflare DNS operations. The other DNS providers use the API token above. |
+| `CARBON8_STATE_PASSPHRASE` | Encrypts the secret values in your deploy state. `create` makes it. Keep a copy in your password manager. |
+| `GHCR_PULL_TOKEN` | A GitHub classic token with only `read:packages`, for servers that pull a private app image |
 | `ALLOWED_SSH_IPS` | Bootstrap CIDRs for non-interactive deploys (CI) |
 | `DEV_PORT_OFFSET` | Port offset for local development (set by `carbon8 up`) |

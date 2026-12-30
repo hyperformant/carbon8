@@ -6,7 +6,7 @@ order: 8
 
 ## Overview
 
-Carbon8 supports multiple named environments. Each environment is an independent deployment with its own infrastructure, database, secrets, and configuration.
+Carbon8 supports multiple named environments. Each environment is an independent deployment with its own infrastructure, database, domain, and file storage.
 
 ```bash
 carbon8 deploy prod      # Production
@@ -14,28 +14,35 @@ carbon8 deploy staging   # Staging
 carbon8 deploy dev       # Dev / preview
 ```
 
-The environment name is free-form, so use any name that fits your workflow. `prod` (and its alias `production`) is the only special name and unlocks production-grade defaults.
+The environment name is up to you: lowercase letters, numbers and hyphens, starting with a letter, 20 characters at most. `prod` (and its alias `production`) is the only special name. `shell` and `diagnose` use it when you name no environment, `deploy` suggests it, and `destroy`, `restore` and `failover` make you type a confirmation for it even with `-y`, because it holds your live data.
+
+Every deploy ships your project's one `.env` file, so all environments run with the same app settings and secrets, payment keys included. To give an environment other values, change `.env` before you deploy it.
 
 ## Environment Defaults
 
-The following defaults differ between `prod` and all other environments:
+Every environment starts with the same defaults, whatever its name:
 
-| Setting | `prod` | `staging` / `dev` / `qa` |
-|---------|--------|--------------------------|
-| Backup schedule | Every 6 hours | Daily at 2 AM |
-| Backup retention | 30 days | 7 days |
+| Setting | Default |
+|---------|---------|
+| Backup schedule | Every 6 hours |
+| Backup retention | 30 days |
+| Kubernetes workers | 1, and up to 3 when your app needs room |
 
-The default **server type** does not vary by environment. It is derived from
-your provider's live catalog for the region you deploy into, filtered to the
-SKUs that region can actually place. Providers sell different generations in
-different locations (on Hetzner the EU locations and the US locations are on
-different shared-vCPU lines), so the default you get depends on your region.
+The default **server type** does not vary by environment either. It is the
+cheapest type in your provider's live catalog that has enough memory and that
+the region you deploy into can actually place. Providers sell different
+generations in different locations (on Hetzner the EU locations and the US
+locations are on different shared-vCPU lines), so the default you get depends
+on your region. On Kubernetes HA it is the best processor type that both of your
+regions sell, so the standby runs as fast as the primary (on Hetzner, each
+region keeps its own default).
 
 If the CLI cannot reach the provider API it falls back to a built-in list,
-which is a best-effort snapshot rather than a guarantee; run the deploy prompt
-with a valid API token to select from live availability.
+which is a best-effort snapshot rather than a guarantee. The deploy prompt does
+not ask for a server type: pass `-server-type <id>` on the first deploy, or run
+`carbon8 scale` later.
 
-All settings can be overridden interactively during the deploy prompt. After the first deploy, choices are saved to `.carbon8/state.json` and reused automatically on subsequent deploys. A copy goes to your project's state bucket, so [a second machine](/docs/deployment#working-from-a-second-machine) gets them too.
+The first deploy asks for the provider, mode, region, storage keys, DNS and domain. After it, your choices are saved to `.carbon8/state.json` and reused automatically on subsequent deploys. A copy goes to your project's state bucket, so [a second machine](/docs/deployment#working-from-a-second-machine) gets them too.
 
 ## Managing Multiple Environments
 
@@ -47,34 +54,36 @@ You can run as many environments as you need. A typical setup:
 | `staging` | Pre-release validation, mirrors prod config |
 | `dev` | Feature development, throwaway data |
 
-Each environment gets its own cluster, domain, and database. They share nothing at the infrastructure level.
+Each environment gets its own servers, domain, database, and bucket for uploaded files. Environments in the same storage region share one bucket for backups, where each has its own folder.
 
 ## Node Scaling
 
-Worker nodes are bounds-controlled at deploy time. The default is `min=1, max=3` (cluster-autoscaler scales 0..(max-min) workers on top of the static floor). Worker bounds are set during the `carbon8 deploy` interactive prompt or in `.carbon8/state.json`.
+On Kubernetes, an environment has one worker server, and the cluster autoscaler adds up to two more when your app needs room and removes them when they are idle. These numbers are fixed.
 
 ```bash
-# Pick mode interactively, including k8s/k8s-ha and worker bounds
+# Pick provider, mode and region interactively
 carbon8 deploy prod
 
-# Scripted: explicit mode, region, and skip prompts (hel1 is a Hetzner region)
-carbon8 deploy prod -mode k8s-ha -region hel1 -y
+# Scripted: explicit provider, mode, region, and skip prompts (hel1 is a Hetzner region)
+carbon8 deploy prod -provider hetzner -mode k8s-ha -region hel1 -y
 
 # A new environment on a different cloud (nyc3 is a DigitalOcean region)
 carbon8 deploy staging -provider digitalocean -region nyc3 -mode compose -y
 ```
 
-`-provider` selects the cloud for a **new** environment, and `-region` takes that provider's own region ids. An environment keeps the provider it was first deployed with, so later deploys of the same environment don't repeat the flag. See [Choosing a provider](/docs/deployment#choosing-a-provider) for which modes and regions each cloud offers.
+With `-y` nothing is asked, so a new environment needs its storage keys and its domain set beforehand: see [DNS Configuration](/docs/deployment#dns-configuration).
 
-Available modes: `compose`, `k8s`, and `k8s-ha`. `compose` runs one server, `k8s` runs a cluster, and `k8s-ha` runs a cluster plus a standby region. Mode availability varies by provider; see the provider table in [Deployment](/docs/deployment#choosing-a-provider) for the current list.
+`-provider` selects the cloud for a **new** environment, and `-region` takes that provider's own region ids. An environment keeps the provider it was first deployed with, so later deploys of the same environment don't repeat the flag. See [Choosing a provider](/docs/deployment#choosing-a-provider) for the regions of each cloud.
 
-To re-tune bounds or worker server types on an existing cluster, run `carbon8 scale`, and the wizard walks you through what's changeable. Power users can seed a server-type change with `-type`, using an id from that environment's provider catalog (e.g. `carbon8 scale prod -type cx33 -y` on Hetzner).
+Available modes: `compose`, `k8s`, and `k8s-ha`. `compose` runs one server, `k8s` runs a cluster, and `k8s-ha` runs a cluster plus a standby region. Every provider offers all three.
+
+To change the size of the servers, run `carbon8 scale`, and the wizard walks you through what's changeable. Power users can seed a server-type change with `-type`, using an id from that environment's provider catalog (e.g. `carbon8 scale prod -type cx33 -y` on Hetzner).
 
 To install the security updates waiting on an environment's servers and restart the ones that need it, run `carbon8 update <env>`; see the [CLI reference](/docs/cli#update).
 
 ## Backups
 
-Backups run automatically on a schedule that differs by environment:
+Backups run automatically every 6 hours and are kept for 30 days, in every environment. You can also make one yourself:
 
 ```bash
 # Create a manual backup
@@ -87,7 +96,17 @@ carbon8 backup prod -l
 carbon8 restore staging
 ```
 
-See the [Deployment](/docs/deployment) guide for full backup and restore options.
+To give an environment another schedule or retention, set them in its entry in `.carbon8/state.json`, then run `carbon8 deploy <env>`. The schedule is a cron line of five fields, the retention a number of days:
+
+```json
+"environments": {
+  "staging": {
+    "backup": { "schedule": "0 2 * * *", "retentionDays": 7 }
+  }
+}
+```
+
+Keep the other fields of the entry as they are: carbon8 reads your servers from it. See the [Deployment](/docs/deployment#backup--restore) guide for full backup and restore options.
 
 ## Destroying an Environment
 
@@ -97,4 +116,4 @@ To tear down an environment and all its infrastructure:
 carbon8 destroy staging
 ```
 
-This removes the cluster, load balancers, volumes, and DNS records for that environment. Production environments prompt for confirmation before proceeding.
+This removes the servers, volumes, firewalls, deploy SSH key, and DNS records of that environment. It asks you to confirm and to type `<project>-<env>`, then offers a last backup before it removes anything. `-y` takes the backup and skips the questions, but `prod` still has to be typed. Backups and uploaded files stay in your storage buckets unless you add `-purge`; see the [CLI reference](/docs/cli#destroy).
