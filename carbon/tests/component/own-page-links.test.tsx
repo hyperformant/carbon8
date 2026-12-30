@@ -1,14 +1,18 @@
 /**
  * Links from a public page to another page of the app: they open in the same tab without
- * loading the app again, and one with a `#` stops at that part of the page.
+ * loading the app again, and one with a `#` stops at that part of the page. No two links of a
+ * footer go to the same place.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/lib/i18n';
+import { Carbon8Footer } from '@/components/Carbon8Footer';
 import { ScrollToTarget } from '@/components/ScrollToTarget';
 import FAQ from '@/components/sections/faq';
 import Footer from '@/components/sections/footer';
@@ -70,6 +74,28 @@ describe('a link with a #', () => {
     await userEvent.click(screen.getByRole('link', { name: en.footer.product.pricing }));
     expect(location()).toBe('at:/pricing');
     expect(reached).toHaveBeenCalledExactlyOnceWith('top');
+  });
+});
+
+describe('the links of a footer', () => {
+  const app = readFileSync(join(process.cwd(), 'src', 'client', 'App.tsx'), 'utf8');
+  const pages = [...app.matchAll(/path="(\/[^":]*)"/g)].map((match) => match[1]);
+
+  it.each([
+    ['every public page', Footer],
+    ['/carbon8', Carbon8Footer],
+  ])('on %s: each goes somewhere else, to a page that exists', (_where, AnyFooter) => {
+    open('/', <AnyFooter />);
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href') ?? '');
+    expect(hrefs.filter((href, i) => hrefs.indexOf(href) !== i)).toEqual([]);
+    const own = hrefs.filter((href) => href.startsWith('/')).map((href) => href.split('#')[0]);
+    expect(own.filter((path) => !pages.includes(path))).toEqual([]);
+  });
+
+  it('"API reference" is the API reference, not the user docs', () => {
+    open('/', <Footer />);
+    const link = screen.getByRole('link', { name: en.footer.docs.apiReference });
+    expect(link).toHaveAttribute('href', '/api/docs');
   });
 });
 

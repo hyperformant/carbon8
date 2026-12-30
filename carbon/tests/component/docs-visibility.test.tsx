@@ -105,17 +105,28 @@ describe('Footer docs column', () => {
     expect(screen.getByRole('heading', { name: 'footer.docs.title' })).toBeInTheDocument();
   });
 
-  it('drops the whole column — heading included — when user docs are off', () => {
-    // Every link in the default Docs column points at /docs, so filtering the
-    // links alone would leave a bare heading over empty space.
-    setVisibility(false, true);
+  it.each([
+    { on: 'user', links: ['/docs'] },
+    { on: 'api', links: ['/api/docs'] },
+  ])('has only the link to the $on docs when the other ones are off', ({ on, links }) => {
+    setVisibility(on === 'user', on === 'api');
+    const { container } = render(
+      <MemoryRouter>
+        <Footer />
+      </MemoryRouter>
+    );
+    expect(renderedHrefs(container).filter((h) => h.includes('/docs'))).toEqual(links);
+  });
+
+  it('drops the whole column, heading included, when both are off', () => {
+    setVisibility(false, false);
     const { container } = render(
       <MemoryRouter>
         <Footer />
       </MemoryRouter>
     );
     expect(screen.queryByRole('heading', { name: 'footer.docs.title' })).not.toBeInTheDocument();
-    expect(renderedHrefs(container).filter((h) => h.startsWith('/docs'))).toHaveLength(0);
+    expect(renderedHrefs(container).filter((h) => h.includes('/docs'))).toHaveLength(0);
   });
 
   it('leaves non-docs columns untouched', () => {
