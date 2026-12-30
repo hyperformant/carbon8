@@ -15,10 +15,10 @@ carbon8 up
 
 | Surface | URL |
 |---------|-----|
-| App | http://app.localhost (or http://localhost:5173) |
+| App | http://localhost:5173 |
 | API | http://localhost:3000 |
 | API docs | http://localhost:3000/api/docs |
-| Traefik dashboard | http://app.localhost/admin/traefik/dashboard/ |
+| Traefik dashboard | http://localhost:5173/admin/traefik/dashboard/ |
 
 Sign in with the admin email and password you chose during `carbon8 create`.
 
@@ -186,7 +186,7 @@ An environment is bound to the provider it was first deployed with, and `-provid
 | [DEVELOPMENT.md](./DEVELOPMENT.md) | Running the stack locally and iterating on it |
 | [PRODUCTION.md](./PRODUCTION.md) | What changes between local development and a production deployment |
 | [TESTING.md](./TESTING.md) | The test tiers, what each one proves, and how to run them |
-| [k8s/README.md](./k8s/README.md) | Kubernetes manifests, autoscaling, worker bounds, and HA clusters |
+| [k8s/README.md](./k8s/README.md) | Kubernetes manifests: what is there and how to change it |
 | In-app docs at `/docs` | The guides this project ships to its own users (`content/docs/*.mdx`) |
 
 ## Running Multiple Projects

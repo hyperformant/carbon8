@@ -41,7 +41,7 @@ Database backups are written to the S3-compatible object storage of the same pro
 - **OpenSSH** (`ssh`) 7.6 or newer: the deploy sets up your servers over SSH.
 - Your provider's **API token** (see [Choosing a provider](#choosing-a-provider) for the variable each one reads).
 - Your provider's **object storage keys**: backups, uploaded files and carbon8's record of your servers live there. They are an access key and a secret key, named after the provider, like `HETZNER_ACCESS_KEY` and `HETZNER_SECRET_KEY`. Vultr's keys work in one location only, so it also reads `VULTR_STORAGE_REGION` (e.g. `ewr1`). On Scaleway your API key does both jobs: set `SCALEWAY_ACCESS_KEY`, `SCALEWAY_SECRET_KEY` and `SCALEWAY_DEFAULT_PROJECT_ID`.
-- (Optional) A **domain name** with DNS access (Cloudflare, your provider's DNS, or manual DNS records). A first deploy finishes without one, but nobody can sign in to your app until it has a domain. To add it later, run `carbon8 deploy` again. See [DNS Configuration](#dns-configuration).
+- (Optional) A **domain name** with DNS access (Cloudflare, your provider's DNS, or manual DNS records). A first deploy finishes without one, but nobody can open your app until it has a domain. To add it later, run `carbon8 deploy` again. See [DNS Configuration](#dns-configuration).
 - (Optional) **SMTP credentials** for transactional email (auth confirmations, magic links, invitations). See [SMTP Configuration](#smtp-configuration).
 - (Optional) **Stripe API keys** for billing.
 - (Optional) **GitHub CLI** (`gh`), signed in, for [CI/CD](/docs/cli#configure-cicd-subcommand) with GitHub Actions.

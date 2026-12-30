@@ -216,7 +216,7 @@ Only a password sign-in asks for the code. A sign-in link or a social provider s
 
 ### Admin Enforcement
 
-Super admins can require MFA for all users with the **Require MFA** switch in **Admin → Settings**. This sets the `mfa_enabled` key in the `app_settings` table, and reaches every app copy within a minute.
+Super admins can require MFA for all users with the **Require MFA** switch in **Super Admin → Settings**. This sets the `mfa_enabled` key in the `app_settings` table, and reaches every app copy within a minute.
 
 It protects the actions that cost money or cannot be undone, and leaves the rest of the app open: deleting an account or an organization, handing an organization to a new owner, checkout and the billing portal. Each needs a session that passed a second factor. The app asks for a code or a passkey at that moment, and sends a user who has neither to **Settings → Security** to set one up.
 
@@ -259,7 +259,7 @@ A passkey is tied to your site's hostname (from `SITE_URL`), so a fake site cann
 
 ## Impersonation
 
-A super admin can use the app as one of their users, to see exactly what that user sees: **Admin → Users**, then **Sign in as user** on the row. A banner says whose account it is, and **Stop** returns to the admin's own.
+A super admin can use the app as one of their users, to see exactly what that user sees: **Super Admin → Users**, then **Sign in as user** on the row. A banner says whose account it is, and **Stop** returns to the admin's own.
 
 It is for looking into a problem, so it has limits. It ends after one hour and never opens another super admin's account. It cannot change how the user signs in, delete the account or an organization, hand an organization over, or open checkout or the billing portal. The start and the stop are both in the [security events](#security-events-and-alerts).
 
@@ -289,7 +289,7 @@ The account-wide rule is a wait, not a lock: a stranger guessing at someone's em
 - A refused attempt gets `429 Too Many Requests` with code `ACCOUNT_LOCKED` (and a `Retry-After` header), or `PASSWORD_SIGN_IN_DISABLED` once the 100-failure stop is reached. The right password is refused too while it holds.
 - Failed attempts are kept in the `failed_login_attempts` table for 30 days, for unknown emails too, so the answer never reveals whether an account exists.
 - Any new session for the account, and a password reset, clear its failures.
-- Super admins see held accounts in **Admin, Settings** and can unlock them (`admin_unlock_account(email)`).
+- Super admins see held accounts in **Super Admin → Settings** and can unlock them (`admin_unlock_account(email)`).
 
 ## Rate Limits
 

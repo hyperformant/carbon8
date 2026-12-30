@@ -266,7 +266,7 @@ One CLI, three deploy modes, picked per environment. Every mode includes automat
 |-------|----------|
 | [Hetzner Cloud](./docs/deploy-hetzner.md) | Cloud servers and Object Storage, with European (EU data residency) and US regions |
 | [DigitalOcean](./docs/deploy-digitalocean.md) | Droplets and Spaces, with Americas, Europe, and Asia-Pacific regions |
-| [Kubernetes README](./carbon/k8s/README.md) | K8s autoscaling, worker bounds configuration, HA cluster setup |
+| [Kubernetes README](./carbon/k8s/README.md) | What the Kubernetes manifests are and how to change them |
 
 DigitalOcean, Linode, Vultr and Scaleway are fully supported for `compose`, `k8s`, and `k8s-ha` with the same CLI, the same lifecycle, and the same e2e gate as Hetzner. Kubernetes on Linode runs in every region except Newark (us-east) and Atlanta (us-southeast), and on Vultr in every region except Silicon Valley (sjc).
 
