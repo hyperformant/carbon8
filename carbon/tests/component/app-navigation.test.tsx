@@ -352,7 +352,10 @@ describe('the keyboard', () => {
     const sidebar = document.querySelector('[data-slot=sidebar]');
     expect(sidebar).toHaveAttribute('data-state', 'collapsed');
     expect(names(links())).toEqual(['Dashboard', 'Forms', 'Charts']);
-    act(() => screen.getByRole('link', { name: 'Forms' }).focus());
+    // The names leave when the sidebar is narrow. From then on there are tooltips.
+    const forms = screen.getByRole('link', { name: 'Forms' });
+    await waitFor(() => expect(forms.querySelector('.sr-only')).not.toBeNull());
+    act(() => forms.focus());
     expect(
       await screen.findByText('Forms', { selector: '[data-slot=tooltip-content]' })
     ).toBeInTheDocument();
@@ -382,27 +385,21 @@ describe('Floating left', () => {
     expect(named()).toBe(true);
     expect(names(links())).toEqual(['Dashboard', 'Forms', 'Charts']);
     expect(screen.getByText('Pantrykeep')).toBeInTheDocument();
+    expect(document.querySelector('header a[href="/dashboard"] img')).toBeInTheDocument();
     // The same button, so the keyboard stays on it.
     expect(button('Show icons only')).toHaveFocus();
     // The button itself stays an icon.
     expect(within(button('Show icons only')).getByText('Show icons only')).toHaveClass('sr-only');
 
     fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
-    expect(named()).toBe(false);
+    // The names stay until the bar is narrow, so that the rows get narrow with it.
+    expect(button('Show names')).toBeInTheDocument();
+    expect(named()).toBe(true);
+    await waitFor(() => expect(named()).toBe(false));
     fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
+    expect(named()).toBe(true);
     unmount();
     await openApp('/dashboard', { navigation: 'floating-left' });
-    // The logo does the same, and does not leave the page.
-    const wide = await screen.findByRole('button', { name: /: Show icons only$/ });
-    const place = wide.className;
-    await userEvent.click(wide);
-    expect(named()).toBe(false);
-    // Placed the same way in both, so it does not move while the bar changes its width.
-    expect(button(/: Show names$/).className).toBe(place);
-    await userEvent.click(button(/: Show names$/));
-    expect(named()).toBe(true);
-    expect(button(/: Show icons only$/)).toHaveFocus();
-    expect(location()).toBe('at:/dashboard');
     expect(await screen.findByRole('button', { name: 'Show icons only' })).toBeInTheDocument();
   });
 

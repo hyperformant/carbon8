@@ -18,6 +18,10 @@ export function besideBar(side: 'top' | 'right' | 'bottom', bar: number): Beside
   };
 }
 
+/** For a bar that gets narrow: the names, which are still on the page, fade out and are cut off. */
+export const NAMES_LEAVE =
+  '[&_:is(a,button)]:overflow-hidden [&_:is(a,button)>*:not(:first-child)]:opacity-0 [&_:is(a,button)>*:not(:first-child)]:transition-opacity [&_:is(a,button)>*:not(:first-child)]:duration-100';
+
 /**
  * For a bar or a menu on a phone. Larger text makes the spaces and the icons larger too,
  * and there is no room for that: from 360px on they grow with the window at most.
@@ -102,8 +106,6 @@ interface LogoLinkProps extends Beside {
   icon?: boolean;
   /** On `panel-contrast`, which is light in the dark theme and dark in the light one. */
   onContrast?: boolean;
-  /** In a bar that shows and hides its names: the logo does that, and is no link. */
-  toggle?: { name: string; onToggle: () => void };
   className?: string;
 }
 
@@ -111,35 +113,20 @@ interface LogoLinkProps extends Beside {
 export function LogoLink({
   icon = false,
   onContrast = false,
-  toggle,
   className,
   ...beside
 }: LogoLinkProps) {
   const dark = useTheme().resolvedTheme === 'dark';
-  const look = cn('relative flex shrink-0 items-center gap-2 rounded-sm', className);
-  const logo = (
-    <>
-      <Logo size="sm" />
-      {!icon && <WordmarkText size="sm" forceTheme={dark === onContrast ? 'light' : 'dark'} />}
-    </>
-  );
-
   return (
-    <IconName name={toggle?.name ?? PROJECT_DISPLAY_NAME} disabled={!icon} {...beside}>
-      {toggle ? (
-        <button
-          type="button"
-          aria-label={`${PROJECT_DISPLAY_NAME}: ${toggle.name}`}
-          onClick={toggle.onToggle}
-          className={cn(look, 'cursor-pointer')}
-        >
-          {logo}
-        </button>
-      ) : (
-        <Link to="/dashboard" aria-label={icon ? PROJECT_DISPLAY_NAME : undefined} className={look}>
-          {logo}
-        </Link>
-      )}
+    <IconName name={PROJECT_DISPLAY_NAME} disabled={!icon} {...beside}>
+      <Link
+        to="/dashboard"
+        aria-label={icon ? PROJECT_DISPLAY_NAME : undefined}
+        className={cn('relative flex shrink-0 items-center gap-2 rounded-sm', className)}
+      >
+        <Logo size="sm" />
+        {!icon && <WordmarkText size="sm" forceTheme={dark === onContrast ? 'light' : 'dark'} />}
+      </Link>
     </IconName>
   );
 }

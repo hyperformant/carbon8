@@ -12,6 +12,7 @@ import {
   closeOnLink,
   IconName,
   LogoLink,
+  NAMES_LEAVE,
   NavigationLink,
   PHONE_COLUMNS,
   PHONE_SPACING,
@@ -41,31 +42,44 @@ const AT: Record<Place, string> = {
 
 const PHONE_CORNERS = 'rounded-[calc(var(--radius)*2.4)]';
 
+interface Props extends NavigationProps {
+  place: Place;
+  /** The bar is wide, or on its way there. */
+  expanded?: boolean;
+  /** The names are on the page: also while the bar gets narrow. */
+  names?: boolean;
+  onToggle?: () => void;
+}
+
 /** The look of a bar's parts. With more than 7 links, 4 on a phone, they are closer together. */
-function lookOf(place: Place, links: number, expanded: boolean) {
+function lookOf(place: Place, links: number, expanded: boolean, names: boolean) {
   if (place === 'left') {
     const many = links > 7;
-    // Everything is placed from the left edge, with and without names: centered, the icons
-    // would move while the bar changes its width.
-    const row = (icon: string, names: string) =>
-      expanded ? cn('w-full justify-start gap-3 pr-3', names) : cn('self-start', icon);
+    // Every row is placed from the left edge and as wide as the bar allows, with and without
+    // names, so it changes its width with the bar and its icon stays where it is.
+    const row = (narrow: string, wide: string) =>
+      cn(
+        'justify-start gap-3 self-start pr-2.5 transition-[width,margin,padding,color,background-color,border-color] duration-200 ease-out',
+        expanded ? cn('w-full', wide) : narrow
+      );
+    const button = row('ml-0.75 w-[calc(100%-0.375rem)] pl-2.5', 'pl-3.25');
     return {
       // In a low window, a phone on its side, everything is closer together.
-      bar: 'h-full flex-col rounded-3xl px-3 pt-5 pb-4.5 [@media(max-height:32rem)]:py-3',
+      bar: cn(
+        'h-full flex-col rounded-3xl px-3 pt-5 pb-4.5 [@media(max-height:32rem)]:py-3',
+        names && !expanded && NAMES_LEAVE
+      ),
       logo: 'tap-area ml-2.5 max-w-[calc(100%-0.625rem)] self-start [&_img:first-child]:h-8',
-      switcher: cn(
-        'tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5',
-        row('ml-0.75', 'pl-3.25')
-      ),
-      back: cn(
-        'tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5',
-        row('ml-0.75', 'pl-3.25')
-      ),
+      switcher: cn('tap-area mt-4.5 h-10.5 [@media(max-height:32rem)]:mt-2.5', button),
+      back: cn('tap-area mt-4.5 h-10.5 [@media(max-height:32rem)]:mt-2.5', button),
       nav: 'min-h-0 w-full',
       list: cn('h-full flex-col items-stretch justify-center', many ? 'gap-0.5' : 'gap-2'),
       link: many
-        ? cn('tap-area size-10.75 [&_svg]:size-4.75', row('ml-0.5', 'pl-3.25'))
-        : cn('size-12 [&_svg]:size-5.25', row('', 'pl-3')),
+        ? cn(
+            'tap-area h-10.75 [&_svg]:size-4.75',
+            row('ml-0.5 w-[calc(100%-0.3125rem)] pl-2.75', 'pl-3.25')
+          )
+        : cn('h-12 [&_svg]:size-5.25', row('w-full pl-3', 'pl-3')),
       // As high as a link, and as far from the profile row (which begins 6px above the picture)
       // as the links are from each other. A low window needs that room for links.
       toggle: cn(
@@ -77,7 +91,7 @@ function lookOf(place: Place, links: number, expanded: boolean) {
       profile: cn(
         'tap-area',
         // Higher than the picture, for the hover color, but it takes no more room.
-        expanded
+        names
           ? '-my-1.5 h-11.5 w-full gap-2.5 rounded-full pr-2.5 pl-1.75 [&_[data-slot=avatar]]:size-8.5'
           : 'ml-1.75 self-start'
       ),
@@ -133,8 +147,9 @@ export function FloatingBar({
   switcher,
   account,
   expanded = false,
+  names = expanded,
   onToggle,
-}: NavigationProps & { place: Place; expanded?: boolean; onToggle?: () => void }) {
+}: Props) {
   const { t } = useTranslation();
   const [menu, setMenu] = useState<'more' | 'organizations' | 'account' | null>(null);
   const { key } = useLocation();
@@ -147,8 +162,8 @@ export function FloatingBar({
   const onPhone = place === 'phone-top' || place === 'phone-bottom';
   const count = onPhone && links.length > 4 ? Math.min(fits, 3) : fits;
   const rest = links.slice(count);
-  const look = lookOf(place, links.length, expanded);
-  const show = expanded ? 'both' : 'icon';
+  const look = lookOf(place, links.length, expanded, names);
+  const show = names ? 'both' : 'icon';
   const toggleName = t(expanded ? 'navigation.collapse' : 'navigation.expand');
   const icon = 'shrink-0 justify-center rounded-full';
   const control = (name: typeof menu) => ({
@@ -159,19 +174,13 @@ export function FloatingBar({
   /** The parts of the bar. They are on the page twice while a phone's More is open. */
   const parts = (moreButton: ReactElement, last: ReactElement, ref?: Ref<HTMLUListElement>) => (
     <>
-      <LogoLink
-        icon={!expanded}
-        onContrast
-        toggle={onToggle && { name: toggleName, onToggle }}
-        {...look.beside}
-        className={look.logo}
-      />
+      <LogoLink icon={!names} onContrast {...look.beside} className={look.logo} />
       {switcher ? (
         <OrganizationSwitcher
           {...switcher}
           {...look.beside}
           {...(ref && control('organizations'))}
-          icon={!expanded}
+          icon={!names}
           className={cn(
             'shrink-0 rounded-[calc(var(--radius)*1.3)] border-border-strong [&_svg]:size-4.75',
             look.switcher
@@ -227,7 +236,7 @@ export function FloatingBar({
       {...account}
       {...look.beside}
       {...control('account')}
-      icon={!expanded}
+      icon={!names}
       cross={onPhone && menu ? () => setMenu(null) : undefined}
       align="end"
       className={cn('size-8.5 shrink-0 rounded-full', look.profile)}
