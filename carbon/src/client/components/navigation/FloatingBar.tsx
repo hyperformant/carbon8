@@ -70,8 +70,9 @@ function lookOf(place: Place, links: number, expanded: boolean) {
       toggle: cn('tap-area size-9 [&_svg]:size-4.75 [&_svg]:shrink-0', row('ml-1.5', 'pl-3.25')),
       profile: cn(
         'tap-area',
+        // Higher than the picture, for the hover color, but it takes no more room.
         expanded
-          ? 'h-8.5 w-full gap-2.5 rounded-full pr-2 pl-1.75 [&_[data-slot=avatar]]:size-8.5'
+          ? '-my-1.5 h-11.5 w-full gap-2.5 rounded-full pr-2.5 pl-1.75 [&_[data-slot=avatar]]:size-8.5'
           : 'ml-1.75 self-start'
       ),
       beside: besideBar('right', expanded ? 240 : 72),
