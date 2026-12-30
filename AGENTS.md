@@ -214,9 +214,11 @@ When each one leaves something alone, and why: [docs/internals.md](./docs/intern
 
 ## Pull requests
 
+**Small visual changes: look first, then the pull request.** `pnpm dev` runs from the main checkout and shows an edit there within seconds. So edit in that checkout, on a branch, never in a worktree, and leave the change uncommitted while the person looks at it. Collect the whole round of changes. When they are happy, run the tests, commit and open one pull request.
+
 CI is the full gate. How a change lands:
 
-1. Run only the tests your change touches (`pnpm exec vitest run --project unit <path>`). The push hook runs lint and the unit tests related to your changes; CI runs everything.
+1. Run only the tests your change touches (`pnpm exec vitest run --project unit <path>`). The push hook runs lint, the unit tests related to your changes and, for a change in `carbon/`, the template's lint, types, unit and component tests; CI runs everything.
 2. Finish the review rounds on the local branch, then push once. Every push starts a full CI round. Measured 2026-12-01: pull requests pushed once merged in 7 to 12 minutes; those pushed 4 to 6 times took 57 to 118.
 3. Open the pull request and run `gh pr merge <n> --auto --squash` right away. GitHub merges it when the required checks pass.
 4. Do not wait for it, and do not merge pull requests one at a time. A branch need not be up to date with main; update it only on a conflict.

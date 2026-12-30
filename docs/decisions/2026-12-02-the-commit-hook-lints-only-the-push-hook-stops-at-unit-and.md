@@ -2,7 +2,10 @@
 
 **Replaced in part by** [2026-12-23](2026-12-23-pull-requests-merge-themselves-on-sharded-ci.md):
 the push hook runs related unit tests only, runs on main cancel, and
-`engines-min` runs nightly instead of on pushes to main.
+`engines-min` runs nightly instead of on pushes to main. Since 2026-12-30 the
+push hook also runs the template's lint, types, unit and component tests when
+`carbon/` changed: that takes about 15 s, and before it a template change was
+first tested in CI.
 
 The pre-commit hook runs `pnpm lint` and nothing else; the pre-push hook runs
 lint and the unit tier, and the integration tier is left to CI's required

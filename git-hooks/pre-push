@@ -4,7 +4,9 @@
 #
 # Runs lint + the unit tests that import a file changed since origin/main.
 # A census test reads files from disk instead of importing them, so it is not
-# selected here. CI runs every unit and integration test as required checks;
+# selected here. A change in carbon/ also runs the template's own lint, types,
+# unit and component tests (about 15 s), which nothing above looks at.
+# CI runs every unit and integration test as required checks;
 # `pnpm test:prepush` runs them all locally.
 #
 # To skip: git push --no-verify
@@ -35,6 +37,17 @@ echo ""
 
 pnpm lint || exit 1
 pnpm exec vitest run --project unit --changed origin/main --passWithNoTests || exit 1
+
+if ! git diff --quiet origin/main...HEAD -- carbon; then
+  if [ -d carbon/node_modules ]; then
+    # In a linked worktree git sets GIT_DIR for its hooks, which breaks git calls from a subfolder.
+    (unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+      cd carbon && npm run -s lint && npm run -s typecheck &&
+        npx vitest run --project unit --project component) || exit 1
+  else
+    echo "Template checks skipped: run npm ci in carbon/ to have them here. CI runs them."
+  fi
+fi
 
 echo ""
 echo "All pre-push checks passed."
