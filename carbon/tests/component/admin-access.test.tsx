@@ -38,11 +38,11 @@ it('sends someone who is not a super admin to the dashboard, before a page asks 
 });
 
 it('shows a super admin without a second factor where to set one up, and asks for no admin data', async () => {
-  await openPage('/admin/jobs', 'super_admin', false);
+  await openPage('/admin/jobs?page=2', 'super_admin', false);
   expect(await screen.findByRole('heading', { name: /needs two-factor/ })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Set up two-factor' })).toHaveAttribute(
     'href',
-    '/settings/security'
+    '/settings/security?redirect=%2Fadmin%2Fjobs%3Fpage%3D2'
   );
   expect(screen.getByTestId('location')).toHaveTextContent('at:/admin/jobs');
   expect(

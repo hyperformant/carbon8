@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { AuthCardLayout, AuthLinkButton } from '@/components/auth/AuthCardLayout';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { PageSpinner } from '@/components/PageSpinner';
@@ -13,6 +13,7 @@ import { passkeysSupported } from '@/lib/passkeys';
  */
 export function TwoFactorGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const { pathname, search } = useLocation();
   const { hasMfaEnabled, isAal2, passkeys } = useAuth();
   const [hasPasskey, setHasPasskey] = useState<boolean | null>(null);
   const known = hasMfaEnabled || isAal2;
@@ -34,7 +35,11 @@ export function TwoFactorGate({ children }: { children: ReactNode }) {
       title={t('admin.twoFactorGate.title')}
       description={t('admin.twoFactorGate.description')}
     >
-      <AuthLinkButton to="/settings/security">{t('admin.twoFactorGate.setUp')}</AuthLinkButton>
+      <AuthLinkButton
+        to={`/settings/security?redirect=${encodeURIComponent(`${pathname}${search}`)}`}
+      >
+        {t('admin.twoFactorGate.setUp')}
+      </AuthLinkButton>
       <p className="text-center text-sm">
         <Link to="/dashboard" className="relative tap-area">
           {t('admin.twoFactorGate.back')}

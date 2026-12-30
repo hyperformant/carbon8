@@ -19,7 +19,7 @@ import { authErrorKey } from '@/lib/auth-errors';
 import { passkeysSupported } from '@/lib/passkeys';
 
 /** Settings, Security: list the account's passkeys, add a named one, remove one. */
-export function PasskeySettings() {
+export function PasskeySettings({ onAdded }: { onAdded?: () => void }) {
   const { t } = useTranslation();
   const { passkeys } = useAuth();
   const [keys, setKeys] = useState<PasskeyInfo[] | null>(null);
@@ -54,6 +54,7 @@ export function PasskeySettings() {
     run('security.passkeys.addFailed', async () => {
       await passkeys.add(name.trim());
       setName('');
+      onAdded?.();
     });
 
   return (

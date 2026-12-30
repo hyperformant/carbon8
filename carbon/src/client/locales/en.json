@@ -518,7 +518,7 @@
   "admin": {
     "twoFactorGate": {
       "title": "Super Admin needs two-factor",
-      "description": "These pages can change everything in your app, so a password alone is not enough. Set up an authenticator app or a passkey once, then come back.",
+      "description": "These pages can change everything in your app, so a password alone is not enough. Set up an authenticator app or a passkey once, and you come right back here.",
       "setUp": "Set up two-factor",
       "back": "Back to the dashboard"
     },
