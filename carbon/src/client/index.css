@@ -617,6 +617,11 @@ html:not(.dark) .panel-contrast,
     text-underline-offset: 2px;
   }
 
+  /* A link to a heading leaves the room above it that it has in the text. */
+  :where(h1, h2, h3, h4, h5, h6) {
+    scroll-margin-top: 3rem;
+  }
+
   /* Heading autolinks (rehype-autolink-headings) */
   :where(h1, h2, h3, h4, h5, h6) :where(a) {
     color: inherit;
