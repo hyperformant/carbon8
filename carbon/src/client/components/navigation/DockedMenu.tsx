@@ -124,11 +124,14 @@ export function DockedMenu({
           {...account}
           icon={collapsed}
           side={collapsed ? 'right' : 'top'}
-          className={
+          className={cn(
+            // Without names the picture is as large as a link. It grows while the menu gets narrow.
+            '[&_[data-slot=avatar]]:transition-[width,height] [&_[data-slot=avatar]]:duration-200 [&_[data-slot=avatar]]:ease-out',
             collapsed
-              ? 'tap-area my-1.5 size-8 rounded-full p-1'
-              : 'min-h-11 gap-2 pr-2 pl-1 pointer-coarse:gap-3.5 pointer-coarse:pl-2.5'
-          }
+              ? 'tap-area my-1.5 size-8 rounded-full [&_[data-slot=avatar]]:size-8'
+              : 'min-h-11 gap-2 pr-2 pl-1 transition-[padding,color,background-color] duration-200 ease-out pointer-coarse:gap-3.5 pointer-coarse:pl-2.5',
+            leaving && 'pl-0 [&_[data-slot=avatar]]:size-8'
+          )}
         />
       </SidebarFooter>
     </>

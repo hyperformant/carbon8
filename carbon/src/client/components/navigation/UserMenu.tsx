@@ -33,11 +33,16 @@ export interface UserMenuProps {
 }
 
 /**
- * The button that closes an open menu of a phone's floating bar. It lies on the profile
- * icon and is larger, but takes the same room, so nothing in the bar moves.
+ * The place of the profile icon in a phone's floating bar. It is as large as the
+ * organization button. On a narrow phone it takes less room than that, so that the links fit.
  */
-export const CROSS =
-  'relative -m-1.5 flex size-11.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-strong [&_svg]:size-5.25';
+export const PHONE_PROFILE = 'tap-area size-10 max-[24rem]:-m-0.75';
+
+/** The button that closes an open menu of that bar. It lies exactly on the profile icon. */
+export const CROSS = cn(
+  PHONE_PROFILE,
+  'relative flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-strong [&_svg]:size-5.25'
+);
 
 interface Props extends UserMenuProps, MenuButtonProps {
   /** Closes the open menu of the bar. Shows the cross in place of the profile icon. */

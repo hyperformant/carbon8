@@ -18,7 +18,7 @@ import {
   PHONE_SPACING,
 } from './NavigationLink';
 import { OrganizationSwitcher } from './OrganizationSwitcher';
-import { CROSS, UserMenu } from './UserMenu';
+import { CROSS, PHONE_PROFILE, UserMenu } from './UserMenu';
 import { HIDDEN_ITEM, useFittingLinks } from './use-fitting-links';
 
 /** Where the bar is. On a phone, Floating left is at the bottom. */
@@ -66,7 +66,7 @@ function lookOf(place: Place, links: number, expanded: boolean, names: boolean) 
     return {
       // In a low window, a phone on its side, everything is closer together.
       bar: cn(
-        'h-full flex-col rounded-3xl px-3 pt-5 pb-4.5 [@media(max-height:32rem)]:py-3',
+        'h-full flex-col rounded-3xl px-3 pt-5 pb-3.75 [@media(max-height:32rem)]:py-3',
         names && !expanded && NAMES_LEAVE
       ),
       logo: 'tap-area ml-2.5 max-w-[calc(100%-0.625rem)] self-start [&_img:first-child]:h-8',
@@ -80,20 +80,22 @@ function lookOf(place: Place, links: number, expanded: boolean, names: boolean) 
             row('ml-0.5 w-[calc(100%-0.3125rem)] pl-2.75', 'pl-3.25')
           )
         : cn('h-12 [&_svg]:size-5.25', row('w-full pl-3', 'pl-3')),
-      // As high as a link, and as far from the profile row (which begins 6px above the picture)
-      // as the links are from each other. A low window needs that room for links.
+      // As high as a link, and as far from the profile icon as the links are from each other.
+      // A low window needs that room for links.
       toggle: cn(
         'self-start [@media(max-height:32rem)]:mb-1.5 [@media(max-height:32rem)]:ml-1.5 [@media(max-height:32rem)]:size-9',
         many
-          ? 'tap-area mb-2 ml-[0.15625rem] size-10.75 [&_svg]:size-4.75'
-          : 'mb-3.5 size-12 [&_svg]:size-5.25'
+          ? 'tap-area mb-0.5 ml-[0.15625rem] size-10.75 [&_svg]:size-4.75'
+          : 'mb-2 size-12 [&_svg]:size-5.25'
       ),
       profile: cn(
-        'tap-area',
-        // Higher than the picture, for the hover color, but it takes no more room.
-        names
-          ? '-my-1.5 h-11.5 w-full gap-2.5 rounded-full pr-2.5 pl-1.75 [&_[data-slot=avatar]]:size-8.5'
-          : 'ml-1.75 self-start'
+        // As large as the organization button. With names the picture is smaller, around the same
+        // center, and it grows while the bar gets narrow.
+        'tap-area h-10.5 self-start transition-[width,margin,padding,color,background-color] duration-200 ease-out [@media(max-height:32rem)]:h-9 [&_[data-slot=avatar]]:transition-[width,height] [&_[data-slot=avatar]]:duration-200 [&_[data-slot=avatar]]:ease-out',
+        names && 'gap-2.5',
+        expanded
+          ? 'w-full pr-2.5 pl-2.25 [&_[data-slot=avatar]]:size-7.5 [@media(max-height:32rem)]:pl-2.5 [@media(max-height:32rem)]:[&_[data-slot=avatar]]:size-7'
+          : 'ml-0.75 w-10.5 px-0 [&_[data-slot=avatar]]:size-10.5 [@media(max-height:32rem)]:ml-1.5 [@media(max-height:32rem)]:w-9 [@media(max-height:32rem)]:[&_[data-slot=avatar]]:size-9'
       ),
       beside: besideBar('right', expanded ? 240 : 72),
     };
@@ -106,14 +108,14 @@ function lookOf(place: Place, links: number, expanded: boolean, names: boolean) 
       switcher: 'tap-area size-10.5',
       back: 'tap-area size-10.5',
       toggle: undefined,
-      nav: 'min-w-0 pr-12.5',
+      nav: 'min-w-0 pr-10.5',
       list: cn('justify-center', many ? 'gap-0.5' : 'gap-2'),
       link: many ? 'size-11.5 [&_svg]:size-5' : 'size-12 [&_svg]:size-5.25',
-      profile: 'tap-area',
+      profile: 'tap-area size-10.5',
       beside: besideBar('bottom', 64),
     };
   }
-  const margin = links > 4 ? 'ml-1.75' : 'ml-4.75';
+  const margin = links > 4 ? 'ml-1.75' : 'ml-4.75 max-[24rem]:ml-1.75';
   return {
     bar: cn(PHONE_SPACING, 'h-17 px-3.25', PHONE_CORNERS),
     // The areas for a finger on the logo and the profile icon grow away from the next one.
@@ -122,12 +124,13 @@ function lookOf(place: Place, links: number, expanded: boolean, names: boolean) 
     switcher: cn('tap-area z-1 size-10', margin),
     back: cn('h-11.5 w-11', margin),
     toggle: undefined,
-    nav: 'min-w-0',
-    // Below 383px the last one keeps clear of the cross, which is larger than the profile icon.
-    list: 'justify-evenly *:last:mr-[max(0px,(383px-100vw)/4)]',
+    // With room to spare, the links are in the middle of the bar and not of what is left of it.
+    // On a narrow phone they keep clear of the profile icon, which takes less room than it is large.
+    nav: 'min-w-0 max-[24rem]:mr-0.75 min-[30rem]:pr-11',
+    // The width keeps the links in a group, 8px apart.
+    list: cn('mx-auto justify-evenly', links > 3 ? 'max-w-56' : 'max-w-42.5'),
     link: 'size-11.5 [&_svg]:size-5.25',
-    profile:
-      'pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.25 pointer-coarse:after:-right-2.5 pointer-coarse:after:left-0',
+    profile: PHONE_PROFILE,
     beside: besideBar(place === 'phone-top' ? 'bottom' : 'top', 68),
   };
 }
@@ -239,7 +242,7 @@ export function FloatingBar({
       icon={!names}
       cross={onPhone && menu ? () => setMenu(null) : undefined}
       align="end"
-      className={cn('size-8.5 shrink-0 rounded-full', look.profile)}
+      className={cn('shrink-0 rounded-full', look.profile)}
     />
   );
 

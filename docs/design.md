@@ -91,6 +91,7 @@ The owner picks one of four positions on the Theme page. The same links are in e
 - An icon without its name shows it on hover and on focus, and says it to a screen reader.
 - A page that scrolls behind a floating bar at the top or the bottom ends 14 px from it. That is also the bar's distance from the edge of the window.
 - On a phone a floating bar is as wide as the cards. In a wide window it is wider, and the logo and the profile icon line up with the edges of the page's content.
+- In a floating bar the profile circle is as large as the organization button, and on a phone the links stay together in a group.
 - On a phone, More makes a floating bar grow. The cross that closes an open menu lies on the profile icon, so nothing else in the bar moves.
 - The bars about the whole app are above the navigation and push it down. Each is a `StripRow`, so their icons, texts and buttons line up. Someone else's account is `panel-contrast`, black or white. A notification has the color of a menu, and only its icon has the status color.
 
