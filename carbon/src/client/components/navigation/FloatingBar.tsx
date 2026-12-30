@@ -24,19 +24,19 @@ import { HIDDEN_ITEM, useFittingLinks } from './use-fitting-links';
 type Place = 'left' | 'top' | 'phone-top' | 'phone-bottom';
 
 /**
- * A bar at the top or the bottom floats in a band of 8px in the page's color, with a
- * strip of 46px from there to the edge of the window. So the page that scrolls behind
- * it never shows between the bar and that edge.
+ * A bar at the top or the bottom lies in a band in the page's color, which hides the page
+ * that scrolls behind it: 14px above the bar and 14px below it. On a phone the bar is as
+ * wide as the page's cards. In a wide window it is wider, and the logo and the profile
+ * icon line up with the edges of the cards.
  */
-const BAND =
-  'right-[calc(0.375rem+var(--safe-x))] left-[calc(0.375rem+var(--safe-x))] rounded-[calc(var(--radius)*3)] bg-background p-2 before:fixed before:inset-x-0 before:-z-1 before:bg-background';
-const BAND_TOP = `${BAND} top-[calc(var(--top-strip-h)+0.375rem)] before:top-(--top-strip-h) before:h-11.5`;
+const BAND = 'inset-x-0 bg-background px-[calc(var(--side)+var(--safe-x))] py-3.5';
+const BAND_TOP = `${BAND} top-(--top-strip-h) rounded-b-[calc(var(--radius)*3.6)]`;
 
 const AT: Record<Place, string> = {
   left: 'top-[calc(var(--top-strip-h)+0.875rem)] bottom-3.5 left-[calc(0.875rem+var(--safe-x))] w-18',
-  top: BAND_TOP,
-  'phone-top': BAND_TOP,
-  'phone-bottom': `${BAND} bottom-[calc(0.375rem+env(safe-area-inset-bottom))] before:bottom-0 before:h-[calc(2.875rem+env(safe-area-inset-bottom))]`,
+  top: `${BAND_TOP} [--side:0.875rem]`,
+  'phone-top': `${BAND_TOP} [--side:1rem]`,
+  'phone-bottom': `${BAND} bottom-0 rounded-t-[calc(var(--radius)*3.6)] pb-[calc(0.875rem+env(safe-area-inset-bottom))] [--side:1rem]`,
 };
 
 const PHONE_CORNERS = 'rounded-[calc(var(--radius)*2.4)]';
@@ -75,7 +75,7 @@ function lookOf(place: Place, links: number) {
   }
   const margin = links > 4 ? 'ml-1.75' : 'ml-4.75';
   return {
-    bar: cn(PHONE_SPACING, 'h-17 px-3.75', PHONE_CORNERS),
+    bar: cn(PHONE_SPACING, 'h-17 px-3.25', PHONE_CORNERS),
     // The areas for a finger on the logo and the profile icon grow away from the next one.
     logo: '[&_img]:h-7.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2 pointer-coarse:after:right-0 pointer-coarse:after:-left-4.5',
     // Above the row of links, whose empty start would cover a part of its area.
@@ -246,7 +246,7 @@ export function FloatingBar({
         initialFocus={() => more.current?.querySelector('a')}
         onClick={closeOnLink(() => setMenu(null))}
         className={cn(
-          'panel-contrast right-[calc(0.875rem+var(--safe-x))] left-[calc(0.875rem+var(--safe-x))] max-h-[calc(100dvh-var(--top-strip-h)-1.75rem)]',
+          'panel-contrast right-[calc(1rem+var(--safe-x))] left-[calc(1rem+var(--safe-x))] max-h-[calc(100dvh-var(--top-strip-h)-1.75rem)]',
           PHONE_CORNERS,
           atBottom
             ? 'bottom-[calc(0.875rem+env(safe-area-inset-bottom))]'

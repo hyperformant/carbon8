@@ -17,11 +17,12 @@ import {
 import { cn } from '@/lib/utils';
 import { StripRow } from './StripRow';
 
-const LOOKS: Record<NotificationType, { icon: TablerIcon; className: string }> = {
-  error: { icon: AlertCircle, className: 'bg-destructive-fill text-destructive-fill-foreground' },
-  warning: { icon: AlertTriangle, className: 'bg-warning-fill text-warning-fill-foreground' },
-  success: { icon: CheckCircle2, className: 'bg-success-fill text-success-fill-foreground' },
-  info: { icon: Info, className: 'bg-button text-button-foreground' },
+/** Only the icon has the color. A whole bar of it across every page is too loud. */
+const LOOKS: Record<NotificationType, { icon: TablerIcon; iconColor: string }> = {
+  error: { icon: AlertCircle, iconColor: 'text-destructive' },
+  warning: { icon: AlertTriangle, iconColor: 'text-warning' },
+  success: { icon: CheckCircle2, iconColor: 'text-success' },
+  info: { icon: Info, iconColor: 'text-info' },
 };
 
 interface RowProps {
@@ -35,12 +36,12 @@ interface RowProps {
 function Row({ notification, onDismiss, open = false, children }: RowProps) {
   const { t } = useTranslation();
   const { id, title, message, type, action, dismissible } = notification;
-  const { icon, className } = LOOKS[type] ?? LOOKS.info;
+  const look = LOOKS[type] ?? LOOKS.info;
 
   return (
     <StripRow
-      icon={icon}
-      className={className}
+      {...look}
+      className="bg-popover text-popover-foreground"
       buttons={
         <>
           {action && (
@@ -70,7 +71,11 @@ function Row({ notification, onDismiss, open = false, children }: RowProps) {
       {/* With less room than this, the buttons are below the text. */}
       <p className={cn('min-w-0 flex-1 basis-48', !open && 'line-clamp-3')}>
         <span className="font-medium">{title}</span>
-        {message && <span className={cn(!open && 'max-sm:sr-only')}> - {message}</span>}
+        {message && (
+          <span className={cn('text-muted-foreground', !open && 'max-sm:sr-only')}>
+            {` - ${message}`}
+          </span>
+        )}
       </p>
     </StripRow>
   );
@@ -91,7 +96,7 @@ export function NotificationBar() {
     // below keeps its room, "Viewing as" above it does too, and one notification always shows.
     <div
       data-lenis-prevent
-      className="filled-bar max-h-[max(4rem,min(70svh,calc(100svh-var(--rest))))] overflow-y-auto [--rest:15rem] not-first:[--rest:18.5rem]"
+      className="max-h-[max(4rem,min(70svh,calc(100svh-var(--rest))))] overflow-y-auto [--rest:15rem] not-first:[--rest:18.5rem]"
     >
       <Row notification={latest} onDismiss={dismissNotification} open={isOpen}>
         {others.length > 0 && (

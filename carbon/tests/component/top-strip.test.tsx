@@ -7,6 +7,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router';
+import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotificationBar } from '@/components/NotificationDrawer';
 import {
@@ -14,10 +15,11 @@ import {
   NotificationProvider,
   type NotificationType,
 } from '@/hooks/useNotifications';
-import { renderApp, signedIn } from './_auth-harness';
-import { openApp, reset, resized, server } from './_navigation-harness';
+import { renderApp, signedIn, signedOut } from './_auth-harness';
+import { answer, openApp, requests, reset, resized, server } from './_navigation-harness';
 
 vi.mock('@/lib/auth-client', async () => (await import('./_auth-harness')).authClientModule);
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
 const notification = (id: string, type: NotificationType = 'info', title = `Title ${id}`) => ({
   id,
@@ -68,28 +70,65 @@ describe('the bars at the top', () => {
 });
 
 describe('the notifications', () => {
-  /** The bar on its own, with these notifications. */
+  /** The bar on its own. */
+  const bar = () =>
+    renderApp('/dashboard', <Route path="*" element={<NotificationBar />} />, (app) => (
+      <NotificationProvider>{app}</NotificationProvider>
+    ));
   const openBar = (...notifications: Partial<Notification>[]) => {
     server.notifications = notifications;
     signedIn();
-    return renderApp('/dashboard', <Route path="*" element={<NotificationBar />} />, (app) => (
-      <NotificationProvider>{app}</NotificationProvider>
-    ));
+    return bar();
   };
 
   it.each<[NotificationType, string]>([
-    ['error', 'destructive-fill'],
-    ['warning', 'warning-fill'],
-    ['success', 'success-fill'],
-    ['info', 'button'],
-  ])(
-    '%s: the color of the bar is %s, with the text color that belongs to it',
-    async (type, color) => {
-      await openBar(notification('1', type));
-      const bar = (await screen.findByText('Title 1')).closest('div');
-      expect(bar).toHaveClass(`bg-${color}`, `text-${color}-foreground`);
-    }
-  );
+    ['error', 'text-destructive'],
+    ['warning', 'text-warning'],
+    ['success', 'text-success'],
+    ['info', 'text-info'],
+  ])('%s: the icon is %s, the bar has the color of a menu', async (type, color) => {
+    await openBar(notification('1', type));
+    const row = (await screen.findByText('Title 1')).closest('div');
+    expect(row).toHaveClass('bg-popover', 'text-popover-foreground');
+    expect(row?.querySelector('svg')).toHaveClass(color);
+  });
+
+  it('a visitor closes one too, and this browser remembers it', async () => {
+    server.notifications = [notification('1'), notification('2')];
+    signedOut();
+    const { unmount } = await bar();
+    await userEvent.click(await screen.findByRole('button', { name: 'Dismiss: Title 1' }));
+    await waitFor(() => expect(screen.queryByText('Title 1')).toBeNull());
+    // The server would refuse: it has no account to save this in.
+    expect(requests.filter((request) => request.startsWith('POST'))).toEqual([]);
+
+    unmount();
+    await bar();
+    expect(await screen.findByText('Title 2')).toBeInTheDocument();
+    expect(screen.queryByText('Title 1')).toBeNull();
+  });
+
+  it('shows them to a visitor whose browser blocks storage', async () => {
+    server.notifications = [notification('1')];
+    signedOut();
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    await bar();
+    expect(await screen.findByText('Title 1')).toBeInTheDocument();
+  });
+
+  it('one that the server does not close stays, and a message says so', async () => {
+    answer.set('/api/v1/notifications/1/dismiss', () => Response.json({}, { status: 500 }));
+    await openBar(notification('1'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Dismiss: Title 1' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'The notification could not be closed. Please try again.'
+      )
+    );
+    expect(screen.getByText('Title 1')).toBeInTheDocument();
+  });
 
   it('shows the latest one, and the others under "+2 more"', async () => {
     await openBar(notification('1'), notification('2'), notification('3'));

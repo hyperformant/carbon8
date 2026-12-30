@@ -30,18 +30,18 @@ vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'dark', setThe
 
 const ADMIN = [
   'Overview',
-  'Organizations',
   'Users',
-  'Security Events',
-  'Notifications',
-  'Logs',
-  'Theme',
-  'Jobs',
-  'AI Visibility',
+  'Organizations',
   'Contact',
   'Newsletter',
-  'Settings',
+  'Notifications',
+  'AI Visibility',
+  'Security Events',
+  'Jobs',
+  'Logs',
   'Traefik',
+  'Theme',
+  'Settings',
 ];
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 /** One of the links to choose from now. */
@@ -316,7 +316,9 @@ describe('who sees and asks for what', () => {
 
     await userEvent.click(await item('Super Admin'));
     await screen.findByRole('link', { name: 'Grafana' });
-    expect(names(links())).toEqual([...ADMIN, 'Grafana']);
+    expect(names(links())).toEqual(
+      ADMIN.flatMap((name) => (name === 'Traefik' ? [name, 'Grafana'] : name))
+    );
     expect(requests).toContain('GET /api/_internal/services/status');
   });
 

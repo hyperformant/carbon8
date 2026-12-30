@@ -58,18 +58,18 @@ describe('the links of each area', () => {
       'admin',
       [
         ['Overview', '/admin/dashboard'],
-        ['Organizations', '/admin/organizations'],
         ['Users', '/admin/users'],
-        ['Security Events', '/admin/security-events'],
-        ['Notifications', '/admin/notifications'],
-        ['Logs', '/admin/logs'],
-        ['Theme', '/admin/theme'],
-        ['Jobs', '/admin/jobs'],
-        ['AI Visibility', '/admin/crawlers'],
+        ['Organizations', '/admin/organizations'],
         ['Contact', '/admin/contact'],
         ['Newsletter', '/admin/newsletter'],
-        ['Settings', '/admin/settings'],
+        ['Notifications', '/admin/notifications'],
+        ['AI Visibility', '/admin/crawlers'],
+        ['Security Events', '/admin/security-events'],
+        ['Jobs', '/admin/jobs'],
+        ['Logs', '/admin/logs'],
         ['Grafana', 'https://example.com/admin/grafana'],
+        ['Theme', '/admin/theme'],
+        ['Settings', '/admin/settings'],
       ],
     ],
   ])('%s', (area, expected) => {
@@ -89,10 +89,15 @@ describe('the links of each area', () => {
   it('say more in the tooltip of an icon where the name is short', () => {
     const longer = links('admin').filter((link) => link.tooltip);
     expect(longer.map(({ label, tooltip }) => [label, tooltip])).toEqual([
-      ['Jobs', 'Background Jobs'],
       ['Contact', 'Contact Submissions'],
+      ['Jobs', 'Background Jobs'],
       ['Grafana', 'Logs and metrics'],
     ]);
+  });
+
+  it('are in groups in the admin area: people, messages, the system and how the app is set up', () => {
+    const first = links('admin').filter((link) => link.startsGroup);
+    expect(first.map((link) => link.label)).toEqual(['Users', 'Contact', 'Security Events', 'Theme']);
   });
 
   it('are none without an organization to show', () => {
