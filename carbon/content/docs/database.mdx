@@ -290,7 +290,7 @@ itemRoutes.post('/', async (c) => {
 });
 ```
 
-Mount it in `src/server/index.ts` with `app.route('/api/v1/items', itemRoutes)`.
+Mount it in `src/server/index.ts` with `app.route('/api/v1/items', itemRoutes)`. Then describe both routes in `src/server/openapi.ts`, which is what the API docs show. A test (`tests/unit/server/openapi.test.ts`) fails while a route is missing there.
 
 ## TanStack Query
 
