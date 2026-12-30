@@ -17,7 +17,7 @@ export interface KpiCardProps {
   value: string | undefined;
   icon: ComponentType<{ className?: string }>;
   loading?: boolean;
-  /** Puts the card on a panel. Without it the card is outlined. */
+  /** Puts the card on a panel. */
   tone?: 'contrast' | 'accent' | 'brand';
   /** `lg` is the large number of the admin pages. */
   size?: 'default' | 'lg';

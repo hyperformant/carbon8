@@ -39,7 +39,7 @@ function QuickAction({
   return (
     <Link
       to={to}
-      className="flex flex-col items-start gap-3 rounded-xl border p-4 transition-colors hover:border-primary hover:ring-1 hover:ring-primary"
+      className="flex flex-col items-start gap-3 rounded-xl border border-card-line bg-card p-4 transition-colors hover:border-primary hover:ring-1 hover:ring-primary"
     >
       <div className="flex size-9 items-center justify-center rounded-lg border border-border-strong text-primary">
         <Icon className="size-4" />

@@ -53,7 +53,7 @@ function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         // Recharts writes the color of axis labels inline, so those rules need the `!`.
-        // Its white outlines take the page color: pie slices stay apart without telling
+        // Its white outlines take the color behind them: pie slices stay apart without telling
         // colors apart, and the dot under the mouse shows on a solid area.
         className={cn(
           "[&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground! [&_.recharts-polar-angle-axis-tick-value]:fill-muted-foreground! [&_.recharts-polar-radius-axis-tick-value]:fill-muted-foreground! [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-transparent [&_.recharts-radial-bar-background-sector]:stroke-border-strong [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-accent [&_.recharts-rectangle.recharts-tooltip-cursor]:stroke-none [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border-strong flex aspect-video justify-center text-xs [&_.recharts-dot[stroke='#fff']]:stroke-background [&_.recharts-surface]:-outline-offset-2 [&_:focus:not(:focus-visible)]:outline-none [&_.recharts-sector[stroke='#fff']]:stroke-background",

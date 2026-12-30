@@ -252,7 +252,7 @@ export default function AdminCrawlers() {
                 {isLoading ? (
                   <Skeleton className="h-60 w-full" />
                 ) : (
-                  // A line in the page color keeps the stacked shapes apart.
+                  // A line in the card's color keeps the stacked shapes apart.
                   <ChartContainer
                     config={dailyConfig}
                     className="h-60 w-full [&_.recharts-area-curve]:stroke-background"

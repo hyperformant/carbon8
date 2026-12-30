@@ -14,7 +14,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
       data-slot="input-group"
       role="group"
       className={cn(
-        'border-input has-[:is(input,textarea):focus-visible]:border-ring has-[:is(input,textarea):focus-visible]:outline-2 has-[:is(input,textarea):focus-visible]:outline-offset-2 has-[:is(input,textarea):focus-visible]:outline-ring has-[[data-slot][aria-invalid=true]]:border-destructive h-9 pointer-coarse:h-11 rounded-md border transition-colors has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5 group/input-group relative flex w-full min-w-0 items-center has-[>textarea]:h-auto',
+        'border-input has-[:is(input,textarea):focus-visible]:border-ring has-[:is(input,textarea):focus-visible]:outline-2 has-[:is(input,textarea):focus-visible]:outline-offset-2 has-[:is(input,textarea):focus-visible]:outline-ring has-[[data-slot][aria-invalid=true]]:border-destructive h-9 pointer-coarse:h-11 rounded-md border bg-field transition-colors has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5 group/input-group relative flex w-full min-w-0 items-center has-[>textarea]:h-auto',
         className
       )}
       {...props}
@@ -115,7 +115,7 @@ function InputGroupInput({ className, ...props }: React.ComponentProps<'input'>)
     <Input
       data-slot="input-group-control"
       className={cn(
-        'h-full pointer-coarse:h-full rounded-none border-0 outline-none flex-1',
+        'h-full pointer-coarse:h-full rounded-none border-0 bg-transparent outline-none flex-1',
         className
       )}
       {...props}
@@ -127,7 +127,7 @@ function InputGroupTextarea({ className, ...props }: React.ComponentProps<'texta
   return (
     <Textarea
       data-slot="input-group-control"
-      className={cn('rounded-none border-0 py-2 outline-none flex-1', className)}
+      className={cn('rounded-none border-0 bg-transparent py-2 outline-none flex-1', className)}
       {...props}
     />
   );

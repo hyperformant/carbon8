@@ -17,7 +17,7 @@ export function TopBar({ current, title, links, switcher, account }: NavigationP
   const { list, fits } = useFittingLinks(links);
 
   return (
-    <header className="sticky top-(--top-strip-h) z-40 flex h-16 shrink-0 items-center border-b bg-background px-8">
+    <header className="sticky top-(--top-strip-h) z-40 flex h-16 shrink-0 items-center border-b bg-sidebar px-8">
       <LogoLink className="tap-area mr-5.5" />
       {switcher ? (
         <OrganizationSwitcher

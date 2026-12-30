@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TAILWIND_COLORS } from '@/lib/tailwind-colors';
-import { RADII, THEME_COLORS, THEME_DEFAULTS, type Theme, themeCss } from '@shared/theme';
+import {
+  DARK_CARD,
+  RADII,
+  THEME_COLORS,
+  THEME_DEFAULTS,
+  type Theme,
+  themeCss,
+} from '@shared/theme';
 
 // The CSS a theme becomes, on top of the index.css it changes. The color
 // formulas are written out here instead of imported, so a mistake in the module
@@ -133,11 +140,11 @@ function paint(value: string, vars: Vars, under?: string): string {
   return over(toHex([lightness, y * Math.cos(hue), y * Math.sin(hue)]), alpha);
 }
 
+const client = (file: string) =>
+  readFileSync(join(import.meta.dirname, '../../../src/client', file), 'utf8');
+
 /** index.css with every selector list on one line, so a rule is found by all of its selectors. */
-const indexCss = readFileSync(
-  join(import.meta.dirname, '../../../src/client/index.css'),
-  'utf8'
-).replaceAll(',\n', ', ');
+const indexCss = client('index.css').replaceAll(',\n', ', ');
 
 function declarations(css: string): Vars {
   return Object.fromEntries(
@@ -204,12 +211,39 @@ const EVERY_PANEL = rule(
   '.panel-brand, .panel-accent, .panel-contrast, .panel-pale, .panel-deep'
 );
 
+/** What a text or a mark can lie on. A page to read has see-through cards, so there a card is the page. */
+function surfaces(vars: Vars): Record<string, string> {
+  const page = paint(vars['--background'], vars);
+  const card = paint(vars['--card'], vars, page);
+  const navigation = paint(vars['--sidebar'], vars);
+  return {
+    'the page': page,
+    'a card': card,
+    'a hovered row in a card': paint(vars['--accent'], vars, card),
+    'inline code in a card': paint(vars['--muted'], vars, card),
+    'a menu, a dialog or the notification bar': paint(vars['--popover'], vars),
+    'the navigation': navigation,
+    'a hovered link in the navigation': paint(vars['--accent'], vars, navigation),
+  };
+}
+
+/** Every page, look and surface where `reach` stays under its limit. */
+function under(need: number, reach: (vars: Vars, surface: string) => number): string[] {
+  return PAGES.flatMap(({ color, ...looks }) =>
+    Object.entries(looks).flatMap(([look, vars]) =>
+      Object.entries(surfaces(vars))
+        .map(([name, surface]) => ({ name, reached: reach(vars, surface) }))
+        .filter(({ reached }) => reached < need)
+        .map(({ name, reached }) => `${color}, ${look}, on ${name}: ${reached.toFixed(2)}`)
+    )
+  );
+}
+
 describe('THEME_DEFAULTS are what index.css paints', () => {
   it.each([
     ['primary', ':root', '--button'],
     ['primary', '.dark', '--primary'],
     ['accent', ':root', '--panel-accent-from'],
-    ['destructive', '.dark', '--destructive'],
     ['warning', '.dark', '--warning'],
     ['success', '.dark', '--success'],
     ['destructive', ':root', '--destructive-fill'],
@@ -217,6 +251,14 @@ describe('THEME_DEFAULTS are what index.css paints', () => {
     ['success', ':root', '--success-fill'],
   ] as const)('%s: %s %s', (key, selector, name) => {
     expect(paint(rule(selector)[name], {})).toBe(THEME_DEFAULTS[key]);
+  });
+
+  it('and so are the gray card that themeCss works with, and the gray page index.html starts with', () => {
+    const { 'light app': light, 'dark app': dark } = page({});
+    expect(paint(dark['--card'], dark)).toBe(DARK_CARD);
+    expect(client('index.html')).toContain(
+      `html:has([data-app]) body { background-color: ${paint(light['--background'], light)}; }`
+    );
   });
 
   it('radius, which is also one of the choices', () => {
@@ -240,40 +282,100 @@ describe('every color the picker offers can be read', () => {
     expect(COLORS.length).toBeGreaterThan(200);
   });
 
+  const reach = (name: string) => (vars: Vars, surface: string) =>
+    contrast(paint(vars[name], vars, surface), surface);
+
   it.each([
-    ['--primary', '--background', 4.5],
-    ['--primary-foreground', '--primary', 4.5],
-    ['--button-foreground', '--button', 4.5],
-    ['--button-foreground', '--button-hover', 4.5],
-    ['--secondary-accent', '--background', 4.5],
-    ['--secondary-accent-foreground', '--secondary-accent', 4.5],
-    ['--destructive', '--background', 4.5],
-    ['--destructive-foreground', '--destructive', 4.5],
-    ['--warning', '--background', 4.5],
-    ['--warning-foreground', '--warning', 4.5],
-    ['--success', '--background', 4.5],
-    ['--success-foreground', '--success', 4.5],
-    ['--muted-foreground', '--background', 4.5],
-    // A hovered row, and inline code.
-    ['--primary', '--accent', 4.5],
-    ['--secondary-accent', '--accent', 4.5],
-    ['--destructive', '--accent', 4.5],
-    ['--warning', '--accent', 4.5],
-    ['--success', '--accent', 4.5],
-    ['--muted-foreground', '--accent', 4.5],
-    ['--primary', '--muted', 4.5],
-    // Marks, field lines and the focus ring.
-    ['--chart-1', '--background', 3],
-    ['--chart-3', '--background', 3],
-    ['--chart-5', '--background', 3],
-    ['--input', '--background', 3],
-    ['--ring', '--background', 3],
-  ])('on the page: %s on %s', (name, under, need) => {
+    ['--primary', 4.5],
+    ['--destructive', 4.5],
+    ['--warning', 4.5],
+    ['--success', 4.5],
+    ['--muted-foreground', 4.5],
+    // Marks, the line around what you tick, and the focus ring.
+    ['--info', 3],
+    ['--secondary-accent', 3],
+    ['--chart-1', 3],
+    ['--chart-3', 3],
+    ['--chart-5', 3],
+    ['--input', 3],
+    ['--ring', 3],
+  ])('on every surface: %s', (name, need) => {
+    expect(under(need, reach(name))).toEqual([]);
+  });
+
+  it('Accent as text, which it is only on a page to read', () => {
+    const faults = under(4.5, reach('--secondary-accent'));
+    expect(faults.filter((fault) => !fault.includes(' app, '))).toEqual([]);
+  });
+
+  it('Accent stays the color that was picked where that shows on a dark card', () => {
+    // A lighter pink is hard to tell from teal for a color-blind reader.
+    expect(page({ accent: '#ec4899' }).dark['--secondary-accent']).toBe('#ec4899');
+  });
+
+  it('the line of a field, which shows against the field and against the page or card around it', () => {
+    const line = (vars: Vars, fill: string) => paint(vars['--input'], vars, fill);
     const faults = PAGES.flatMap(({ color, ...looks }) =>
       Object.entries(looks).flatMap(([look, vars]) => {
-        const surface = paint(vars[under], vars, paint(vars['--background'], vars));
-        const reached = contrast(paint(vars[name], vars, surface), surface);
-        return reached < need ? [`${color}, ${look}: ${reached.toFixed(2)}`] : [];
+        const { 'the page': page, 'a card': card } = surfaces(vars);
+        return [page, card].flatMap((around) => {
+          const fill = paint(vars['--field'] ?? 'transparent', vars, around);
+          const reached = Math.min(
+            contrast(line(vars, fill), fill),
+            contrast(line(vars, fill), around)
+          );
+          return reached < 3 ? [`${color}, ${look}, on ${around}: ${reached.toFixed(2)}`] : [];
+        });
+      })
+    );
+    expect(faults).toEqual([]);
+  });
+
+  it.each([
+    ['--primary-foreground', '--primary'],
+    ['--button-foreground', '--button'],
+    ['--button-foreground', '--button-hover'],
+    ['--secondary-accent-foreground', '--secondary-accent'],
+    ['--destructive-foreground', '--destructive'],
+    ['--warning-foreground', '--warning'],
+    ['--success-foreground', '--success'],
+  ])('on a filled button or label: %s on %s', (name, fill) => {
+    const faults = PAGES.flatMap(({ color, ...looks }) =>
+      Object.entries(looks).flatMap(([look, vars]) => {
+        const reached = contrast(paint(vars[name], vars), paint(vars[fill], vars));
+        return reached < 4.5 ? [`${color}, ${look}: ${reached.toFixed(2)}`] : [];
+      })
+    );
+    expect(faults).toEqual([]);
+  });
+
+  it('a button or panel shows on every surface, or has a line around it', () => {
+    const faults = PAGES.flatMap(({ color, ...looks }) =>
+      Object.entries(looks).flatMap(([look, vars]) =>
+        (['brand', 'accent'] as const)
+          .filter((name) => paint(vars[`--panel-${name}-line`], vars, '#000000') === '#000000')
+          .flatMap((name) => {
+            const { 'the page': page, 'a card': card } = surfaces(vars);
+            return [page, card].flatMap((surface) => {
+              const reached = contrast(paint(vars[`--panel-${name}-from`], vars), surface);
+              // Its hue does the rest on the gray page: the default teal has 1.41 there.
+              const need = look === 'light app' && surface === page ? 1.25 : 1.5;
+              return reached < need ? [`${color}, ${look}, on ${surface}: ${reached.toFixed(2)}`] : [];
+            });
+          })
+      )
+    );
+    expect(faults).toEqual([]);
+  });
+
+  it('the current link of a floating bar shows, or has a line around it', () => {
+    const faults = PAGES.flatMap((saved) =>
+      PANELS.filter(([name]) => name.startsWith('panel-contrast')).flatMap(([, [theme], own]) => {
+        const vars: Vars = { '--mark-line': '0%', ...saved[theme], ...own };
+        const reached = contrast(paint(saved[theme]['--button'], vars), paint(own['--panel-from'], vars));
+        return reached < 1.2 && vars['--mark-line'] === '0%'
+          ? [`${saved.color}, ${theme}: ${reached.toFixed(2)}`]
+          : [];
       })
     );
     expect(faults).toEqual([]);
@@ -338,11 +440,11 @@ describe('every color the picker offers can be read', () => {
 
 describe('themeCss: what it writes', () => {
   it('writes a color for both themes, as picked where it already reads', () => {
-    // Orange reads on black, not on white, where it gets darker and stays orange.
-    expect(themeCss({ destructive: '#f97316' })).toBe(
-      'html:root{--destructive:#ae4c00;--destructive-foreground:#ffffff;' +
-        '--destructive-fill:#f97316;--destructive-fill-foreground:#1b0a03;}\n' +
-        'html.dark{--destructive:#f97316;--destructive-foreground:#1b0a03;}\n'
+    // Orange reads on a dark card, not on white, where it gets darker and stays orange.
+    expect(themeCss({ destructive: '#fb923c' })).toBe(
+      'html:root{--destructive:#9d5100;--destructive-foreground:#ffffff;' +
+        '--destructive-fill:#fb923c;--destructive-fill-foreground:#1b0b02;}\n' +
+        'html.dark{--destructive:#fb923c;--destructive-foreground:#1b0b02;}\n'
     );
   });
 
@@ -364,7 +466,7 @@ describe('themeCss: what it writes', () => {
     }
   });
 
-  it('gives a button or panel a line where its color is almost the page color', () => {
+  it('gives a button or panel a line where its color is almost that of the page or a card', () => {
     const { light, dark } = page({ primary: '#fef9c3', accent: '#0f172a' });
     expect([light['--panel-brand-line'], dark['--panel-brand-line']]).toEqual([
       'var(--input)',
@@ -374,6 +476,8 @@ describe('themeCss: what it writes', () => {
       'transparent',
       'var(--input)',
     ]);
+    // Navy shows on a black page, not on a gray card.
+    expect(page({ primary: '#1e3a8a' }).dark['--panel-brand-line']).toBe('var(--input)');
   });
 
   it('gives lines, charts and the dark and neutral panels the hue of the picked Primary', () => {

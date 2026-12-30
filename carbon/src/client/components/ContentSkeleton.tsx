@@ -19,11 +19,11 @@ export function ContentSkeleton({ variant = 'default' }: { variant?: LayoutVaria
           <Skeleton className="h-8 w-40 rounded-md" />
         </div>
       </div>
-      {/* Mirrors ContentPanel */}
+      {/* Mirrors ContentPanel, with two cards */}
       <div className="flex-1 px-4 py-6 md:px-8">
         <div className={cn('mx-auto space-y-6', width)}>
-          <Skeleton className="h-32 w-full" />
-          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-32 w-full bg-card" />
+          <Skeleton className="h-48 w-full bg-card" />
         </div>
       </div>
     </>

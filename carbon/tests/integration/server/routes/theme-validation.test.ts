@@ -170,7 +170,7 @@ describe('GET /api/theme', () => {
     const res = await (await startServer(null, null)).css();
     const text = await res.text();
     expect(text).toBe(themeCss(theme));
-    expect(text).toContain('html.dark{--primary:#f97316;');
+    expect(text).toContain('--button:#f97316;');
   });
 
   it('SECURITY: never prints a stored value that fails the check', async () => {

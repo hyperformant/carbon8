@@ -12,10 +12,11 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        // An outline without a fill. A panel class on it (className="panel-brand")
-        // gives it a color and hides the line. A border, not ring-1: a 1px box-shadow
-        // disappears on some edges at fractional display scales.
-        'bg-card text-card-foreground gap-6 overflow-hidden rounded-xl py-6 text-sm border border-border isolate has-[>img:first-child]:pt-0 data-[size=sm]:gap-4 data-[size=sm]:py-4 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl group/card flex flex-col',
+        // Filled without a line on an app page, an outline without a fill on a page to
+        // read (--card and --card-line in index.css). A panel class on it
+        // (className="panel-brand") gives it a color. A border, not ring-1: a 1px
+        // box-shadow disappears on some edges at fractional display scales.
+        'bg-card text-card-foreground gap-6 overflow-hidden rounded-xl py-6 text-sm border border-card-line isolate has-[>img:first-child]:pt-0 data-[size=sm]:gap-4 data-[size=sm]:py-4 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl group/card flex flex-col',
         className
       )}
       {...props}

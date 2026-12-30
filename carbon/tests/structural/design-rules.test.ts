@@ -33,6 +33,40 @@ describe('design rules', () => {
     expect(read(file)).toContain('data-app');
   });
 
+  // An app page is gray or black. What has no fill of its own there shows it through.
+  it.each([
+    ['components/ui/card.tsx', 'border-card-line', 'bg-card'],
+    ['components/ui/alert.tsx', 'border', 'bg-card'],
+    ['components/admin/DockerLogs.tsx', 'border-card-line', 'bg-card'],
+    ['pages/Dashboard.tsx', 'border-card-line', 'bg-card'],
+    ['pages/UIComponents.tsx', 'border-card-line', 'bg-card'],
+    ['components/ContentSkeleton.tsx', 'w-full', 'bg-card'],
+    ['components/ui/input.tsx', 'border-input', 'bg-field'],
+    ['components/ui/textarea.tsx', 'border-input', 'bg-field'],
+    ['components/ui/select.tsx', 'border-input', 'bg-field'],
+    ['components/ui/input-group.tsx', 'border-input', 'bg-field'],
+    ['components/ui/input-otp.tsx', 'border-input', 'bg-field'],
+    ['components/navigation/TopBar.tsx', 'border-b', 'bg-sidebar'],
+    ['components/navigation/PhoneMenu.tsx', 'border-b', 'bg-sidebar'],
+    ['components/navigation/PhoneMenu.tsx', 'gap-4', 'bg-sidebar'],
+  ])('%s is filled on an app page: %s with %s', (file, line, fill) => {
+    const boxes = [...read(file).matchAll(/["'][^"'\n]*["']/g)].map(([text]) => text.split(/["' ]/));
+    expect(boxes.some((classes) => classes.includes(line) && classes.includes(fill))).toBe(true);
+  });
+
+  it.each(['checkbox', 'radio-group', 'switch'])('%s is filled only when it is on', (control) => {
+    const [own] = read(`components/ui/${control}.tsx`).match(/'border-input[^']*'/) ?? [''];
+    expect(own.split(' ').filter((name) => /(^|:)bg-/.test(name.replace(/'/g, '')))).toEqual([
+      'data-checked:bg-primary',
+    ]);
+  });
+
+  it('a card or a menu gives what lies on it its own color, unless it is a panel', () => {
+    expect(read('index.css')).toMatch(
+      /:where\(:is\(html:has\(\[data-app\]\), \.app-window\) :is\(\.bg-card, \.bg-popover\)\) \{\s*--background: var\(--card\);/
+    );
+  });
+
   // From 768px on the navigation can be beside a page and takes 240px of the window. So
   // columns that start at `md:` start where the page has less room than just below it.
   it.each(globSync('pages/{admin/*,settings/*,organizations/*,Dashboard,Charts,UIComponents}.tsx', { cwd: CLIENT }))(

@@ -21,13 +21,22 @@ Business vision and brand design guidelines.
 
 ## Visual Design Language
 
-Subtle, bold, minimal, clean. The page is plain black or white, most things on it are a thin outline, and a few flat panels in a strong color carry the weight. The default colors are teal and pink. An owner picks both on the Theme page (`/admin/theme`), and every rule here still holds.
+Subtle, bold, minimal, clean. The page is one flat color, most things on it are a plain card or a thin outline, and a few flat panels in a strong color carry the weight. The default colors are teal and pink. An owner picks both on the Theme page (`/admin/theme`), and every rule here still holds.
 
 ### Page and cards
 
-- One page color: `#000` in the dark theme, `#fff` in the light one. Nothing is drawn behind the content.
-- A card is a 1 px line around the page color, without a fill. Two nearly equal surfaces never sit on top of each other.
-- Depth comes from the panels. Shadow, blur, glow, grain, gradient text, pale washes and tinted boxes are not used.
+| | Light | Dark | Line |
+|---|---|---|---|
+| A page to read, and a card on it | `#fff` | `#000` | The card, 1 px |
+| An app page: the signed-in app and onboarding | `#e9eeee` | `#000` | |
+| A card on it | `#fff` | `#222a2b` | None |
+| A menu that opens, a dialog | Like the card | Like the card | 1 px |
+| The navigation, a field you type into or choose from | `#fff` | `#000` | 1 px |
+
+- On an app page a card stands out by its color, so a line around it would say the same twice. The two grays have a trace of the owner's hue, as the lines do.
+- A box directly on an app page is a card: `border-card-line bg-card`, which is an outline on a page to read. A box in a card has a line and no fill, so two nearly equal fills never touch.
+- A checkbox, a radio button and a switch have a line and no fill until they are on. So a filled one is always on.
+- Nothing is drawn behind the content. Depth comes from the panels: shadow, blur, glow, grain, gradient text and pale washes of a color are not used.
 - The columns of a signed-in page follow the room it has (`@container` with `@xl:`), not the window (`md:`). The navigation can take 240 px of that window.
 
 ### Panels
@@ -53,7 +62,7 @@ Subtle, bold, minimal, clean. The page is plain black or white, most things on i
 
 | Variable | Use it for |
 |---|---|
-| `--border` | Cards, rows, dividers |
+| `--border` | Rows, dividers, boxes in a card, cards on a page to read |
 | `--border-strong` | Labels, tracks, icon tiles, outline buttons, menus and dialogs |
 | `--input` | A field you type into or tick. Its line shows where to click, so it reaches contrast 3 |
 
@@ -78,14 +87,14 @@ The owner picks one of four positions on the Theme page. The same links are in e
 ### Color
 
 - The values are in `carbon/src/client/index.css`. For a color an owner picks, `carbon/src/shared/theme.ts` works out every shade. Components use those variables and hold no color value of their own.
-- `--button` fills buttons and is the same in both themes. `--primary` colors links and marks what is selected. It is darker in the light theme, so it reads on white.
+- `--button` fills buttons and is the same in both themes. `--primary` colors links and marks what is selected. It is darker in the light theme, so it reads on white and on the gray page.
 - Small pink marks and chart lines use `--secondary-accent`, never the pink of the panel. At that size color-blind readers cannot tell the panel's pink from teal.
 - Destructive, warning and success color a word, an icon, an outline or a small mark such as a dot or a meter. A notice is outlined. No bar and no panel is filled with one.
 - `bg-muted` is for loading placeholders and code.
 
 ### Contrast
 
-Text reaches 4.5, or 3 from 24 px up. Outlines and marks that carry meaning reach 3. That holds in both themes, on every panel, on a hovered row and for every color an owner can pick. `carbon/tests/unit/shared/theme.test.ts` checks it for every color in the picker.
+Text reaches 4.5, or 3 from 24 px up. Outlines and marks that carry meaning reach 3. That holds in both themes, on every page, card and panel, on a hovered row and for every color an owner can pick. `carbon/tests/unit/shared/theme.test.ts` checks it for every color in the picker.
 
 ### Corners and sizes
 
@@ -110,7 +119,7 @@ Text reaches 4.5, or 3 from 24 px up. Outlines and marks that carry meaning reac
 - **Selected:** a solid fill or an extra outline, so it shows without telling colors apart.
 - **Hover:** a faint fill that keeps the text readable, or a line that turns Primary on a card that is a link.
 - **Touch:** every control gives a finger 44 px without being larger on a desktop: a `pointer-coarse:` size, or `tap-area`.
-- **Menus and dialogs:** the page color with a line, over a plain dim.
+- **Menus and dialogs:** the color of a card with a line, a dialog over a plain dim.
 - **Charts:** a shape is one solid color or a line. The two brand colors come first.
 - **Motion:** things move once, when they appear or when you act. The landing hero is the exception: it keeps turning a **CLI terminal** (the work) into a **live dashboard** (the reward). With reduced motion it is shown finished.
 

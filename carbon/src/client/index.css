@@ -39,9 +39,10 @@ body {
 
 @custom-variant dark (&:is(.dark *));
 
-/* The page is plain white or black. What stands out on it is an outline or a flat
-   panel in a strong color (PANELS, below): no shadow, blur, glow, gradient text or
-   pale fill, and never two nearly equal surfaces on top of each other.
+/* A page to read is plain white or black, with outlined cards. An app page has filled
+   cards without a line (APP PAGES, below). What stands out on both is a flat panel in
+   a strong color (PANELS): no shadow, blur, glow, gradient text or pale fill, and
+   never two nearly equal surfaces on top of each other.
    `:root` is the light theme, `.dark` what differs in the dark one. A super admin
    changes the brand colors on /admin/theme without a deploy: themeCss in
    src/shared/theme.ts then writes the same variables over these. */
@@ -102,7 +103,7 @@ body {
   --background: #fff;
   --foreground: #0a1214;
   --muted-foreground: #4c5a5d;               /* Second text */
-  --card: transparent;                       /* Cards are outlined, not filled */
+  --card: transparent;                       /* Outlined, not filled, on a page to read */
   --card-foreground: var(--foreground);
   --popover: var(--background);
   --popover-foreground: var(--foreground);
@@ -128,14 +129,14 @@ body {
   --glass-edge: var(--border);
   --panel-mark: var(--primary);
 
-  /* Charts: the brand pair first. Every one reaches contrast 3 on the page. */
-  --chart-1: oklch(0.62 0.115 192);
+  /* Charts: the brand pair first. Every one reaches contrast 3 on a page and a card. */
+  --chart-1: oklch(0.605 0.115 192);
   --chart-2: var(--secondary-accent);
   --chart-3: oklch(0.33 calc(0.055 * var(--tint, 1)) var(--hue, 195));
   --chart-4: var(--secondary-accent);
   --chart-5: oklch(0.62 calc(0.02 * var(--tint, 1)) var(--hue, 200));
 
-  /* Sidebar: the page itself, behind a line */
+  /* The navigation, behind a line */
   --sidebar: var(--background);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -151,7 +152,7 @@ body {
   --primary-foreground: #041012;
   --secondary-accent: #f237b1;
   --secondary-accent-foreground: #041012;
-  --destructive: oklch(0.63 0.225 30);
+  --destructive: oklch(0.74 0.165 30);       /* Reads on a gray card too */
   --destructive-foreground: #041012;
   --warning: oklch(0.77 0.188 70);
   --warning-foreground: #041012;
@@ -172,17 +173,34 @@ body {
   --chart-3: oklch(0.93 calc(0.035 * var(--tint, 1)) var(--hue, 194));
 }
 
-/* App scale. A page marked `data-app` is a tool, not something to read (the
+/* APP PAGES. A page marked `data-app` is a tool, not something to read (the
    signed-in app, sign-in, onboarding): a 16px base, so everything sized in rem is
-   smaller, with a stronger line and second text. Other pages keep the values above.
+   smaller, with a stronger line and second text. A card, a menu and a dialog are
+   white on a gray page, or gray on a black one, so a card needs no line. A box in a
+   card has a line and no fill. The navigation and fields are plain white or black.
    Never set a variable here that themeCss writes. This rule weighs as much as
    `html:root` and loads later, so the owner's color would lose. */
 html:has([data-app]) {
   font-size: 100%;
   scroll-padding-top: 0;
+  --page: oklch(0.9453 calc(0.0053 * var(--tint, 1)) var(--hue, 197));
+  --background: var(--page);
+  --card: #fff;
+  --card-line: transparent;                  /* Still there in high contrast mode */
+  --popover: var(--card);
+  --sidebar: #fff;
+  --field: var(--sidebar);
   --muted-foreground: #435155;
   --muted: var(--accent);
   --border: oklch(0.253 calc(0.04 * var(--tint, 1)) var(--hue, 200) / 0.2);
+  --input: oklch(0.253 calc(0.04 * var(--tint, 1)) var(--hue, 200) / 0.55);
+}
+
+/* --background is the color of what something lies on: a ring or a label that covers a
+   line takes it from there. With :where(), so a panel class still sets its own.
+   An `app-window` is a picture of the app on a page to read. */
+:where(:is(html:has([data-app]), .app-window) :is(.bg-card, .bg-popover)) {
+  --background: var(--card);
 }
 
 /* The keyboard never moves to a control under a bar. On the controls and not on the scroller:
@@ -197,8 +215,12 @@ html:has([data-bottom-bar]) {
 }
 
 html.dark:has([data-app]) {
+  --page: #000;
+  --card: oklch(0.2777 calc(0.0114 * var(--tint, 1)) var(--hue, 206));
+  --sidebar: #000;
   --muted-foreground: #b4c0c2;
   --border: oklch(0.936 calc(0.045 * var(--tint, 1)) var(--hue, 196) / 0.24);
+  --input: oklch(0.936 calc(0.045 * var(--tint, 1)) var(--hue, 196) / 0.5);
 }
 
 @theme inline {
@@ -212,6 +234,7 @@ html.dark:has([data-app]) {
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-card-line: var(--card-line, var(--border));
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-overlay: var(--overlay);
@@ -245,6 +268,7 @@ html.dark:has([data-app]) {
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
+  --color-field: var(--field, transparent);
   --color-ring: var(--ring);
   --color-panel-mark: var(--panel-mark);
   --color-chart-1: var(--chart-1);
@@ -307,7 +331,7 @@ html.dark:has([data-app]) {
   }
 }
 
-/* index.html paints #fff or #000 before this file loads, in a rule outside every
+/* index.html paints the page before this file loads, in a rule outside every
    layer. This one weighs the same and comes later, so --background decides. On
    <html> too: the scrollbar gutter shows its color. */
 html:root,
@@ -354,6 +378,7 @@ html:root body {
   --border: color-mix(in oklab, var(--foreground) 22%, transparent);
   --border-strong: color-mix(in oklab, var(--foreground) 28%, transparent);
   --input: color-mix(in oklab, var(--foreground) 65%, transparent);
+  --field: transparent;
   --ring: var(--foreground);
   --chart-1: var(--foreground);
   --chart-2: var(--foreground);
