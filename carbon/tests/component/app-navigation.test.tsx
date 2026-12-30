@@ -384,6 +384,8 @@ describe('Floating left', () => {
     expect(screen.getByText('Pantrykeep')).toBeInTheDocument();
     // The same button, so the keyboard stays on it.
     expect(button('Show icons only')).toHaveFocus();
+    // The button itself stays an icon.
+    expect(within(button('Show icons only')).getByText('Show icons only')).toHaveClass('sr-only');
 
     fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
     expect(named()).toBe(false);

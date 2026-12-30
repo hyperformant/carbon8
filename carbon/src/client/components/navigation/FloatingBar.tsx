@@ -62,12 +62,13 @@ function lookOf(place: Place, links: number, expanded: boolean) {
         row('ml-0.75', 'pl-3.25')
       ),
       // The padding puts the links in the middle of the bar: less is below them than above.
-      nav: cn('min-h-0 w-full', !many && 'pb-3'),
+      nav: cn('min-h-0 w-full', !many && 'pb-2.5'),
       list: cn('h-full flex-col items-stretch justify-center', many ? 'gap-0.5' : 'gap-2'),
       link: many
         ? cn('tap-area size-10.75 [&_svg]:size-4.75', row('ml-0.5', 'pl-3.25'))
         : cn('size-12 [&_svg]:size-5.25', row('', 'pl-3')),
-      toggle: cn('tap-area size-9 [&_svg]:size-4.75 [&_svg]:shrink-0', row('ml-1.5', 'pl-3.25')),
+      toggle:
+        'tap-area mb-3.5 ml-1.5 size-9 self-start [&_svg]:size-4.75 [@media(max-height:32rem)]:mb-1.5',
       profile: cn(
         'tap-area',
         // Higher than the picture, for the hover color, but it takes no more room.
@@ -197,18 +198,18 @@ export function FloatingBar({
         </ul>
       </nav>
       {onToggle && (
-        <IconName name={toggleName} disabled={expanded} {...look.beside}>
+        <IconName name={toggleName} {...besideBar('right', 72)}>
           <button
             type="button"
             onClick={onToggle}
             className={cn(
-              'relative mb-1.5 flex cursor-pointer items-center border border-transparent text-sm whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent-strong focus-visible:-outline-offset-2',
+              'relative flex cursor-pointer items-center border border-transparent text-muted-foreground transition-colors hover:bg-accent-strong focus-visible:-outline-offset-2',
               icon,
               look.toggle
             )}
           >
             <PanelLeft aria-hidden="true" />
-            <span className={expanded ? 'truncate' : 'sr-only'}>{toggleName}</span>
+            <span className="sr-only">{toggleName}</span>
           </button>
         </IconName>
       )}
