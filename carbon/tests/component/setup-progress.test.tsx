@@ -1,6 +1,6 @@
 /**
- * The setup card on the Overview: the next step with what it takes, and below
- * it the progress: one part of the bar for every step, with its name.
+ * The setup card on the Overview: the progress, with one part of the bar and
+ * a name for every step, and below it the next step with what it takes.
  */
 
 import { readFileSync } from 'node:fs';
@@ -58,7 +58,7 @@ beforeEach(() => {
 
 it('shows the next step, and how far the setup is', () => {
   renderCard({ ...NOTHING_DONE, email: true, payments: true });
-  expect(card()).toHaveTextContent(/^Next setup step, 4 of 7 doneSocial loginsLet users sign in/);
+  expect(card()).toHaveTextContent(/Next setup step, 4 of 7 doneSocial loginsLet users sign in/);
   expect(screen.getByText('carbon8 configure oauth')).toBeInTheDocument();
 });
 
@@ -81,15 +81,15 @@ it('names every step from the start, and shows the one that is picked', async ()
   await user.click(create);
   expect(create).toHaveAttribute('aria-pressed', 'true');
   expect(email).toHaveAttribute('aria-pressed', 'false');
-  expect(card()).toHaveTextContent(/^Step 1 of 7, doneCreate/);
+  expect(card()).toHaveTextContent(/Step 1 of 7, doneCreate/);
   await user.click(payments);
-  expect(card()).toHaveTextContent(/^Step 4 of 7, skippedPayments/);
+  expect(card()).toHaveTextContent(/Step 4 of 7, skippedPayments/);
   analytics.focus();
   await user.keyboard('{Enter}');
-  expect(card()).toHaveTextContent(/^Step 6 of 7Analytics/);
+  expect(card()).toHaveTextContent(/Step 6 of 7Analytics/);
 
   await user.click(email);
-  expect(card()).toHaveTextContent(/^Next setup step, 3 of 7 doneEmail/);
+  expect(card()).toHaveTextContent(/Next setup step, 3 of 7 doneEmail/);
 });
 
 it('has a text for every step and every provider', async () => {
