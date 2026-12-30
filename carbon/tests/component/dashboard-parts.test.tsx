@@ -82,6 +82,7 @@ describe('with data', () => {
     );
 
     expect(screen.getByText('Good morning, Jane!')).toBeInTheDocument();
+    expect(screen.queryByText(/jane@/)).toBeNull();
     expect(screen.getByText('Tuesday, December 29')).toBeInTheDocument();
     expect(figure('Current plan')).toHaveTextContent('ProActive');
     expect(figure('Organizations')).toHaveTextContent('4Active: Beta');

@@ -57,6 +57,7 @@ export function DashboardGreeting({
   plan,
 }: {
   name?: string | null;
+  /** Not shown. Its first part stands in for a name that is not set. */
   email: string;
   /** The plan's name, once it is known. */
   plan?: string;
@@ -72,14 +73,11 @@ export function DashboardGreeting({
             <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-foreground text-xl font-semibold text-background">
               {getUserInitials({ name, email })}
             </div>
-            <div className="min-w-0">
-              <CardTitle className="text-2xl/[1.2] font-semibold tracking-[-0.035em] @2xs:text-[2rem]/[1.2]">
-                {t(greetingKey(now.getHours()), {
-                  name: name?.trim().split(' ')[0] || email.split('@')[0],
-                })}
-              </CardTitle>
-              <CardDescription className="mt-1">{email}</CardDescription>
-            </div>
+            <CardTitle className="min-w-0 text-2xl/[1.2] font-semibold tracking-[-0.035em] @2xs:text-[2rem]/[1.2]">
+              {t(greetingKey(now.getHours()), {
+                name: name?.trim().split(' ')[0] || email.split('@')[0],
+              })}
+            </CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-2 @xl:shrink-0 @xl:flex-col @xl:items-end">
             {plan && (
