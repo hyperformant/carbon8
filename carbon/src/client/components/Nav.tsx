@@ -122,7 +122,7 @@ export function Nav() {
               {label}
             </Link>
           ))}
-          <div className="flex flex-col gap-3 pt-3">
+          <div className="flex flex-col gap-3 pt-3 sm:max-w-sm">
             {user ? (
               <Link
                 to="/dashboard"

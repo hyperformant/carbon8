@@ -293,12 +293,12 @@ export default function Hero() {
         <span className="block text-panel-mark">{t('landing.hero.headline2')}</span>
       </h1>
       <p className="mx-auto mt-8 mb-12 max-w-2xl text-balance px-2.5 text-[0.95rem] leading-[1.55] lg:text-pretty lg:px-0 lg:text-xl lg:leading-[1.4]">
-        {/* Each sentence starts on its own line. */}
+        {/* Each sentence starts on its own line, and no word breaks after its hyphen. */}
         {t('landing.hero.subheading')
           .split(/(?<=\.)\s+/)
           .map((sentence) => (
             <span key={sentence} className="block">
-              {sentence}
+              {sentence.replaceAll('-', '-\u2060')}
             </span>
           ))}
       </p>

@@ -22,7 +22,8 @@
   root.style.colorScheme = theme === 'light' ? 'light' : 'dark';
 
   // The signed-in pages, onboarding and the way in from Google, marked as such (`data-app`,
-  // see index.css) until React shows them: else a gray page starts white. App.tsx takes it off.
+  // see index.css) until React shows them: else a gray page starts white. ScrollToTarget.tsx
+  // takes it off.
   const app =
     /^\/(dashboard|ui-components|charts|settings|organizations|admin|onboarding|auth\/callback)(\/|$)/i;
   document.head.toggleAttribute('data-app', app.test(location.pathname));

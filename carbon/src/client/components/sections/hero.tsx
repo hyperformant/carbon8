@@ -54,8 +54,9 @@ export default function Hero({
     </Badge>
   );
   const mockup = mockupProp ?? (
-    // The window of the app goes on below the end of the panel.
-    <div className="aspect-[366/330] overflow-clip lg:aspect-[1440/800]">
+    // The window of the app goes on below the end of the panel, on a phone right after the
+    // greeting. With `min-h-0` it is cut off there and does not make the box higher.
+    <div className="aspect-6/5 min-h-0 overflow-clip md:aspect-9/5">
       <DashboardPreview className="h-5/4" />
     </div>
   );

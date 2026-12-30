@@ -54,6 +54,10 @@ describe('<Hero /> terminal', () => {
     expectLastLineInView();
 
     await waitFor('the app');
+    // Its window has no height of its own and fills these two boxes.
+    const app = screen.getByText('the app');
+    expect(app.parentElement).toHaveClass('h-full');
+    expect(app.parentElement?.parentElement).toHaveClass('h-full');
     expect(screen.queryByText(LAST_LINE)).not.toBeInTheDocument();
     await waitFor(LAST_LINE);
     expect(screen.queryByText('the app')).not.toBeInTheDocument();

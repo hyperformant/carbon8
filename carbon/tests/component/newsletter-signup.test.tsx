@@ -74,7 +74,24 @@ describe('<NewsletterSignup />', () => {
   ])('says what went wrong in its own words: %s', async (_case, answer, sentence) => {
     await subscribe('jane@example.c', answer);
     expect((await screen.findByRole('alert')).textContent).toBe(sentence);
-    // The address is still there for another try.
-    expect(screen.getByRole('textbox')).toHaveValue('jane@example.c');
+    // The address is still there for another try, and marked only when it is the cause.
+    const field = screen.getByRole('textbox');
+    expect(field).toHaveValue('jane@example.c');
+    if (sentence === text.errorInvalid) expect(field).toBeInvalid();
+    else expect(field).toBeValid();
+  });
+
+  it('sends once and keeps the focus on the button until the answer is there', async () => {
+    let answer = (_response: Response) => {};
+    const fetch = await subscribe('jane@example.c', () => new Promise((resolve) => { answer = resolve; }));
+    const button = screen.getByRole('button', { name: text.button });
+    await userEvent.click(button);
+    await userEvent.type(screen.getByRole('textbox'), '{Enter}');
+    button.focus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    answer(new Response(null, { status: 502 }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text.errorFailed);
+    expect(button).toHaveFocus();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

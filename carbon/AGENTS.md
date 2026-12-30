@@ -165,7 +165,7 @@ await adminDb.insert(items).values({ ... });
 
 ### The Home Page
 
-`src/client/pages/Home.tsx` (`/`) is yours to rewrite. It is built from the generic sections in `src/client/components/sections/`; their default copy is `home.*` in the locale files, and each section also takes its copy as props. The app in the hero's window is the real dashboard with sample data (`src/client/components/DashboardPreview.tsx`), so it follows your dashboard, colors, logo and language; give the hero a `mockup` to show something else. `src/client/pages/Carbon8Home.tsx` (`/carbon8`, served `noindex`) is Carbon8's own marketing page, kept as a worked example of a full landing page: copy from it, point `/` at it, or remove its route.
+`src/client/pages/Home.tsx` (`/`) is yours to rewrite. It is built from the generic sections in `src/client/components/sections/`; their default copy is `home.*` in the locale files, and each section also takes its copy as props. The app in the hero's window (`src/client/components/DashboardPreview.tsx`) is made of the parts in `DashboardParts.tsx` with sample data, so it follows your colors, logo and language, and what you change in those parts. A card you add in `pages/Dashboard.tsx` itself goes in there too. Give the hero a `mockup` to show something else. `src/client/pages/Carbon8Home.tsx` (`/carbon8`, served `noindex`) is Carbon8's own marketing page, kept as a worked example of a full landing page: copy from it, point `/` at it, or remove its route.
 
 ### Colors, Panels and Corners
 

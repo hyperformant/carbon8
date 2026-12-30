@@ -87,6 +87,15 @@ describe('a link to a page of the app', () => {
     expect(location()).toBe('at:/docs');
   });
 
+  // The router has no page for it and would say "not found".
+  it.each(['/terms.pdf', '/terms.pdf#page=2'])('but the file %s is not', async (href) => {
+    // After React: jsdom cannot open an address.
+    document.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    open('/', <LinkButton href={href}>Read them</LinkButton>);
+    await userEvent.click(screen.getByRole('link', { name: 'Read them' }));
+    expect(location()).toBe('at:/');
+  });
+
   it.each(['https://example.com/', '//example.com/', '#pricing', 'mailto:jane@example.com'])(
     'but %s is a plain link',
     (href) => {

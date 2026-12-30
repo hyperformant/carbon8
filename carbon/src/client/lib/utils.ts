@@ -5,9 +5,9 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Whether a link stays in this app, so that the router can open it. */
+/** Whether the router can open this link: a page of this app, and not a file such as `/terms.pdf`. */
 export function isOwnPage(href: string): boolean {
-  return href.startsWith('/');
+  return href.startsWith('/') && !/\.\w+([?#]|$)/.test(href);
 }
 
 export function getUserInitials(user: { email?: string; name?: string | null } | null): string {

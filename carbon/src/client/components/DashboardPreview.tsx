@@ -4,7 +4,7 @@
  * page, whatever it lies on. It fills the box around it.
  */
 
-import { getPlan } from '@shared/pricing';
+import { catalogTiers, getPlan } from '@shared/pricing';
 import { IconLayoutSidebar as PanelLeft } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -92,7 +92,8 @@ export function DashboardPreview({ className }: { className?: string }) {
       createdAt: new Date(Date.now() - hours * 3_600_000).toISOString(),
     })),
   };
-  const plan = getPlan('pro')?.name ?? '';
+  // As on /pricing: the owner's products, and until there are any the sample plans.
+  const plan = catalogTiers.at(-1)?.name ?? getPlan('pro')?.name ?? '';
   const menu: NavigationProps = {
     current: '/dashboard',
     links: linksForArea('app', t),
@@ -110,6 +111,8 @@ export function DashboardPreview({ className }: { className?: string }) {
       ref={root}
       inert
       aria-hidden="true"
+      // A search result does not quote the sample data.
+      data-nosnippet=""
       className={cn(
         // The bars at the top of this page are not in the picture.
         'app-window relative isolate h-full overflow-hidden bg-background text-left text-foreground [--top-strip-h:0px]',

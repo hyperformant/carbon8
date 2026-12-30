@@ -74,13 +74,14 @@ export function NewsletterSignup({ className }: { className?: string }) {
           onChange={handleEmailChange}
           placeholder={t('landing.newsletter.placeholder')}
           aria-label={t('landing.newsletter.placeholder')}
-          aria-invalid={!!errorMessage}
+          aria-invalid={!!validationError || refused}
           className="sm:w-[16.7rem]"
         />
         <Button
           type="submit"
           disabled={subscribeMutation.isPending}
-          className="pointer-coarse:h-11"
+          focusableWhenDisabled
+          className="data-disabled:opacity-50 pointer-coarse:h-11"
         >
           {subscribeMutation.isPending && <Loader2 className="size-3 animate-spin" />}
           {t('landing.newsletter.button')}

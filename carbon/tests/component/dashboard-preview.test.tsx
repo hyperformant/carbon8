@@ -3,6 +3,7 @@
  * session and no request, and it is not a second page to a keyboard or a screen reader.
  */
 
+import { catalogTiers } from '@shared/pricing';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -92,9 +93,10 @@ describe('<DashboardPreview />', () => {
   it.each([326, 1256])('is only a picture in a frame of %ipx', (width) => {
     const { box } = open(width);
     expect(box.querySelectorAll('a, button').length).toBeGreaterThan(0);
-    // Nothing in it takes the focus or a click, and a screen reader skips it.
+    // Nothing in it takes the focus or a click. A screen reader and a search result skip it.
     expect(box).toHaveAttribute('inert');
     expect(box).toHaveAttribute('aria-hidden', 'true');
+    expect(box).toHaveAttribute('data-nosnippet');
     expect(box.querySelector('h1')).toBeNull();
   });
 
@@ -122,7 +124,26 @@ describe('<DashboardPreview />', () => {
     expect(over()).toBeCloseTo(1);
   });
 
-  it('is in the hero of the home page', () => {
+  it("names the owner's largest plan, as /pricing does", () => {
+    catalogTiers.push({
+      priceId: 'price_1',
+      name: 'Bakery Plus',
+      description: null,
+      features: [],
+      amount: 4900,
+      currency: 'usd',
+      interval: 'month',
+      type: 'recurring',
+    });
+    try {
+      open(1256);
+      expect(screen.getAllByText('Bakery Plus')[0]).toBeInTheDocument();
+    } finally {
+      catalogTiers.pop();
+    }
+  });
+
+  it('is in the hero of the home page, cut off at the end of a box of a fixed shape', () => {
     const { container } = render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
@@ -130,7 +151,16 @@ describe('<DashboardPreview />', () => {
         </MemoryRouter>
       </QueryClientProvider>
     );
-    expect(container.querySelector('.app-window')).toHaveTextContent('Night Owl Pizza');
+    const app = container.querySelector('.app-window');
+    expect(app).toHaveTextContent('Night Owl Pizza');
+    // jsdom has no layout. Without `min-h-0` the box grows with the app instead of cutting it off.
+    expect(app).toHaveClass('h-5/4', 'overflow-hidden', '[--top-strip-h:0px]');
+    expect(app?.parentElement).toHaveClass(
+      'aspect-6/5',
+      'md:aspect-9/5',
+      'min-h-0',
+      'overflow-clip'
+    );
   });
 
   it('changes with its frame, as when a phone is turned', () => {
