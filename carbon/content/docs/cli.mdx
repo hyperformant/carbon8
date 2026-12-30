@@ -349,7 +349,7 @@ hand, edit `.env` to change what is deployed.
 |---------|----------------|-----------------|
 | Providers | `configure providers` | Your cloud provider's API token and object storage keys, and a Cloudflare token for DNS |
 | CI/CD | `configure cicd` | GitHub Actions builds your app image, see [below](#configure-cicd-subcommand) |
-| Payments | `configure payments` | Stripe. Create your products in Stripe first: the command lists their prices, and you pick the ones your public pricing page shows. Then set the two [plan prices](/docs/deployment#plan-prices) by hand, because checkout needs them |
+| Payments | `configure payments` | Stripe. Create your products in Stripe first: the command lists their prices, and you pick the ones your public pricing page shows. Then you say which price each [plan](/docs/deployment#plan-prices) charges |
 | OAuth | `configure oauth google` or `microsoft` | Sign-in with Google or Microsoft |
 | SMTP / Email | `configure email resend`, `postmark`, `sendgrid` or `smtp` | The service that sends your app's email |
 | Globalization | `configure globalization` | Which languages the app ships, see [below](#configure-globalization-subcommand) |
