@@ -135,7 +135,7 @@ function DocsSidebar({
             'flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors focus-visible:-outline-offset-2',
             page.slug === currentSlug
               ? 'panel-brand font-medium text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-accent'
+              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-accent-strong'
           )}
         >
           {page.frontmatter.title}

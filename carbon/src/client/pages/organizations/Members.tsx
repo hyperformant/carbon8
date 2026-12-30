@@ -263,7 +263,7 @@ export default function Members() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-destructive hover:text-destructive"
+                          className="text-destructive hover:bg-destructive hover:text-destructive-foreground"
                           onClick={() => setMemberToRemove(member)}
                         >
                           Leave
@@ -303,7 +303,7 @@ export default function Members() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-destructive hover:text-destructive"
+                      className="text-destructive hover:bg-destructive hover:text-destructive-foreground"
                       onClick={() => setInvitationToCancel(invitation)}
                     >
                       Cancel

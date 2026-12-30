@@ -259,7 +259,7 @@ export default function VendorMatrix() {
             <TabsTrigger
               key={tab.key}
               value={tab.key}
-              className="h-auto flex-none rounded-md border border-border-strong px-4 py-1.5 font-mono font-normal text-foreground hover:bg-accent active:border-current pointer-coarse:before:-inset-y-1"
+              className="h-auto flex-none rounded-md border border-border-strong px-4 py-1.5 font-mono font-normal text-foreground hover:bg-accent-strong active:border-current pointer-coarse:before:-inset-y-1"
             >
               {tab.label}
             </TabsTrigger>

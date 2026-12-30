@@ -46,7 +46,7 @@ function NavigationMenuItem({
 }
 
 const navigationMenuTriggerStyle = cva(
-  'hover:bg-accent focus:bg-accent data-popup-open:bg-accent relative tap-area rounded-md px-4.5 py-2.5 text-sm font-medium transition-colors group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center disabled:pointer-events-none disabled:opacity-50'
+  'hover:bg-accent-strong focus:bg-accent-strong data-popup-open:bg-accent-strong relative tap-area rounded-md px-4.5 py-2.5 text-sm font-medium transition-colors group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center disabled:pointer-events-none disabled:opacity-50'
 );
 
 function NavigationMenuTrigger({

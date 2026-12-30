@@ -66,7 +66,7 @@ body {
   --primary-foreground: #fff;                /* Text on it */
   --button: oklch(0.82 0.14 192);            /* Filled buttons, the same in both themes */
   --button-foreground: #041012;
-  --button-hover: var(--panel-brand-to);
+  --button-hover: color-mix(in srgb, var(--button-foreground) 16%, var(--button));
   --button-line: var(--panel-brand-line);    /* Only on a color close to the page's */
   --button-outline: var(--border-strong);    /* Buttons without a fill. Stronger on a panel */
   --secondary-accent: #ad1276;               /* Second brand color: small marks, chart lines */
@@ -115,8 +115,11 @@ body {
   --popover-foreground: var(--foreground);
   --overlay: rgb(0 0 0 / 0.45);              /* Behind dialogs, sheets and drawers */
 
-  /* Fills: hover, and loading placeholders, code and inner boxes */
+  /* Fills: a row under the mouse, loading placeholders, code and inner boxes. The strong one
+     is for a button or a link of the navigation under the mouse. Those are small, so they
+     need more to show. */
   --accent: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --accent-strong: color-mix(in oklab, var(--foreground) 16%, transparent);
   --accent-foreground: var(--foreground);
   --secondary: var(--accent);
   --secondary-foreground: var(--foreground);
@@ -148,7 +151,7 @@ body {
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
+  --sidebar-accent: var(--accent-strong);
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
@@ -274,6 +277,7 @@ html:not(.dark):has([data-app="sign-in"]) {
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-strong: var(--accent-strong);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warning: var(--warning);
@@ -390,15 +394,18 @@ html:root body {
   --success: var(--foreground);
   --success-foreground: var(--panel-from);
   --info: var(--foreground);
-  --button-hover: color-mix(in oklab, var(--button) 92%, var(--button-foreground));
+  --button-hover: color-mix(in srgb, var(--button-foreground) 16%, var(--button));
   --button-line: transparent;
   --button-outline: color-mix(in oklab, var(--foreground) 45%, transparent);
   --panel-line: transparent;
   /* What a plan leaves out. Still readable, contrast 4.5. */
   --panel-faint: var(--muted-foreground);
-  /* The fill of a label. An owner's color can need another one to read there. */
+  /* The fill of a label, and of a button under the mouse. An owner's color can need another
+     one to read there. */
   --panel-label-default: color-mix(in oklab, var(--foreground) 12%, transparent);
   --panel-label: var(--panel-label-default);
+  --accent-strong-default: color-mix(in oklab, var(--foreground) 16%, transparent);
+  --accent-strong: var(--accent-strong-default);
   --accent: color-mix(in oklab, var(--foreground) 8%, transparent);
   --accent-foreground: var(--foreground);
   --border: color-mix(in oklab, var(--foreground) 22%, transparent);
@@ -437,6 +444,7 @@ html:root body {
   --foreground: var(--panel-brand-text);
   --muted-foreground: var(--panel-brand-muted);
   --panel-label: var(--panel-brand-label, var(--panel-label-default));
+  --accent-strong: var(--panel-brand-hover, var(--accent-strong-default));
   --button: var(--panel-brand-button, var(--foreground));
   --button-foreground: var(--panel-brand-button-foreground, #f3f6f6);
 }
@@ -449,12 +457,13 @@ html:root body {
   --foreground: var(--panel-accent-text);
   --muted-foreground: var(--panel-accent-muted);
   --panel-label: var(--panel-accent-label, var(--panel-label-default));
+  --accent-strong: var(--panel-accent-hover, var(--accent-strong-default));
   --button: var(--panel-accent-button, var(--foreground));
   --button-foreground: var(--panel-accent-button-foreground, #f3f6f6);
 }
 
-/* These two can be any color, with dark or with light text (`l` is its lightness). So hover
-   is a sheet that moves away from the text, lighter under dark text and darker under light
+/* These two can be any color, with dark or with light text (`l` is its lightness). So a hovered
+   row is a sheet that moves away from the text, lighter under dark text and darker under light
    text, glass has less white the lighter the text is, and a field's line gets stronger. */
 .panel-brand,
 .panel-accent {
@@ -501,8 +510,6 @@ html:not(.dark) .panel-contrast,
   --muted-foreground: oklch(0.86 calc(0.02 * var(--tint, 1)) var(--hue, 195));
   --button: var(--primary-on-dark);
   --button-foreground: var(--primary-on-dark-foreground);
-  /* This button is bright with dark text, so it gets lighter, away from that text. */
-  --button-hover: color-mix(in oklab, var(--button) 80%, #fff);
   color-scheme: dark;
 }
 

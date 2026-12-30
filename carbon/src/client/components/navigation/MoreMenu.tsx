@@ -29,7 +29,7 @@ export function MoreButton({
       type="button"
       aria-current={here || undefined}
       className={cn(
-        'group relative flex cursor-pointer items-center rounded-md border border-transparent text-sm whitespace-nowrap transition-colors hover:bg-accent focus-visible:-outline-offset-2',
+        'group relative flex cursor-pointer items-center rounded-md border border-transparent text-sm whitespace-nowrap transition-colors hover:bg-accent-strong focus-visible:-outline-offset-2',
         here && 'panel-brand',
         className
       )}

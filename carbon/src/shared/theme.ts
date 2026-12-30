@@ -66,6 +66,9 @@ const HOVERED = 1.28;
 /** Text on a panel needs this to still reach 4.5 on a label there (`--panel-label`). */
 const READABLE_ON_LABEL = 6;
 
+/** And the text of a button needs this under the mouse. */
+const READABLE_ON_HOVER = 6.5;
+
 /**
  * A button or panel with less than this against a card would be lost on it. On the gray
  * page a color that shows on a card still shows by its hue. A gray has none.
@@ -152,6 +155,17 @@ function textOn(color: string): string {
   return contrast(WHITE, color) > contrast(BLACK, color) ? WHITE : BLACK;
 }
 
+/**
+ * What a button in this color has under the mouse: 16% of its text color over `fill`, as in
+ * index.css. Where the text would not read on that, it goes the other way.
+ */
+function hover(color: string, fill: string): string {
+  const text = textOn(color);
+  const away = contrast(text, WHITE) > contrast(text, BLACK) ? `${WHITE} 30%` : `${BLACK} 20%`;
+  const sheet = contrast(text, color) < READABLE_ON_HOVER ? away : `${text} 16%`;
+  return `color-mix(in srgb, ${sheet}, ${fill})`;
+}
+
 /** The color on a surface: darker on white, lighter on a dark one, in its hue, until it reads. */
 function onSurface(color: string, surface: string, need: number): string {
   const [lightness, chroma, hue] = toOklch(color);
@@ -184,8 +198,11 @@ function panel(name: 'brand' | 'accent', color: string): string {
     text,
     muted: shade(darkText ? 0.27 : 0.86, 0.38, READABLE),
     mark: shade(darkText ? 0.4 : 0.82, 0.64, VISIBLE),
+    hover: hover(color, 'transparent'),
     // A near-black button would vanish on a dark panel, so there it is light.
-    ...(darkText ? {} : { button: text, 'button-foreground': end }),
+    ...(darkText
+      ? {}
+      : { button: text, 'button-foreground': onSurface(end, WHITE, READABLE_ON_HOVER) }),
     // A label is filled with a little of the text color. Where the text would not read on
     // that, the fill goes the other way.
     ...(contrast(text, color) < READABLE_ON_LABEL && {
@@ -256,7 +273,7 @@ export function themeCss(theme: Theme): string {
       // owner's hue also moves the panel's own lightness a bit.
       const onDark = onSurface(color, DEEP, READABLE + 0.1);
       light.push(
-        `--button:${color};--button-foreground:${textOn(color)};`,
+        `--button:${color};--button-foreground:${textOn(color)};--button-hover:${hover(color, color)};`,
         `--primary-on-dark:${onDark};--primary-on-dark-foreground:${textOn(onDark)};`,
         // Lines and neutral panels take this hue, less of it for a color close to gray.
         `--hue:${Math.round((hue * 180) / Math.PI)};--tint:${Math.min(1, chroma / 0.1).toFixed(2)};`,

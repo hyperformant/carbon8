@@ -103,7 +103,7 @@ The owner picks one of four positions on the Theme page. The same links are in e
 
 ### Contrast
 
-Text reaches 4.5, or 3 from 24 px up. Outlines and marks that carry meaning reach 3. That holds in both themes, on every page, card and panel, on a hovered row and for every color an owner can pick. `carbon/tests/unit/shared/theme.test.ts` checks it for every color in the picker.
+Text reaches 4.5, or 3 from 24 px up. Outlines and marks that carry meaning reach 3. That holds in both themes, on every page, card and panel, on a hovered row or button and for every color an owner can pick. `carbon/tests/unit/shared/theme.test.ts` checks it for every color in the picker.
 
 ### Corners and sizes
 
@@ -127,7 +127,7 @@ Text reaches 4.5, or 3 from 24 px up. Outlines and marks that carry meaning reac
 
 - **Focus:** one ring everywhere, 2 px with a 2 px gap, so it shows next to a filled button and on every panel. Where a list would cut it off, as in a menu, it lies inside the item.
 - **Selected:** a solid fill or an extra outline, so it shows without telling colors apart.
-- **Hover:** a faint fill that keeps the text readable, or a line that turns Primary on a card that is a link.
+- **Hover:** a button or a link of the navigation takes on 16 % of its text color, twice as much as a row or a menu entry, because it is small. Where the text would not read on that, an owner's color goes the other way. The line of a card that is a link turns Primary. A destructive button fills with its red.
 - **Pressed:** the line of a button or tab takes the color of its text (`active:border-current`). Nothing fades while it is pressed, because that would cost contrast.
 - **Touch:** every control gives a finger 44 px without being larger on a desktop: a `pointer-coarse:` size, or `tap-area`.
 - **Menus and dialogs:** the color of a card with a line, a dialog over a plain dim.
