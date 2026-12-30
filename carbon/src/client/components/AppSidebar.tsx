@@ -1,7 +1,22 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DockedMenu, type NavigationProps } from '@/components/navigation/DockedMenu';
 import { FloatingBar } from '@/components/navigation/FloatingBar';
 import { Sidebar, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
+
+/** Whether the names are on the page: also for the 200ms in which the bar gets narrow. */
+function useNames(expanded: boolean) {
+  const [names, setNames] = useState(expanded);
+  useEffect(() => {
+    if (expanded) {
+      setNames(true);
+      return;
+    }
+    const timer = setTimeout(() => setNames(false), 200);
+    return () => clearTimeout(timer);
+  }, [expanded]);
+  return expanded || names;
+}
 
 /**
  * Docked left on a wide screen. Its button and Ctrl+B make it narrow, with only the
@@ -19,15 +34,17 @@ export function AppSidebar(props: NavigationProps) {
 
 function Menu(props: NavigationProps) {
   const { t } = useTranslation();
-  const collapsed = useSidebar().state === 'collapsed';
+  const { open } = useSidebar();
+  const names = useNames(open);
 
   return (
     <DockedMenu
       {...props}
-      collapsed={collapsed}
+      collapsed={!names}
+      leaving={names && !open}
       action={
         <SidebarTrigger
-          aria-label={t(collapsed ? 'navigation.expand' : 'navigation.collapse')}
+          aria-label={t(open ? 'navigation.collapse' : 'navigation.expand')}
           className="text-muted-foreground"
         />
       }
@@ -49,5 +66,8 @@ export function FloatingSidebar(props: NavigationProps) {
 
 function FloatingMenu(props: NavigationProps) {
   const { open, toggleSidebar } = useSidebar();
-  return <FloatingBar place="left" expanded={open} onToggle={toggleSidebar} {...props} />;
+  const names = useNames(open);
+  return (
+    <FloatingBar place="left" expanded={open} names={names} onToggle={toggleSidebar} {...props} />
+  );
 }
