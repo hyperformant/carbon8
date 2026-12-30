@@ -1,4 +1,4 @@
-import { HEX_COLOR, RADII, THEME_COLORS, THEME_DEFAULTS } from '@shared/theme';
+import { HEX_COLOR, RADII, scrollSeconds, THEME_COLORS, THEME_DEFAULTS } from '@shared/theme';
 import { IconLoader2 as Loader2, IconMoon as Moon, IconSun as Sun } from '@tabler/icons-react';
 import { useTheme } from 'next-themes';
 import { useState } from 'react';
@@ -270,7 +270,7 @@ export default function AdminTheme() {
                   </span>
                   <span className="font-mono text-xs text-muted-foreground">
                     {t('theme.smoothScrollDuration', {
-                      value: ((theme.smoothScrollIntensity / 100) * 2.0).toFixed(1),
+                      value: scrollSeconds(theme.smoothScrollIntensity).toFixed(1),
                     })}
                   </span>
                 </div>

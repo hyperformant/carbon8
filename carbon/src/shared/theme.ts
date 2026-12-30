@@ -27,7 +27,7 @@ export const THEME_DEFAULTS = {
   success: '#44e6b5',
   radius: '10px',
   smoothScrollEnabled: true,
-  smoothScrollIntensity: 60,
+  smoothScrollIntensity: 35,
   navigation: 'docked-left' as Navigation,
 };
 
@@ -35,6 +35,9 @@ export const THEME_DEFAULTS = {
 export type Theme = Partial<typeof THEME_DEFAULTS>;
 
 export const THEME_COLORS = ['primary', 'accent', 'destructive', 'warning', 'success'] as const;
+
+/** How long one turn of the wheel glides, for the 0 to 100 on /admin/theme. */
+export const scrollSeconds = (intensity: number) => (intensity / 100) * 2;
 
 /** In px, so a corner is the same size on the 16px app pages and the 18px reading pages. */
 export const RADII = ['0px', '4px', '8px', '10px', '12px', '16px'];
