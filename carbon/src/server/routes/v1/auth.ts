@@ -38,11 +38,11 @@ const authRoutes = new Hono<{ Variables: HonoVariables }>();
 // VALIDATION SCHEMAS
 // ============================================================================
 
-const unlockAccountSchema = z.object({
+export const unlockAccountSchema = z.object({
   email: z.string().email('Valid email is required'),
 });
 
-const updateSettingsSchema = z.object({
+export const updateSettingsSchema = z.object({
   mfa_enabled: z.boolean().optional(),
   user_docs_enabled: z.boolean().optional(),
   api_docs_enabled: z.boolean().optional(),

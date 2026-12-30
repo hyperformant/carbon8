@@ -242,7 +242,7 @@
 - Admin Dashboard
   - Service health overview
   - Security settings (MFA enforcement toggle)
-  - Documentation visibility settings (User Docs `/docs` route, API Docs `/api/docs` + `/api/openapi.json`, server-enforced, both default on)
+  - Documentation visibility settings (User Docs `/docs` route, API Docs `/api/docs` + `/api/openapi.json`, server-enforced; User Docs start on, API Docs start off in production)
   - Locked accounts list with manual unlock
 - User Management
   - Paginated, searchable, sortable user list
@@ -324,8 +324,8 @@
 - Type-safe context injection (user and session per request)
 - Middleware stack: secure headers, timeout, logging, rate limiting, CORS, CSRF origin check, body size limit, session lookup
 - Structured logging via Pino (info in production, debug in development with pretty-printing)
-- OpenAPI 3.0 spec at `/api/openapi.json`
-- Scalar API Reference at `/api/docs` (dev only)
+- OpenAPI 3.1 spec at `/api/openapi.json`: every route of the app's own API, with its inputs, its answers and who may call it. A test fails while a route is missing
+- Scalar API Reference at `/api/docs`: on in development, off in production until a super admin turns it on
 - Swagger UI at `/api/swagger` (dev only)
 - Health check endpoints: `/api/health` (liveness probe, no DB check) and `/api/health/ready` (readiness probe, checks DB connectivity)
 - Admin API endpoints: `GET /api/v1/admin/stats` (super admin stats), `GET /api/v1/admin/performance` (service performance/health checks)

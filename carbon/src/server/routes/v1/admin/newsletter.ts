@@ -116,7 +116,7 @@ adminNewsletterRoutes.get('/stats', async (c) => {
 /**
  * Send newsletter to all active subscribers
  */
-const sendNewsletterSchema = z.object({
+export const sendNewsletterSchema = z.object({
   subject: z.string().min(1, 'Subject is required').max(300),
   html: z.string().min(1, 'Content is required').max(100000),
 });
