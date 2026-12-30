@@ -118,6 +118,28 @@ describe('DELETE /api/v1/me cancels billing through the active provider', () => 
   });
 });
 
+describe('DELETE /api/v1/me and the organizations of the user', () => {
+  const remove = () => app().request('/api/v1/me', { method: 'DELETE' });
+  const membership = { organizationId: ORG_ID, role: 'OWNER', name: 'Acme' };
+
+  it('refuses the only owner of a shared organization, and touches nothing', async () => {
+    selectResults.length = 0;
+    selectResults.push([membership], [{ role: 'OWNER' }, { role: 'ADMIN' }]);
+    const res = await remove();
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain('the only owner of "Acme"');
+    expect(provider.cancelActiveSubscriptions).not.toHaveBeenCalled();
+    expect(deleteMock).not.toHaveBeenCalled();
+  });
+
+  it('cancels the subscription of an organization that goes with the account', async () => {
+    selectResults.length = 0;
+    selectResults.push([membership], [{ role: 'OWNER' }], [{ stripeCustomerId: 'cus_org' }]);
+    expect((await remove()).status).toBe(200);
+    expect(provider.cancelActiveSubscriptions).toHaveBeenCalledExactlyOnceWith('cus_org');
+  });
+});
+
 describe('DELETE /api/v1/organizations/:orgId cancels its subscription first', () => {
   const remove = () => app().request(`/api/v1/organizations/${ORG_ID}`, { method: 'DELETE' });
   /** The caller owns ORG_ID and one more organization. */

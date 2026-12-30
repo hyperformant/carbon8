@@ -526,7 +526,7 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
       expect(await whoami(user.jar)).toBeNull();
     });
 
-    it('takes the organizations nobody else is in, and leaves the shared ones', async () => {
+    it('takes the organizations nobody else is in, and leaves the shared ones once handed over', async () => {
       const user = await member();
       const colleague = await member();
       const create = async (kind: string) => {
@@ -540,9 +540,21 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
       const solo = await create('solo');
       const shared = await create('shared');
       await db.query(
-        `insert into public.memberships (user_id, organization_id, role) values ($1, $2, 'OWNER')`,
+        `insert into public.memberships (user_id, organization_id, role) values ($1, $2, 'ADMIN')`,
         [colleague.id, shared]
       );
+      const refused = await send('DELETE', '/api/v1/me', user.jar);
+      expect(refused.status).toBe(400);
+      expect((await refused.json()).error).toContain('only owner');
+      expect(await userIdOf(user.email)).toBe(user.id);
+
+      const handOver = await send(
+        'PATCH',
+        `/api/v1/organizations/${shared}/members/${colleague.id}`,
+        user.jar,
+        { role: 'OWNER' }
+      );
+      expect(handOver.status).toBe(200);
       expect((await send('DELETE', '/api/v1/me', user.jar)).status).toBe(200);
       const { rows } = await db.query<{ id: string }>(
         'select id from public.organizations where id = any($1)',
