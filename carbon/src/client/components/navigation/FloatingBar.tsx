@@ -61,14 +61,19 @@ function lookOf(place: Place, links: number, expanded: boolean) {
         'tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5',
         row('ml-0.75', 'pl-3.25')
       ),
-      // The padding puts the links in the middle of the bar: less is below them than above.
-      nav: cn('min-h-0 w-full', !many && 'pb-2.5'),
+      nav: 'min-h-0 w-full',
       list: cn('h-full flex-col items-stretch justify-center', many ? 'gap-0.5' : 'gap-2'),
       link: many
         ? cn('tap-area size-10.75 [&_svg]:size-4.75', row('ml-0.5', 'pl-3.25'))
         : cn('size-12 [&_svg]:size-5.25', row('', 'pl-3')),
-      toggle:
-        'tap-area mb-3.5 ml-1.5 size-9 self-start [&_svg]:size-4.75 [@media(max-height:32rem)]:mb-1.5',
+      // As high as a link, and as far from the profile row (which begins 6px above the picture)
+      // as the links are from each other. A low window needs that room for links.
+      toggle: cn(
+        'self-start [@media(max-height:32rem)]:mb-1.5 [@media(max-height:32rem)]:ml-1.5 [@media(max-height:32rem)]:size-9',
+        many
+          ? 'tap-area mb-2 ml-[0.15625rem] size-10.75 [&_svg]:size-4.75'
+          : 'mb-3.5 size-12 [&_svg]:size-5.25'
+      ),
       profile: cn(
         'tap-area',
         // Higher than the picture, for the hover color, but it takes no more room.
