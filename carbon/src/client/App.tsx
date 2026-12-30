@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AppTheme } from './components/AppTheme';
 import { HostMaintenanceNotice } from './components/admin/HostMaintenanceNotice';
+import { TwoFactorGate } from './components/admin/TwoFactorGate';
 import { useAuth } from './components/auth/AuthProvider';
 import { AppLayout } from './components/layouts/AppLayout';
 import { PageSpinner } from './components/PageSpinner';
@@ -210,7 +211,9 @@ function AppRoutes() {
         <Route
           element={
             <SuperAdminProtectedRoute>
-              <AppLayout banner={<HostMaintenanceNotice />} />
+              <TwoFactorGate>
+                <AppLayout banner={<HostMaintenanceNotice />} />
+              </TwoFactorGate>
             </SuperAdminProtectedRoute>
           }
         >

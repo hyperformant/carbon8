@@ -19,8 +19,8 @@ afterEach(() => {
   document.head.removeAttribute('data-app');
 });
 
-const openPage = (path: string, role: string) => {
-  signedIn({ role });
+const openPage = (path: string, role: string, twoFactorVerified = true) => {
+  signedIn({ role }, { twoFactorVerified });
   return renderApp(path, <Route path="*" element={<App />} />, (app) => (
     <OrganizationsProvider>
       <NotificationProvider>{app}</NotificationProvider>
@@ -35,6 +35,22 @@ it('sends someone who is not a super admin to the dashboard, before a page asks 
   expect(requests.filter((each) => each.includes('/admin/') && !each.endsWith('/theme'))).toEqual(
     []
   );
+});
+
+it('shows a super admin without a second factor where to set one up, and asks for no admin data', async () => {
+  await openPage('/admin/jobs', 'super_admin', false);
+  expect(await screen.findByRole('heading', { name: /needs two-factor/ })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Set up two-factor' })).toHaveAttribute(
+    'href',
+    '/settings/security'
+  );
+  expect(screen.getByTestId('location')).toHaveTextContent('at:/admin/jobs');
+  expect(
+    requests.filter(
+      (each) =>
+        each.includes('/admin/') && !each.endsWith('/theme') && !each.includes('forwardauth-cookie')
+    )
+  ).toEqual([]);
 });
 
 // It is gray in the light theme from the first paint on, and a page to read is white.

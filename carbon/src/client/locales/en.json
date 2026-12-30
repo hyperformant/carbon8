@@ -516,6 +516,12 @@
     }
   },
   "admin": {
+    "twoFactorGate": {
+      "title": "Super Admin needs two-factor",
+      "description": "These pages can change everything in your app, so a password alone is not enough. Set up an authenticator app or a passkey once, then come back.",
+      "setUp": "Set up two-factor",
+      "back": "Back to the dashboard"
+    },
     "hostMaintenance": {
       "title": "A restart is needed to finish security updates",
       "body": "Security updates are installed on {{servers}} and take effect after a restart. Nothing restarts on its own. To restart safely, run {{command}} from your project.",

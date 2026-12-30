@@ -5,7 +5,7 @@ passed a second factor), whatever `app_settings.mfa_enabled` says: the
 `requireSuperAdmin` / `checkSuperAdmin` routes, the ForwardAuth cookie and
 verify-role, and Better Auth's `/admin/*` endpoints (impersonation). A super
 admin without two-factor gets `403 mfa_required` with `mfa_enrolled: false`,
-which the client already turns into a trip to `/settings/security`. Signing
+and the admin pages show a notice that links to `/settings/security`. Signing
 in, reading its own session and profile, and the two-factor endpoints stay
 open, so the first-boot `ADMIN_EMAIL` account can enroll.
 
