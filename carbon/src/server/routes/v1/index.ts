@@ -331,19 +331,34 @@ v1Routes.delete('/me', requireAal2, async (c) => {
     );
   }
 
-  // Organizations nobody else belongs to go with the account.
+  // Organizations nobody else belongs to go with the account. A shared one
+  // keeps an owner: its only owner hands it over first, as before leaving it.
   const userMemberships = await adminDb
-    .select({ organizationId: memberships.organizationId })
+    .select({
+      organizationId: memberships.organizationId,
+      role: memberships.role,
+      name: organizations.name,
+    })
     .from(memberships)
+    .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
     .where(eq(memberships.userId, user.id));
 
   const soloOrgIds: string[] = [];
-  for (const { organizationId } of userMemberships) {
-    const [{ value: memberCount }] = await adminDb
-      .select({ value: count() })
+  for (const { organizationId, role, name } of userMemberships) {
+    const members = await adminDb
+      .select({ role: memberships.role })
       .from(memberships)
       .where(eq(memberships.organizationId, organizationId));
-    if (memberCount === 1) soloOrgIds.push(organizationId);
+    if (members.length === 1) {
+      soloOrgIds.push(organizationId);
+    } else if (role === 'OWNER' && members.filter((m) => m.role === 'OWNER').length === 1) {
+      return c.json(
+        {
+          error: `You are the only owner of "${name}". Transfer ownership on its Members page before you delete your account.`,
+        },
+        400
+      );
+    }
   }
 
   // A provider that refuses does not keep anyone's account: the log names the

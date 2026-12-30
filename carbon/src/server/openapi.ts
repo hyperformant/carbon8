@@ -334,10 +334,11 @@ const paths: Record<string, Partial<Record<'get' | 'post' | 'patch' | 'delete', 
     delete: {
       tags: ['Account'],
       summary: 'Delete your account',
-      description: `You must have signed in within the last 10 minutes. ${whileMfaRequired} Organizations where you are the only member are deleted too. Your own subscription and theirs are cancelled. Files you uploaded stay in storage. A super admin cannot use this route.`,
+      description: `You must have signed in within the last 10 minutes. ${whileMfaRequired} If you are the only owner of an organization with other members, hand it over first. Organizations where you are the only member are deleted too. Your own subscription and theirs are cancelled. Files you uploaded stay in storage. A super admin cannot use this route.`,
       security: signedIn,
       responses: {
         200: done,
+        400: error('You are the only owner of an organization that has other members.'),
         401: notSignedIn,
         403: json(
           'You signed in too long ago (`reauth_required`), this session has not passed a second factor, or you are a super admin.',
