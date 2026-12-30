@@ -6,7 +6,7 @@ order: 100
 
 {/* Template starting point, not legal advice; have counsel review before launch. */}
 
-**Last updated:** July 2026
+**Last updated:** December 2026
 
 This Privacy Policy describes how {props.projectName} ("we", "us", or "our") collects, uses, and shares your personal information when you use our service.
 
@@ -14,18 +14,18 @@ This Privacy Policy describes how {props.projectName} ("we", "us", or "our") col
 
 ### Information You Provide
 
-- **Account information**: Email address, name, and password when you create an account.
+- **Account information**: Email address, name, and password when you create an account. If you sign in with Google or Microsoft, we receive your email address, name, and picture from them.
 - **Billing information**: Payment details processed securely through our payment provider. We do not store credit card numbers.
 - **Organization data**: Organization names, member roles, and settings you configure.
 - **Content**: Any data, files, or content you create or upload through the service.
-- **Communications**: Messages you send to us through contact forms or email.
+- **Communications**: Messages you send to us through contact forms or email, and your email address if you subscribe to our newsletter.
 
 ### Information Collected Automatically
 
 - **Usage data**: Pages visited, features used, and actions taken within the service.
-- **Device information**: Browser type, operating system, and device identifiers.
-- **Log data**: IP addresses, access times, and referring URLs.
-- **Cookies**: Essential cookies for authentication and session management. We do not use advertising or tracking cookies.
+- **Device information**: Browser type and operating system.
+- **Log data**: IP addresses and access times, including a security log of sign-ins and account changes.
+- **Cookies**: Essential cookies for authentication and session management, and one that remembers how wide your menu is. Your browser also keeps your theme, language, selected organization, and the notices you closed. We do not use advertising or tracking cookies.
 
 ## How We Use Your Information
 
@@ -53,7 +53,7 @@ Where the GDPR or similar laws apply, we process your information on the followi
 
 We do not sell your personal information. We may share your information with:
 
-- **Service providers**: Payment processors, email delivery services, and hosting providers that help us operate the service.
+- **Service providers**: Payment processors, email delivery services, and hosting providers that help us operate the service. Where we use them, also sign-in providers (Google, Microsoft), bot protection (Cloudflare Turnstile), and web analytics (Plausible).
 - **Legal requirements**: When required by law, subpoena, or to protect our rights and the safety of our users.
 - **Business transfers**: In connection with a merger, acquisition, or sale of assets, with notice to affected users.
 
@@ -61,7 +61,8 @@ We do not sell your personal information. We may share your information with:
 
 We implement industry-standard security measures including:
 
-- Encryption in transit (TLS/HTTPS) and at rest
+- Encryption in transit (TLS/HTTPS)
+- Passwords stored only as hashes
 - Row-level security (RLS) for database access control
 - Rate limiting and brute force protection
 - Regular security audits and monitoring
@@ -73,7 +74,7 @@ If we become aware of a breach affecting your personal data, we will notify you 
 
 - **Account data**: Retained while your account is active. Deleted within 30 days of account closure, subject to legal retention requirements.
 - **Backups**: Database backups are retained for 30 days and then permanently deleted.
-- **Logs**: Server logs are retained for 90 days for security and debugging purposes.
+- **Logs**: For security and debugging purposes, failed sign-in attempts are retained for 30 days and the security log for 365 days, also after an account is deleted. Server logs are overwritten as new ones come in.
 
 ## Your Rights
 
