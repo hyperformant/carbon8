@@ -20,7 +20,7 @@ export interface SetupFlags {
 }
 
 export type SetupStepId =
-  'create' | 'customize' | 'email' | 'oauth' | 'analytics' | 'payments' | 'deploy';
+  'create' | 'customize' | 'email' | 'payments' | 'oauth' | 'analytics' | 'deploy';
 
 export interface SetupIntegration {
   /** As the CLI names it: `carbon8 configure email resend`. */
@@ -75,6 +75,12 @@ const STEP_DEFS: StepDef[] = [
     ],
     done: (f) => f.email,
   },
+  {
+    id: 'payments',
+    command: 'carbon8 configure payments',
+    done: (f) => f.payments || f.billingOptOut,
+    optedOut: (f) => f.billingOptOut && !f.payments,
+  },
   { id: 'oauth', command: 'carbon8 configure oauth', done: (f) => f.oauth },
   {
     id: 'analytics',
@@ -83,12 +89,6 @@ const STEP_DEFS: StepDef[] = [
       { id: 'plausible', name: 'Plausible', isPartner: true, url: 'https://plausible.io/register' },
     ],
     done: (f) => f.analytics,
-  },
-  {
-    id: 'payments',
-    command: 'carbon8 configure payments',
-    done: (f) => f.payments || f.billingOptOut,
-    optedOut: (f) => f.billingOptOut && !f.payments,
   },
   { id: 'deploy', command: 'carbon8 deploy', done: (f) => f.deployed },
 ];

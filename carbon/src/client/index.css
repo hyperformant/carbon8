@@ -698,6 +698,7 @@ html:not(.dark) .panel-contrast,
   [data-slot="switch"][data-checked],
   [data-slot="tabs-trigger"][data-active],
   [data-slot^="toggle"][aria-pressed="true"],
+  [data-slot="step-name"][data-active],
   [data-slot="progress-indicator"],
   .panel-brand[aria-current] {
     forced-color-adjust: none;
