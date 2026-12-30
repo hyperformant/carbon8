@@ -10,7 +10,9 @@
     "notLoaded": "Could not be loaded",
     "refresh": "Refresh",
     "retry": "Retry",
+    "copied": "Copied",
     "copyFailed": "Could not be copied",
+    "copyName": "Copy {{name}}",
     "actionsFor": "Actions for {{name}}",
     "archiveName": "Archive {{name}}",
     "deleteName": "Delete {{name}}",
@@ -520,6 +522,44 @@
       "unsubscribed": "Unsubscribed"
     },
     "setupProgress": "Setup progress",
+    "setup": {
+      "next": "Next setup step",
+      "step": "Step {{number}} of {{total}}",
+      "stepDone": "Step {{number}} of {{total}}, done",
+      "stepSkipped": "Step {{number}} of {{total}}, skipped",
+      "isDone": "done",
+      "isSkipped": "skipped",
+      "count": "{{done}} of {{total}} done",
+      "provider": "Provider",
+      "partner": "Partner: {{name}}",
+      "createAccount": "Create your {{name}} account",
+      "readGuide": "Read the {{name}} guide",
+      "skipPayments": "Not charging? Skip payments",
+      "steps": {
+        "create": { "name": "Create", "text": "Scaffold a new app from the starter." },
+        "customize": {
+          "name": "Customize",
+          "text": "Boot the full stack locally, then make it yours."
+        },
+        "email": {
+          "name": "Email",
+          "text": "Send sign-up and password reset emails. Needed before you go live."
+        },
+        "oauth": { "name": "Social logins", "text": "Let users sign in with Google or Microsoft." },
+        "analytics": {
+          "name": "Analytics",
+          "text": "Add privacy-friendly, cookie-free web analytics."
+        },
+        "payments": { "name": "Payments", "text": "Take subscriptions and one-time payments." },
+        "deploy": { "name": "Deploy", "text": "Go live with SSL, backups and DNS handled for you." }
+      },
+      "providers": {
+        "resend": "3,000 emails a month for free, set up in 5 minutes",
+        "postmark": "Fast, reliable transactional email",
+        "sendgrid": "Scales to high volume",
+        "smtp": "Bring your own mail server"
+      }
+    },
     "restartFailed": "The restart failed.",
     "showToUsers": "Show {{name}} to users",
     "overview": {

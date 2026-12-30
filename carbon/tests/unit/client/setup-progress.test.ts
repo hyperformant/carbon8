@@ -25,13 +25,11 @@ describe('buildSetupProgress', () => {
     expect(r.total).toBe(7);
   });
 
-  it('always counts create + customize as done (non-zero start at 29%)', () => {
+  it('always counts create + customize as done', () => {
     const r = buildSetupProgress(base);
     expect(r.steps.find((s) => s.id === 'create')?.done).toBe(true);
     expect(r.steps.find((s) => s.id === 'customize')?.done).toBe(true);
     expect(r.doneCount).toBe(2);
-    expect(r.percent).toBe(29); // round(2/7 * 100)
-    expect(r.remaining).toBe(5);
   });
 
   it('marks the first incomplete step as current', () => {
@@ -39,7 +37,7 @@ describe('buildSetupProgress', () => {
     expect(buildSetupProgress({ ...base, email: true }).current?.id).toBe('oauth');
   });
 
-  it('reflects detection flags and reaches 100%', () => {
+  it('has no current step when all are done', () => {
     const r = buildSetupProgress({
       ...base,
       email: true,
@@ -48,8 +46,7 @@ describe('buildSetupProgress', () => {
       payments: true,
       deployed: true,
     });
-    expect(r.complete).toBe(true);
-    expect(r.percent).toBe(100);
+    expect(r.doneCount).toBe(r.total);
     expect(r.current).toBeNull();
   });
 

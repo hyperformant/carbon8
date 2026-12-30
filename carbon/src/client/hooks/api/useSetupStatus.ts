@@ -7,7 +7,7 @@ const SETUP_KEY = ['admin', 'setup-status'] as const;
 
 /**
  * Super-admin setup progress. Fetches the runtime-detected configure/deploy
- * flags and derives the ordered checklist + completion percentage. The
+ * flags and derives the ordered steps. The
  * `setBillingOptOut` mutation persists the "launching without charging" choice.
  */
 export function useSetupStatus(options?: { enabled?: boolean }) {
