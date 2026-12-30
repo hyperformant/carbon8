@@ -45,31 +45,34 @@ const PHONE_CORNERS = 'rounded-[calc(var(--radius)*2.4)]';
 function lookOf(place: Place, links: number, expanded: boolean) {
   if (place === 'left') {
     const many = links > 7;
-    // With names: as high as without, and the icon at the same place, so nothing jumps.
-    const row = (left: string) => expanded && cn('w-full justify-start gap-3 pr-3', left);
+    // Everything is placed from the left edge, with and without names: centered, the icons
+    // would move while the bar changes its width.
+    const row = (icon: string, names: string) =>
+      expanded ? cn('w-full justify-start gap-3 pr-3', names) : cn('self-start', icon);
     return {
       // In a low window, a phone on its side, everything is closer together.
-      bar: cn(
-        'h-full flex-col rounded-3xl pt-5 pb-4.5 [@media(max-height:32rem)]:py-3',
-        expanded && 'px-3'
+      bar: 'h-full flex-col rounded-3xl px-3 pt-5 pb-4.5 [@media(max-height:32rem)]:py-3',
+      logo: 'tap-area ml-2.5 max-w-[calc(100%-0.625rem)] self-start [&_img:first-child]:h-8',
+      switcher: cn(
+        'tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5',
+        row('ml-0.75', 'pl-3.25')
       ),
-      logo: cn('tap-area [&_img:first-child]:h-8', expanded && 'max-w-full self-start pl-2.5'),
-      switcher: cn('tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5', row('pl-3.25')),
-      back: cn('tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5', row('pl-3.25')),
+      back: cn(
+        'tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5',
+        row('ml-0.75', 'pl-3.25')
+      ),
       // The padding puts the links in the middle of the bar: less is below them than above.
-      nav: cn('min-h-0', !many && 'pb-3', expanded && 'w-full'),
-      list: cn(
-        'h-full flex-col justify-center',
-        expanded ? 'items-stretch' : 'items-center',
-        many ? 'gap-0.5' : 'gap-2'
-      ),
+      nav: cn('min-h-0 w-full', !many && 'pb-3'),
+      list: cn('h-full flex-col items-stretch justify-center', many ? 'gap-0.5' : 'gap-2'),
       link: many
-        ? cn('tap-area size-10.75 [&_svg]:size-4.75', row('pl-3.25'))
-        : cn('size-12 [&_svg]:size-5.25', row('pl-3')),
-      toggle: cn('tap-area size-9 [&_svg]:size-4.75', row('pl-3.25')),
+        ? cn('tap-area size-10.75 [&_svg]:size-4.75', row('ml-0.5', 'pl-3.25'))
+        : cn('size-12 [&_svg]:size-5.25', row('', 'pl-3')),
+      toggle: cn('tap-area size-9 [&_svg]:size-4.75 [&_svg]:shrink-0', row('ml-1.5', 'pl-3.25')),
       profile: cn(
         'tap-area',
-        expanded && 'h-8.5 w-full gap-2.5 rounded-full pr-2 pl-1.75 [&_[data-slot=avatar]]:size-8.5'
+        expanded
+          ? 'h-8.5 w-full gap-2.5 rounded-full pr-2 pl-1.75 [&_[data-slot=avatar]]:size-8.5'
+          : 'ml-1.75 self-start'
       ),
       beside: besideBar('right', expanded ? 240 : 72),
     };

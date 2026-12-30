@@ -391,8 +391,12 @@ describe('Floating left', () => {
     unmount();
     await openApp('/dashboard', { navigation: 'floating-left' });
     // The logo does the same, and does not leave the page.
-    await userEvent.click(await screen.findByRole('button', { name: /: Show icons only$/ }));
+    const wide = await screen.findByRole('button', { name: /: Show icons only$/ });
+    const place = wide.className;
+    await userEvent.click(wide);
     expect(named()).toBe(false);
+    // Placed the same way in both, so it does not move while the bar changes its width.
+    expect(button(/: Show names$/).className).toBe(place);
     await userEvent.click(button(/: Show names$/));
     expect(named()).toBe(true);
     expect(button(/: Show icons only$/)).toHaveFocus();
