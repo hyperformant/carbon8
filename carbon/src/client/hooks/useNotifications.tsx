@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
+import { type ReactNode, useCallback, useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { ApiError, apiJson } from '@/lib/api';
+import { NotificationContext } from '@/lib/contexts';
 
 export type NotificationType = 'info' | 'warning' | 'error' | 'success';
 export type NotificationVisibility = 'all' | 'authenticated' | 'public';
@@ -22,7 +23,7 @@ export type Notification = {
   createdAt: string;
 };
 
-type NotificationContextValue = {
+export type NotificationContextValue = {
   notifications: Notification[];
   hasNotifications: boolean;
   isLoading: boolean;
@@ -35,8 +36,6 @@ type NotificationContextValue = {
   dismissNotification: (id: string) => void;
   refetch: () => void;
 };
-
-const NotificationContext = createContext<NotificationContextValue | null>(null);
 
 /** What was closed in this browser. A visitor has no account that could remember it. */
 const CLOSED_KEY = 'closed-notifications';
