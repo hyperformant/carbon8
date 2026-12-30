@@ -1,3 +1,4 @@
+import { scrollSeconds, THEME_DEFAULTS } from '@shared/theme';
 import Lenis from 'lenis';
 import { useEffect, useRef } from 'react';
 
@@ -12,8 +13,9 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
     }
 
     const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - 2 ** (-10 * t)),
+      duration: scrollSeconds(THEME_DEFAULTS.smoothScrollIntensity),
+      // Slows down evenly. With most of the way done at once, 1 second and 2 feel the same.
+      easing: (t) => 1 - (1 - t) ** 3,
       smoothWheel: true,
       touchMultiplier: 2,
       // `overflow: hidden` does not stop Lenis. An open dialog or menu sets it to hold the
@@ -52,8 +54,9 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
       const lenis = lenisRef.current;
       if (!lenis) return;
 
-      lenis.options.smoothWheel = enabled;
-      lenis.options.duration = (intensity / 100) * 2.0;
+      // Lenis reads a duration of 0 as none, and then glides at a pace of its own.
+      lenis.options.smoothWheel = enabled && intensity > 0;
+      lenis.options.duration = scrollSeconds(intensity);
     };
 
     document.addEventListener('theme:scroll-settings', handler);

@@ -106,7 +106,9 @@ describe('the open app', () => {
     stored = { smoothScrollEnabled: false };
     await openApp({ page: false });
     document.removeEventListener('theme:scroll-settings', listen);
-    expect(heard.mock.calls).toEqual([[{ enabled: false, intensity: 60 }]]);
+    expect(heard.mock.calls).toEqual([
+      [{ enabled: false, intensity: THEME_DEFAULTS.smoothScrollIntensity }],
+    ]);
   });
 });
 
@@ -251,7 +253,7 @@ describe('changing the theme', () => {
         {
           primary: '#ef4444',
           accent: '#123456',
-          smoothScrollIntensity: 70,
+          smoothScrollIntensity: THEME_DEFAULTS.smoothScrollIntensity + 10,
           smoothScrollEnabled: false,
           radius: '0px',
         },

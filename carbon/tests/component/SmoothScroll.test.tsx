@@ -13,9 +13,8 @@ const construct = vi.fn();
 
 vi.mock('lenis', () => ({
   default: class {
-    options = {};
-    constructor(opts: unknown) {
-      construct(opts);
+    constructor(public options: unknown) {
+      construct(options);
     }
     raf(t: number) {
       lenisRaf(t);
@@ -83,6 +82,29 @@ describe('SmoothScroll', () => {
 
     rerender(page(false));
     await waitFor(() => expect(takesTheWheel()).toBe(true));
+  });
+
+  it('glides for as long as the Theme page says, and at 0 not at all', () => {
+    setReducedMotion(false);
+    render(<SmoothScroll>hi</SmoothScroll>);
+    const options = construct.mock.calls[0][0];
+    const set = (enabled: boolean, intensity: number) =>
+      document.dispatchEvent(
+        new CustomEvent('theme:scroll-settings', { detail: { enabled, intensity } })
+      );
+
+    set(true, 100);
+    expect(options).toMatchObject({ smoothWheel: true, duration: 2 });
+    set(true, 5);
+    expect(options).toMatchObject({ smoothWheel: true, duration: 0.1 });
+    set(true, 0);
+    expect(options.smoothWheel).toBe(false);
+    set(false, 100);
+    expect(options.smoothWheel).toBe(false);
+
+    // Most of the way is still ahead after a tenth of the time, so a longer time shows.
+    expect(options.easing(0.1)).toBeLessThan(0.3);
+    expect(options.easing(1)).toBe(1);
   });
 
   it('does not initialize Lenis under reduced-motion', () => {
