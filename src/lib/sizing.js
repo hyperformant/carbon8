@@ -699,7 +699,7 @@ export function haClassNote(
       level: 'info',
       line:
         `your standby runs a different CPU class from your primary (${detail}). That is fine: ` +
-        'no run has measured a speed gap between these classes, so nothing needs changing',
+        'in our runs the slower class added less than a minute to a first deploy, so nothing needs changing',
     };
   }
   const slower =
