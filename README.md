@@ -223,7 +223,7 @@ Same family, different starting point. If your app already exists, those tools a
 </details>
 
 ### Infrastructure
-- New environments in minutes, and warm redeploys in seconds (<!-- perf:warm-deploy:hetzner/k8s -->12.1s<!-- /perf --> k8s / <!-- perf:warm-deploy:hetzner/compose -->14.8s<!-- /perf --> compose, [measured](#performance))
+- New environments in minutes, and warm redeploys in seconds (<!-- perf:warm-deploy:hetzner/k8s -->13.8s<!-- /perf --> k8s / <!-- perf:warm-deploy:hetzner/compose -->29.0s<!-- /perf --> compose, [measured](#performance))
 - Security hardened from day one, with automatic operator CIDR firewalling
 - Automated deployments via CI/CD
 - Auto-scaling (2-10+ replicas)
@@ -281,9 +281,9 @@ The rows are the deploy scenarios a default CI run covers on each provider. _pen
 <!-- BEGIN:perf-table -->
 | Provider | Scenario | Cold `deploy` | Warm `deploy` | `backup` | `restore` | `scale` | `destroy` | `failover` |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Hetzner Cloud | `compose` | 1m 44s | 14.8s | 5.5s | 2m 28s | 3m 18s | 14.4s | - |
-| | `k8s` | 3m 25s | 12.1s | 25.5s | 1m 31s | 1m 58s | 1m 17s | - |
-| | `k8s-ha` | 3m 35s | 28.6s | 23.1s | 2m 7s | 4m 4s | 1m 19s | 3m 16s |
+| Hetzner Cloud | `compose` | 2m 31s | 29.0s | 4.6s | 2m 39s | 2m 14s | 14.9s | - |
+| | `k8s` | 3m 19s | 13.8s | 24.1s | 1m 35s | 2m 18s | 1m 32s | - |
+| | `k8s-ha` | 5m 3s | 28.3s | 28.6s | 2m 18s | 5m 5s | 1m 39s | 3m 3s |
 | DigitalOcean | `compose` | 2m 28s | 19.9s | 4.4s | 2m 42s | 2m 18s | 25.5s | - |
 | | `k8s` | 3m 6s | 22.9s | 35.2s | 1m 24s | 2m 23s | 1m 6s | - |
 | | `k8s-ha` | 3m 24s | 23.3s | 12.6s | 1m 53s | 4m 5s | 1m 8s | 2m 21s |
@@ -297,7 +297,7 @@ The rows are the deploy scenarios a default CI run covers on each provider. _pen
 | | `k8s` | 5m 10s | 19.2s | 25.6s | 1m 48s | 2m 31s | 1m 47s | - |
 | | `k8s-ha` | 5m 23s | 41.5s | 31.4s | 3m 18s | 5m 31s | 1m 50s | 5m 29s |
 
-_Latest green CI runs: Hetzner Cloud `20e286a` (2026-11-27) · DigitalOcean `2172a07` (2026-12-04) · Linode `c5e976a` (2026-12-04) · Vultr `37364c2` (2026-12-06) · Scaleway `f0e86de` (2026-11-27) · GitHub-hosted runner · methodology: [docs/tests.md](./docs/tests.md)._
+_Latest green CI runs: Hetzner Cloud `4b5f90d` (2026-12-30) · DigitalOcean `2172a07` (2026-12-04) · Linode `c5e976a` (2026-12-04) · Vultr `37364c2` (2026-12-06) · Scaleway `f0e86de` (2026-11-27) · GitHub-hosted runner · methodology: [docs/tests.md](./docs/tests.md)._
 <!-- END:perf-table -->
 
 `k8s-ha` (pilot-light multi-region with one-command failover) runs on all five providers today.
