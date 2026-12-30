@@ -39,7 +39,7 @@ export interface SetupStep {
   done: boolean;
   /** The first step that is not done. */
   current: boolean;
-  /** True only for the payments step when the operator opted out. */
+  /** True only for the payments step, when the operator opted out and set none up since. */
   optedOut?: boolean;
   /** The first one is recommended. */
   integrations?: SetupIntegration[];
@@ -71,7 +71,7 @@ const STEP_DEFS: StepDef[] = [
       { id: 'resend', name: 'Resend', isPartner: true, url: 'https://resend.com/signup' },
       { id: 'postmark', name: 'Postmark', url: 'https://account.postmarkapp.com/sign_up' },
       { id: 'sendgrid', name: 'SendGrid', url: 'https://signup.sendgrid.com/' },
-      { id: 'smtp', name: 'SMTP', url: '/docs/email' },
+      { id: 'smtp', name: 'SMTP', url: '/docs/deployment#smtp-configuration' },
     ],
     done: (f) => f.email,
   },
@@ -88,7 +88,7 @@ const STEP_DEFS: StepDef[] = [
     id: 'payments',
     command: 'carbon8 configure payments',
     done: (f) => f.payments || f.billingOptOut,
-    optedOut: (f) => f.billingOptOut,
+    optedOut: (f) => f.billingOptOut && !f.payments,
   },
   { id: 'deploy', command: 'carbon8 deploy', done: (f) => f.deployed },
 ];

@@ -128,6 +128,26 @@ it('keeps the setup card when it cannot be read again', async () => {
   expect(screen.getByText('3 of 7 done')).toBeInTheDocument();
 });
 
+it('skips payments: it saves that, and shows the next step', async () => {
+  answers['/api/v1/admin/setup'] = { ...SETUP, oauth: true, analytics: true };
+  const read = globalThis.fetch;
+  const saved = vi.fn();
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    if (init?.method !== 'PATCH') return read(path, init);
+    saved(path, JSON.parse(String(init.body)));
+    answers[path] = { ...SETUP, oauth: true, analytics: true, billingOptOut: true };
+    return Response.json(answers[path]);
+  });
+  renderOverview();
+  const skip = () => screen.queryByRole('button', { name: /Skip payments/ });
+  expect(await screen.findByText('5 of 7 done')).toBeInTheDocument();
+  await userEvent.click(skip() as HTMLElement);
+  expect(await screen.findByText('6 of 7 done')).toBeInTheDocument();
+  expect(saved.mock.calls).toEqual([['/api/v1/admin/setup', { billingOptOut: true }]]);
+  expect(figure('Next setup step')).toHaveTextContent('Deploy');
+  expect(skip()).toBeNull();
+});
+
 it('says so when "Skip payments" fails', async () => {
   renderOverview();
   await userEvent.click(await screen.findByRole('button', { name: /of 7 done/ }));

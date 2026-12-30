@@ -12,7 +12,7 @@ import {
   IconSparkles,
   IconMinus as Minus,
 } from '@tabler/icons-react';
-import { type ComponentType, useRef, useState } from 'react';
+import { type ComponentType, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
@@ -40,7 +40,16 @@ const STEP_ICON: Record<SetupStepId, ComponentType<{ className?: string }>> = {
 /** The glass is an element of its own: both it and the button's `tap-area` draw with ::after. */
 function CopyCommand({ command }: { command: string }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
+  const [last, setLast] = useState<{ command: string } | null>(null);
+  // The box can show another command by now.
+  const copied = last?.command === command;
+
+  // Every copy is a new object, so it starts the time again.
+  useEffect(() => {
+    if (!last) return;
+    const timer = setTimeout(() => setLast(null), 1300);
+    return () => clearTimeout(timer);
+  }, [last]);
 
   const copy = async () => {
     try {
@@ -50,8 +59,7 @@ function CopyCommand({ command }: { command: string }) {
       toast.error(t('common.copyFailed'));
       return;
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1300);
+    setLast({ command });
   };
 
   return (
@@ -62,16 +70,22 @@ function CopyCommand({ command }: { command: string }) {
         aria-label={copied ? t('common.copied') : t('common.copyName', { name: command })}
         className="relative tap-area flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-3 py-1 text-left font-mono text-xs"
       >
-        {/* The command stays, unseen, so the box keeps its size. */}
-        <span className="grid min-w-0 flex-1 wrap-break-word *:[grid-area:1/1]">
+        {/* The command stays, unseen: if the box changed its size, the card would move under a
+            second click, which then lands on another button. */}
+        <span className="relative min-w-0 flex-1 wrap-break-word">
           <span className={cn(copied && 'invisible')}>{command}</span>
-          {copied && <span>{t('common.copied')}</span>}
+          {copied && (
+            <span className="absolute inset-0 flex items-center">{t('common.copied')}</span>
+          )}
         </span>
         {copied ? <Check className="size-4 shrink-0" /> : <IconCopy className="size-4 shrink-0" />}
       </button>
     </div>
   );
 }
+
+/** For a button whose text, in some language, is wider than a phone. */
+const LONG_TEXT = 'h-auto min-h-9 max-w-full grow py-2 whitespace-normal';
 
 interface StepProps {
   step: SetupStep;
@@ -141,7 +155,7 @@ function Step({ step, total, skipping, onSkipPayments }: StepProps) {
         <CopyCommand command={commandForStep(step, provider?.id)} />
         {/* Our own guide is gone when the operator turns the docs off. The command still works. */}
         {provider && isDocsHrefVisible(provider.url, docsVisibility) && (
-          <Button asChild className="grow">
+          <Button asChild className={LONG_TEXT}>
             {provider.url.startsWith('/') ? (
               <Link to={provider.url}>
                 {t('admin.setup.readGuide', { name: provider.name })} <ArrowRight />
@@ -154,7 +168,12 @@ function Step({ step, total, skipping, onSkipPayments }: StepProps) {
           </Button>
         )}
         {step.id === 'payments' && !step.done && (
-          <Button variant="outline" className="grow" disabled={skipping} onClick={onSkipPayments}>
+          <Button
+            variant="outline"
+            className={LONG_TEXT}
+            disabled={skipping}
+            onClick={onSkipPayments}
+          >
             {t('admin.setup.skipPayments')}
           </Button>
         )}
@@ -221,16 +240,24 @@ export function SetupProgress() {
             step={shown}
             total={total}
             skipping={setBillingOptOut.isPending}
-            // The button that was pressed is gone or was disabled, and the focus with it.
+            // The button that was pressed is gone or was disabled, and the focus with it. After
+            // the last step the whole card is gone.
             onSkipPayments={() =>
-              setBillingOptOut.mutate(true, { onSettled: () => toggle.current?.focus() })
+              setBillingOptOut.mutate(true, {
+                onSettled: (_answer, error) =>
+                  (error || doneCount < total - 1
+                    ? toggle.current
+                    : document.getElementById('content')
+                  )?.focus(),
+              })
             }
           />
-          <div className="mt-3 flex items-center gap-4">
+          <div className="mt-3 flex items-center gap-4 pointer-coarse:mt-5">
             <span aria-hidden="true" className="flex flex-1 gap-1">
               {steps.map((step) => (
                 <span
                   key={step.id}
+                  data-slot={step.done ? 'progress-indicator' : undefined}
                   className={cn(
                     'h-1.5 flex-1 rounded-full',
                     step.done ? 'bg-foreground' : 'ring-1 ring-inset ring-border-strong'
@@ -247,11 +274,12 @@ export function SetupProgress() {
             </CollapsibleTrigger>
           </div>
           <CollapsibleContent>
-            <ol className="-mx-2 mt-3 grid grid-cols-2 gap-1 @xl:grid-cols-4 @5xl:grid-cols-7">
+            <ol className="-mx-2 mt-3 grid grid-cols-2 gap-1 pointer-coarse:mt-4 @xl:grid-cols-4 @5xl:grid-cols-7">
               {steps.map((step) => (
                 <li key={step.id}>
                   <button
                     type="button"
+                    data-slot="toggle"
                     aria-pressed={step.id === shown.id}
                     aria-current={step.current ? 'step' : undefined}
                     onClick={() => setPicked(step.id)}
@@ -261,7 +289,7 @@ export function SetupProgress() {
                     )}
                   >
                     <StepMark step={step} />
-                    <span>
+                    <span className="min-w-0 wrap-break-word">
                       {t(`admin.setup.steps.${step.id}.name`)}
                       {step.done && (
                         <span className="sr-only">

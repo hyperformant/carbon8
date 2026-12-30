@@ -3,6 +3,8 @@
  * steps one click away. Closed, it always shows the next step.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -129,10 +131,11 @@ it('gives the command and the link of the chosen provider, and names a partner',
   expect(screen.queryByText(/Partner/)).not.toBeInTheDocument();
 
   await choose(/SMTP/);
-  expect(screen.getByRole('button', { name: 'Read the SMTP guide' })).toHaveAttribute(
-    'href',
-    '/docs/email'
-  );
+  const guide = screen.getByRole('button', { name: 'Read the SMTP guide' }).getAttribute('href');
+  const [, file, heading] = guide?.match(/^\/docs\/([a-z-]+)#([a-z-]+)$/) ?? [];
+  const page = readFileSync(join(import.meta.dirname, `../../content/docs/${file}.mdx`), 'utf8');
+  const headings = [...page.matchAll(/^#+ (.+)$/gm)].map(([, text]) => text.toLowerCase().replace(/ /g, '-'));
+  expect(headings).toContain(heading);
 });
 
 it('does not link to a guide that is turned off', async () => {
@@ -150,8 +153,26 @@ it('offers to skip payments while they are open, and keeps the focus in the card
   renderCard({ ...NOTHING_DONE, email: true, oauth: true, analytics: true });
   await user.click(screen.getByRole('button', { name: /Skip payments/ }));
   expect(mutate).toHaveBeenCalledWith(true, expect.anything());
-  mutate.mock.calls[0][1].onSettled();
+  mutate.mock.calls[0][1].onSettled(undefined, null);
   expect(toggle()).toHaveFocus();
+});
+
+it('moves the focus to the page when payments was the last step, unless it could not be skipped', async () => {
+  const user = userEvent.setup();
+  const page = document.body.appendChild(document.createElement('main'));
+  page.id = 'content';
+  page.tabIndex = -1;
+  try {
+    renderCard({ ...NOTHING_DONE, email: true, oauth: true, analytics: true, deployed: true });
+    await user.click(screen.getByRole('button', { name: /Skip payments/ }));
+    const { onSettled } = mutate.mock.calls[0][1];
+    onSettled(undefined, new Error('Database is down'));
+    expect(toggle()).toHaveFocus();
+    onSettled(undefined, null);
+    expect(page).toHaveFocus();
+  } finally {
+    page.remove();
+  }
 });
 
 it('says that a command was copied only when it was', async () => {
@@ -165,9 +186,24 @@ it('says that a command was copied only when it was', async () => {
   expect(copy()).not.toHaveTextContent('Copied');
 
   await user.click(copy());
-  // The command keeps its place, so nothing below it moves.
-  expect(copy()).toHaveTextContent('carbon8 configure email resendCopied');
   expect(await navigator.clipboard.readText()).toBe('carbon8 configure email resend');
+  // The command keeps its room, and "Copied" takes none: the next buttons stay where they are.
+  expect(screen.getByText('carbon8 configure email resend')).toHaveClass('invisible');
+  expect(screen.getByText('Copied')).toHaveClass('absolute');
+
+  // Another command is not in the clipboard.
+  await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+  await user.click(await screen.findByRole('option', { name: /SendGrid/ }));
+  expect(screen.queryByText('Copied')).not.toBeInTheDocument();
+  expect(screen.getByText('carbon8 configure email sendgrid')).not.toHaveClass('invisible');
+});
+
+it('shows what is done and what is picked without colors, for high contrast', async () => {
+  // index.css gives these two a system color.
+  renderCard({ ...NOTHING_DONE, email: true });
+  expect(card().querySelectorAll('[data-slot="progress-indicator"]')).toHaveLength(3);
+  await userEvent.click(toggle());
+  expect(card().querySelector('[data-slot="toggle"][aria-pressed="true"]')).toHaveTextContent('Social logins');
 });
 
 it.each([

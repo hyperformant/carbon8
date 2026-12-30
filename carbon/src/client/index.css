@@ -681,9 +681,10 @@ html:not(.dark) .panel-contrast,
   }
 }
 
-/* On paper a browser leaves the fills out, and a card would have no edge. */
+/* On paper a browser leaves the fills out, and a card would have no edge. The paper is
+   white in the dark theme too. */
 @media print {
   html:has([data-app]) {
-    --card-line: var(--border);
+    --card-line: rgb(0 0 0 / 0.2);
   }
 }

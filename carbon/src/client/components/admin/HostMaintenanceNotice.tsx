@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { useHostMaintenance } from '@/hooks/api';
+import { useDocsVisibility, useHostMaintenance } from '@/hooks/api';
 
 /**
  * Super-admin banner: security updates are installed but a server needs a
@@ -14,6 +14,7 @@ import { useHostMaintenance } from '@/hooks/api';
 export function HostMaintenanceNotice() {
   const { t } = useTranslation();
   const { data, isError } = useHostMaintenance();
+  const { userDocsEnabled } = useDocsVisibility();
 
   // A failed read must not look like "nothing due".
   if (isError) {
@@ -45,9 +46,11 @@ export function HostMaintenanceNotice() {
                 command,
               })}
             </p>
-            <Link to="/docs/cli#update" className="underline">
-              {t('admin.hostMaintenance.docsLink')}
-            </Link>
+            {userDocsEnabled && (
+              <Link to="/docs/cli#update" className="underline">
+                {t('admin.hostMaintenance.docsLink')}
+              </Link>
+            )}
             <Collapsible>
               <CollapsibleTrigger className="underline">
                 {t('admin.hostMaintenance.showPackages')}

@@ -65,7 +65,7 @@ describe('design rules', () => {
 
   it('a card has its line back on paper, where a browser leaves the fills out', () => {
     expect(read('index.css')).toMatch(
-      /@media print \{\s*html:has\(\[data-app\]\) \{\s*--card-line: var\(--border\);/
+      /@media print \{\s*html:has\(\[data-app\]\) \{\s*--card-line: rgb\(0 0 0 \/ 0\.2\);/
     );
   });
 

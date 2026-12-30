@@ -56,6 +56,9 @@ describe('buildSetupProgress', () => {
     expect(pay?.done).toBe(true);
     expect(pay?.optedOut).toBe(true);
     expect(r.current?.id).not.toBe('payments');
+    // Set up after all: it is done, not skipped.
+    const both = buildSetupProgress({ ...base, billingOptOut: true, payments: true });
+    expect(both.steps.find((s) => s.id === 'payments')).toMatchObject({ done: true, optedOut: false });
   });
 
   it('exposes integrations only for email and analytics', () => {
