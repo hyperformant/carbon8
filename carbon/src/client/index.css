@@ -235,7 +235,11 @@ html.dark:has([data-app]) {
   --input: oklch(0.936 calc(0.045 * var(--tint, 1)) var(--hue, 196) / 0.5);
 }
 
-/* Sign-in is one panel on a white page. */
+/* Sign-in is one panel on a white page. It fits the window, so room kept for a scrollbar
+   would only make its right margin wider than the left one. */
+html:has([data-app="sign-in"]) {
+  scrollbar-gutter: auto;
+}
 html:not(.dark):has([data-app="sign-in"]) {
   --background: #fff;
 }
