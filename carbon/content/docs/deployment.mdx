@@ -10,7 +10,7 @@ Your application can be deployed using Docker Compose (single server) or Kuberne
 
 ## Choosing a provider
 
-Each environment is bound to one cloud provider, picked the first time you deploy it. Not every provider offers every deploy mode:
+Each environment is bound to one cloud provider, picked the first time you deploy it. Every provider offers every deploy mode:
 
 | Provider | `-provider` | Deploy modes | Region examples | API token |
 |----------|-------------|--------------|-----------------|-----------|
@@ -37,16 +37,22 @@ Database backups are written to the S3-compatible object storage of the same pro
 ## Prerequisites
 
 **Always required (all deploy modes):**
-- **GitHub CLI** (`gh`), authenticated with `read:packages` + `delete_repo` scopes. Images are built by GitHub Actions and published to ghcr.io; deploy waits for the tagged image to appear before provisioning the cluster.
-- **Pulumi** (`curl -fsSL https://get.pulumi.com | sh`) drives VM provisioning on your chosen cloud provider.
-- Your provider's **API token** in the environment (see [Choosing a provider](#choosing-a-provider) for the variable each one reads).
-- A **domain name** with DNS access (Cloudflare, your provider's DNS, or manual DNS records).
-- **SMTP credentials** for transactional email (auth confirmations, magic links, invitations).
+- **Pulumi** (`curl -fsSL https://get.pulumi.com | sh`) drives VM provisioning on your chosen cloud provider. Kubernetes needs 3.226.0 or newer, and Scaleway needs 3.256.0 or newer in every mode.
+- **OpenSSH** (`ssh`) 7.6 or newer: the deploy sets up your servers over SSH.
+- Your provider's **API token** (see [Choosing a provider](#choosing-a-provider) for the variable each one reads).
+- Your provider's **object storage keys**: backups, uploaded files and carbon8's record of your servers live there. They are an access key and a secret key, named after the provider, like `HETZNER_ACCESS_KEY` and `HETZNER_SECRET_KEY`. Vultr's keys work in one location only, so it also reads `VULTR_STORAGE_REGION` (e.g. `ewr1`). On Scaleway your API key does both jobs: set `SCALEWAY_ACCESS_KEY`, `SCALEWAY_SECRET_KEY` and `SCALEWAY_DEFAULT_PROJECT_ID`.
+- (Optional) A **domain name** with DNS access (Cloudflare, your provider's DNS, or manual DNS records). A first deploy finishes without one, but nobody can sign in to your app until it has a domain. To add it later, run `carbon8 deploy` again. See [DNS Configuration](#dns-configuration).
+- (Optional) **SMTP credentials** for transactional email (auth confirmations, magic links, invitations). See [SMTP Configuration](#smtp-configuration).
 - (Optional) **Stripe API keys** for billing.
+- (Optional) **GitHub CLI** (`gh`), signed in, for [CI/CD](/docs/cli#configure-cicd-subcommand) with GitHub Actions.
+
+The deploy asks for the token and the keys when it can't find them, shows where to create them, checks them, and offers to save them in `.env.local`. `carbon8 configure providers` does the same without a deploy.
 
 **Additional for `-mode k8s` / `-mode k8s-ha`:**
 - **kubectl** 1.24 or newer applies manifests + waits for the app rollout. Deploy refuses an older one, because clearing a stuck certificate order needs `kubectl patch --subresource`. You get a warning, not a stop, if it is more than one minor version from the cluster.
-- **docker** + **ssh**: the image is built locally and sideloaded to each k3s node via `docker save | ssh node 'k3s ctr images import -'`. No registry round-trip on the deploy path.
+- **docker**: your machine builds the app image, and only the layers the cluster doesn't have yet travel over SSH, so a redeploy sends little.
+
+For `-mode compose`, Docker on your machine is optional. Without it, the server builds the image, which makes the deploy slower.
 
 ## Build
 
@@ -67,15 +73,19 @@ The `Dockerfile` uses a multi-stage build: a Node.js build stage compiles both c
 For a single-server deployment:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+carbon8 deploy prod -mode compose
 ```
 
-The production overlay (`docker-compose.prod.yml`) adds:
-- Production environment variables (`NODE_ENV=production`)
-- Resource limits for containers
-- Restart policies (`unless-stopped`)
+This creates the server, builds the app image, applies your database migrations and starts the app. The image is built on your machine when it has Docker, and on the server when it doesn't. With [CI/CD](/docs/cli#configure-cicd-subcommand) set up, the deploy asks whether to ship the image GitHub Actions built instead.
+
+On the server, the production overlay (`docker-compose.prod.yml`) goes on top of `docker-compose.yml` and adds:
+- The built app image
+- Memory limits for Traefik and the Docker proxy
 - Traefik SSL configuration with Let's Encrypt
 - Host-based routing for your domain
+- An `app.env` file with only the keys the app needs, so the database owner's password, for example, never reaches it
+
+Don't start the overlay yourself with `docker compose up`: it reads files that only a deploy writes.
 
 Verify the deployment:
 
@@ -85,7 +95,7 @@ curl -s https://your-domain.com/api/health | jq
 
 ## Kubernetes
 
-For production deployments with auto-scaling and monitoring:
+For production deployments with auto-scaling:
 
 ```bash
 # Bare command opens a guided prompt for env, mode, region, etc.
@@ -96,9 +106,12 @@ carbon8 deploy prod -mode k8s
 ```
 
 This command:
-1. Builds the app and sideloads images to every k3s node via SSH (no registry round-trip)
-2. Applies the Kubernetes manifests in `k8s/base`, with their deploy-time values filled in
-3. Configures Traefik ingress with automatic SSL
+1. Creates three servers: a master, one for the database and one worker
+2. Builds the app image on your machine and sends it over SSH to a registry on the master, which every node pulls from
+3. Applies the Kubernetes manifests in `k8s/base`, with their deploy-time values filled in
+4. Configures Traefik ingress with automatic SSL
+
+With [GitOps](/docs/cli#configure-cicd-subcommand) set up, GitHub Actions builds the image and the cluster pulls it, so a push to `main` ships your code.
 
 The `k8s/` directory structure:
 
@@ -107,22 +120,27 @@ k8s/
 ├── base/                # Shared manifests
 │   ├── app/             # App deployment, service, autoscaling
 │   ├── db/              # Postgres StatefulSet and services
+│   ├── redis/           # Rate limit counters that all copies of the app share
 │   ├── backup/          # WAL-G base backups and archiving config
 │   ├── traefik/         # Ingress routes and middlewares
+│   ├── registry/        # The image registry on the master
+│   ├── cluster-autoscaler/  # Adds and removes worker servers
 │   └── kustomization.yaml
+├── infra/               # cert-manager and Traefik definitions
+├── flux/                # What Flux applies when GitOps is set up
 └── overlays/
     └── production/      # Example overlay on top of base (no deploy applies it)
 ```
 
 ### Node Scaling
 
-Worker nodes are bounds-controlled at deploy time. The default is `min=1, max=3` (cluster-autoscaler scales 0..(max-min) workers on top of the static floor). Worker bounds and server types are configured interactively during `carbon8 deploy` or in `.carbon8/state.json`; they don't have CLI flags (the design principle is "things you set once and forget belong in the config file").
+Your app runs as 2 to 10 copies (pods). Kubernetes adds copies when they use more than 70% of their CPU or 80% of their memory, and removes them when the load drops (HPA).
 
-To re-tune bounds or worker server types on an existing cluster, run `carbon8 scale`, and the wizard walks you through what's changeable for your topology. Power users can seed a server-type change with `-type`, using a type id from their own provider's catalog (e.g. `carbon8 scale prod -type cx33 -y` on Hetzner). Pod-level autoscaling (HPA) is configured for the app and rest services and scales pods within the existing worker pool based on CPU.
+When the copies no longer fit, the cluster autoscaler adds worker servers. A cluster has one worker and gets up to two more, and an extra worker that is less than half used for 10 minutes is removed. These numbers are fixed.
 
-To install the security updates waiting on your environment's servers and restart the ones that need it, run `carbon8 update <env>`; see the [CLI reference](/docs/cli#update).
+The first deploy picks the cheapest server types with enough memory that your region has in stock. Pass `-server-type` to choose one yourself. To change the types on an existing cluster, run `carbon8 scale`, and the wizard walks you through what's changeable for your topology. Power users can seed a server-type change with `-type`, using a type id from their own provider's catalog (e.g. `carbon8 scale prod -type cx33 -y` on Hetzner).
 
-> **Note**: k3s masters have no `NoSchedule` taint by default, so all application pods run on the master node when no workers are present.
+> **Note**: k3s masters have no `NoSchedule` taint by default, so application pods can run on the master as well as on the workers.
 
 ### High Availability
 
@@ -133,9 +151,11 @@ carbon8 deploy prod -mode k8s-ha
 ```
 
 This additionally includes:
-- Kubernetes HPA (pod-level autoscaling) per region
-- Cluster Autoscaler (VPS-level autoscaling) per region
-- Health monitoring across replicas
+- A second cluster in another region, the standby, with its own master and database servers
+- A continuous copy of your database on the standby, sent through an encrypted tunnel
+- Failover with one command: `carbon8 failover prod` makes the standby live and points your domain at it
+
+The standby runs no app copies and no workers until a failover, which keeps its cost down.
 
 The standby goes in a second region. `-region` sets the primary and `-standby-region` sets the standby; leave `-standby-region` off and the CLI picks a same-continent partner of `-region` for you. An HA deploy fails unless replication is confirmed streaming, so pass `-allow-degraded` to finish anyway and accept a warm-standby (degraded DR) result.
 
@@ -143,40 +163,57 @@ On Kubernetes HA, your app image is uploaded once, to the primary. The standby c
 
 ## Environment Variables
 
-Production requires these environment variables in your project's `.env` file, the file `carbon8 deploy` ships to the server as the runtime baseline. (`.env.local` never leaves your machine: it holds operator credentials and local-dev overrides. `carbon8 configure` writes app config to both files, which is why the configure flow is the recommended way to set these.)
+Your app reads these environment variables from your project's `.env` file, the file `carbon8 deploy` ships to the server as the runtime baseline. `carbon8 create` writes every required one, and a deploy stops before it creates anything when one is empty. (`.env.local` never leaves your machine: it holds operator credentials and local-dev overrides. `carbon8 configure` writes app config to both files, which is why the configure flow is the recommended way to set these.)
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `BETTER_AUTH_SECRET` | Yes | Signs session cookies and auth tokens, at least 32 characters (`carbon8 create` generates one). Changing it signs everyone out |
 | `ADMIN_EMAIL` | Yes | Email of the super admin the app creates on first start |
-| `ADMIN_PASSWORD` | Yes | That super admin's first password, at least 15 characters (`carbon8 create` generates one). Change it after you sign in |
-| `DB_PASSWORD` | Yes | Postgres password for the API server (same value as `POSTGRES_PASSWORD`; `carbon8 create` sets both). The deploy points `DB_HOST` at the database service for you |
-| `SITE_URL` | Yes | Your production URL (e.g., `https://app.example.com`) |
-| `DOMAIN` | Yes | Your root domain (e.g., `example.com`) |
-| `SMTP_HOST` | Yes | SMTP server hostname |
+| `ADMIN_PASSWORD` | Yes | That super admin's first password, at least 15 characters (`carbon8 create` asks for it). Change it after you sign in |
+| `APP_DB_PASSWORD` | Yes | Password of `app_service`, the database role the app connects as. The deploy points `DB_HOST` at the database service for you |
+| `POSTGRES_PASSWORD`, `DB_PASSWORD` | Yes | Password of the database owner, the same value in both. Migrations use it, the deployed app never gets it |
+| `REDIS_PASSWORD`, `REPL_PASSWORD` | Yes | Passwords for Redis and for database replication. Every deploy needs them, whatever its mode |
+| `SITE_URL` | No | The address of your app. The deploy sets it to `https://` and the domain of the environment |
+| `SMTP_HOST` | For email | SMTP server hostname |
 | `SMTP_PORT` | No | SMTP port (default: 587) |
-| `SMTP_USER` | Yes | SMTP username |
-| `SMTP_PASS` | Yes | SMTP password |
+| `SMTP_USER` | For email | SMTP username |
+| `SMTP_PASS` | For email | SMTP password |
+| `SMTP_ADMIN_EMAIL` | For email | The address your emails come from. Messages from the contact form go to it too |
 | `SMTP_SENDER_NAME` | No | Display name for outgoing emails |
-| `SMTP_ADMIN_EMAIL` | No | Admin contact email for system notifications |
+| `GOOGLE_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No | Google sign-in, see [OAuth Providers](/docs/authentication#oauth-providers) |
+| `MICROSOFT_ENABLED`, `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` | No | Microsoft sign-in, set up the same way |
+| `MAGIC_LINK_ENABLED` | No | `false` turns off sign-in links by email (default: `true`) |
+| `SIGNUP_ENABLED` | No | `false` lets only existing accounts sign in (default: `true`) |
+| `PASSWORD_BREACH_CHECK` | No | `false` accepts passwords known from data breaches (default: `true`) |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | No | Cloudflare Turnstile, a check against bots on sign-up and sign-in. On when both are set |
+| `SECURITY_ALERT_PER_MINUTE` | No | Emails the super admins when wrong passwords and rate-limited requests reach this many in one minute (default: 100, `0` turns it off) |
 | `BILLING_PROVIDER` | No | Payment provider: `stripe` (default), `paddle`, or `polar` |
 | `STRIPE_SECRET_KEY` | No | Stripe API key (required if using Stripe) |
 | `STRIPE_WEBHOOK_SECRET` | No | Stripe webhook signing secret |
-| `STRIPE_PRICE_STARTER` | No | Stripe price ID for the Startup plan |
-| `STRIPE_PRICE_PRO` | No | Stripe price ID for the Pro plan |
+| `STRIPE_PRICE_STARTER` | No | Stripe price ID for the plan with the id `starter` (shown as Pro) |
+| `STRIPE_PRICE_PRO` | No | Stripe price ID for the plan with the id `pro` (shown as Team) |
 | `PADDLE_API_KEY` | No | Paddle API key (required if using Paddle) |
 | `PADDLE_WEBHOOK_SECRET` | No | Paddle webhook signing secret |
 | `PADDLE_ENVIRONMENT` | No | `sandbox` or `production` (default: sandbox) |
-| `PADDLE_PRICE_STARTER` | No | Paddle price ID for the Startup plan |
-| `PADDLE_PRICE_PRO` | No | Paddle price ID for the Pro plan |
+| `PADDLE_PRICE_STARTER` | No | Paddle price ID for the plan with the id `starter` (shown as Pro) |
+| `PADDLE_PRICE_PRO` | No | Paddle price ID for the plan with the id `pro` (shown as Team) |
 | `POLAR_ACCESS_TOKEN` | No | Polar access token (required if using Polar) |
 | `POLAR_WEBHOOK_SECRET` | No | Polar webhook signing secret |
 | `POLAR_ORGANIZATION_ID` | No | Polar organization ID |
-| `POLAR_PRICE_STARTER` | No | Polar product ID for the Startup plan |
-| `POLAR_PRICE_PRO` | No | Polar product ID for the Pro plan |
+| `POLAR_PRICE_STARTER` | No | Polar price ID for the plan with the id `starter` (shown as Pro) |
+| `POLAR_PRICE_PRO` | No | Polar price ID for the plan with the id `pro` (shown as Team) |
 | `PLAUSIBLE_DOMAIN` | No | Plausible analytics domain (e.g., `myapp.com`) |
 | `PLAUSIBLE_SCRIPT_URL` | No | Plausible script URL (default: Plausible Cloud) |
 | `REDIS_URL` | No | Redis connection URL for shared rate limiting. Every k8s deploy sets it; on compose, `carbon8 add redis` does |
+| `CARBON8_SELF_UPDATE` | No | `off` stops a compose server from updating its own Traefik, see [Server Updates](#server-updates) |
+
+### Plan prices
+
+With Stripe, set `STRIPE_PRICE_STARTER` and `STRIPE_PRICE_PRO` by hand: put them in `.env` for your servers and in `.env.local` for local development. `carbon8 configure payments` saves your keys and fills the public pricing page, but it does not set these two.
+
+Checkout needs them. While one is missing, the **Upgrade** button of that plan on the Billing page stays disabled, so nobody can buy it. They also tell the app what a customer bought: a subscription to any other price counts as the `free` plan.
+
+The Billing page shows the plan names and prices in `src/shared/pricing.ts`, not the ones in Stripe. Change them there to match what you charge.
 
 ### Your state passphrase
 
@@ -191,27 +228,46 @@ On another machine:
 1. Clone the repo. `.carbon8.json` comes with it.
 2. Put your storage keys and `CARBON8_STATE_PASSPHRASE` in `.env.local`.
 3. Run `carbon8 status`. It reads your environments from the bucket.
-4. Before you deploy or open a shell, copy the `.carbon8/` folder from the first machine. It holds the deploy key and the kubeconfigs, which never go in the bucket.
+4. Before you deploy or open a shell, copy the `.carbon8/` folder and the `.env` file from the first machine. The folder holds the deploy key and the kubeconfigs, and `.env` holds your app's settings and secrets. Neither goes in the bucket or in git.
 
 Every command that works on a deployed environment reads the copy when it starts and sends its changes when it ends. If two machines changed things since they last matched, carbon8 asks which copy to keep. If it can't read the copy on a machine that has none of its own, it stops and says what it needs, so a deploy never runs as if your servers didn't exist.
 
 ## SMTP Configuration
 
-The app uses the SMTP credentials for auth emails (email confirmation, password reset, magic links) and for its other emails (welcome emails, team invitations, billing notifications).
+The app uses the SMTP credentials for auth emails (email confirmation, password reset, magic links) and for its other emails (team invitations, subscription and failed payment notices, the newsletter, contact form messages, and security and server notices).
 
-**Required variables**: `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`
+`carbon8 configure email` asks for them and saves them. Deploy again afterwards, so your servers get them too.
 
-**Optional variables**: `SMTP_PORT` (defaults to 587), `SMTP_SENDER_NAME`, `SMTP_ADMIN_EMAIL`
+**Required variables**: `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL`. The last one is the address your emails come from, and no email is sent without it.
+
+**Optional variables**: `SMTP_PORT` (defaults to 587), `SMTP_SENDER_NAME`
 
 Without SMTP configured:
 - Email confirmation is disabled, so users can sign in immediately after sign-up
 - Magic link authentication is unavailable
-- Team invitation emails won't send (invitations still work via shareable link)
-- Transactional emails (welcome, billing) are skipped silently
+- Password reset emails won't send, so nobody can recover a forgotten password that way
+- Team invitation emails won't send. Invitations still work: the person sees the invitation on the dashboard after signing in with the invited address
+- The other emails are skipped silently
 
 ## DNS Configuration
 
-Point your domain to the server's IP address:
+The first deploy of an environment asks which DNS provider holds your domain: your cloud provider's own DNS, Cloudflare, or another cloud's. It lists the domains on that account, asks which address your app should use, and creates the record. A scale or a failover that moves your app to another server updates it.
+
+Choose **Manual** if your domain is somewhere else. The deploy can't ask for an address then, so put it in `.carbon8/state.json` before you deploy (create the file if there is none):
+
+```json
+{
+  "environments": {
+    "prod": { "domain": "app.example.com" }
+  }
+}
+```
+
+If the environment is already in the file, add only the `domain` line and keep the rest, because carbon8 reads your servers from it. A first deploy with `-y` asks nothing, so it needs this entry too. If the domain is not at your cloud provider, add `"dnsProvider": "cloudflare"` (or another provider's name) next to it.
+
+If you have no domain yet, choose **Manual** too. The next `carbon8 deploy` asks again, until the environment has a domain.
+
+With manual DNS, point your domain to the server's IP address yourself. The deploy prints the record to create:
 
 | Record | Name | Value |
 |--------|------|-------|
@@ -219,11 +275,11 @@ Point your domain to the server's IP address:
 
 The app is served from a single origin. Auth lives in the app (`/api/auth`) next to the rest of the API (`/api`), so no separate `api.` record exists.
 
-SSL certificates are handled automatically by Traefik via Let's Encrypt, with no manual certificate management required.
+SSL certificates are handled automatically via Let's Encrypt, see [SSL Certificates](#ssl-certificates).
 
 ## Backup & Restore
 
-Create and manage database backups with the CLI:
+Every environment backs up its database on its own, every 6 hours, and keeps the backups for 30 days ([how to change that](/docs/environments#backups)). Create and manage backups with the CLI:
 
 ```bash
 # Interactive: prompts for env and action
@@ -239,15 +295,27 @@ carbon8 backup prod -l
 carbon8 restore prod
 ```
 
-Backups include the full PostgreSQL database (schema, data, and auth tables).
+Backups include the full PostgreSQL database (schema, data, and auth tables). They don't include uploaded files, which stay in the environment's own storage bucket.
+
+## Server Updates
+
+Your servers install Ubuntu's security updates every day on their own. On Docker Compose, the server also moves Traefik, the proxy that takes every request, to the newest tested patch of its version.
+
+Some updates only take effect after a restart, which can take your app offline for a few minutes. So no server restarts on its own: you choose the moment. `carbon8 status` and the admin area of your app tell you when a restart is due. With SMTP configured, the super admins get an email too. Then run:
+
+```bash
+carbon8 update prod
+```
+
+It shows which servers restart and what your users notice before it asks you to confirm. See the [CLI reference](/docs/cli#update).
 
 ## SSL Certificates
 
 Certificates come from Let's Encrypt and renew on their own (Traefik on Docker Compose, cert-manager on Kubernetes). No manual certificate management required.
 
-Your certificate is issued once and then reused. Right after a deploy finds it trusted, and on every scheduled backup after that, it is saved (with its key) to the environment's backup bucket. A restore, a scale onto new servers, or a failover puts that copy back instead of asking Let's Encrypt for a new one, so the new side serves your certificate as soon as it takes over and you stay clear of Let's Encrypt's rate limits. A plain `carbon8 destroy` keeps the saved copy; `destroy -purge` removes it with the rest of the backups.
+Your certificate is issued once and then reused. Right after a deploy finds it trusted, and on every scheduled backup after that, it is saved (with its key) to the environment's backup bucket. A deploy or a scale onto new servers, or a failover, puts that copy back instead of asking Let's Encrypt for a new one (as long as it is valid for another 7 days), so the new side serves your certificate as soon as it takes over and you stay clear of Let's Encrypt's rate limits. A plain `carbon8 destroy` keeps the saved copy; `destroy -purge` removes it with the rest of the backups.
 
-A deploy doesn't wait out a slow certificate authority. It looks for a trusted certificate for about three minutes (one minute with manual DNS), then finishes with TLS **pending** if there isn't one yet. Your app is deployed either way. On compose a small cron on the server retries issuance every 30 minutes: it waits while your domain doesn't point at the server yet, then retries for 24 hours. On Kubernetes, cert-manager keeps retrying on its own.
+A deploy doesn't wait out a slow certificate authority. It looks for a trusted certificate for about two minutes (one minute on compose with manual DNS), then finishes with TLS **pending** if there isn't one yet. Your app is deployed either way. On compose a small cron on the server retries issuance every 30 minutes: it waits while your domain doesn't point at the server yet, then retries for 24 hours. On Kubernetes, cert-manager keeps retrying on its own.
 
 `carbon8 status <env>` has a TLS row that checks the live certificate, so it is right even when the last deploy saw something else: `trusted` with its expiry date, `pending` with the reason the deploy recorded, or `untrusted` with what is wrong now. On compose it also shows what the retries are doing (`retrying 3/48`, `waiting for DNS`). If they gave up, it prints the command that starts them again, once the ACME error in the Traefik log is fixed:
 
