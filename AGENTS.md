@@ -243,8 +243,9 @@ To run/test the `carbon/` template in place (the contributor inner loop), use `p
 ```bash
 pnpm dev         # ensures carbon/ has a dev env (runs dev:init if .env/.env.local are missing), then runs `carbon8 up` in carbon/
 pnpm dev:stop    # the opposite: runs `carbon8 down` in carbon/, stopping the dev stack's Docker services
+pnpm dev:reset   # runs `carbon8 reset` in carbon/: deletes the local data and images, for example after the baseline migrations were rewritten
 ```
 
-Generated projects never hit a missing-env wall: `carbon8 create` writes their `.env`/`.env.local` at create time. Only the `carbon/` source tree has no create step, and its env files are gitignored, so a fresh checkout has none. `pnpm dev` (`scripts/dev.js`) bootstraps them, then starts the stack via the working-tree CLI (`src/cli.js`) rather than whatever `carbon8` is globally linked. Running `carbon8 up` directly from `carbon/` still works, but requires you to `pnpm dev:init` first.
+Generated projects never hit a missing-env wall: `carbon8 create` writes their `.env`/`.env.local` at create time. Only the `carbon/` source tree has no create step, and its env files are gitignored, so a fresh checkout has none. `pnpm dev` (`scripts/dev.js`) bootstraps them, then starts the stack via the working-tree CLI (`src/cli.js`) rather than whatever `carbon8` is globally linked. `carbon8 up`, `down` and `reset` also run directly in `carbon/`, after `npm run dev:init` there. The other project commands (`deploy`, `add`, `destroy`, ...) refuse that folder: it is the template, not a project (`src/lib/project-guard.js`).
 
 Never parse env text by hand or build a `KEY=value` line yourself. `src/lib/dotenv.js` (copied byte for byte to `carbon/scripts/lib/dotenv.js`) is the one reader and writer of every `.env*` file, and `tests/unit/lib/dotenv-dialect-census.test.ts` fails on anything that goes around it. The grammar and why: [docs/internals.md](./docs/internals.md#the-dotenv-dialect).
