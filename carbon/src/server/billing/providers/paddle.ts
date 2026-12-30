@@ -171,11 +171,11 @@ export class PaddleProvider implements BillingProvider {
   }
 
   async cancelActiveSubscriptions(customerId: string): Promise<void> {
-    // List Subscriptions, filtered to this customer's active ones. One page of
+    // List Subscriptions, all of this customer's that can still charge. One page of
     // up to 200, Paddle's maximum: one person's subscriptions fit in it.
     const query = new URLSearchParams({
       customer_id: customerId,
-      status: 'active',
+      status: 'active,trialing,past_due,paused',
       per_page: '200',
     });
     const response = await this.request('GET', `/subscriptions?${query}`);

@@ -115,7 +115,7 @@
     "deleteDescription": "Permanently delete this organization and all its data. This action cannot be undone.",
     "deleteConfirmTitle": "Delete \"{{name}}\"?",
     "deleteOnlyOrg": "You cannot delete your only organization. Create another organization first.",
-    "deleteWarning": "This action cannot be undone. All members will be removed and all organization data will be permanently deleted.",
+    "deleteWarning": "This action cannot be undone. All members will be removed, all organization data will be permanently deleted, and its subscription will be cancelled.",
     "deleteConfirm": "Delete organization",
     "deleted": "Organization deleted",
     "deleteError": "Failed to delete organization"
@@ -300,7 +300,7 @@
     "deleteAccount": "Delete Account",
     "deleteAccountDescription": "Permanently delete your account and all associated data.",
     "deleteAccountConfirmTitle": "Delete your account?",
-    "deleteAccountConfirmDescription": "This action cannot be undone. Your account, profile data, and all associated information will be permanently deleted.",
+    "deleteAccountConfirmDescription": "This action cannot be undone. Your account, your profile and every organization where you are the only member will be permanently deleted, and their subscriptions cancelled.",
     "deleteAccountConfirmButton": "Delete my account",
     "superAdminCannotDelete": "Super admin accounts cannot be deleted. Remove the super_admin role first, then try again.",
     "saved": "Profile saved",

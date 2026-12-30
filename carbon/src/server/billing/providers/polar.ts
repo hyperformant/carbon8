@@ -162,9 +162,12 @@ export class PolarProvider implements BillingProvider {
   }
 
   async cancelActiveSubscriptions(customerId: string): Promise<void> {
-    // List Subscriptions, filtered to this customer's active ones. One page of
+    // List Subscriptions, all of this customer's that can still charge. One page of
     // up to 100, Polar's maximum: one person's subscriptions fit in it.
-    const query = new URLSearchParams({ customer_id: customerId, status: 'active', limit: '100' });
+    const query = new URLSearchParams({ customer_id: customerId, limit: '100' });
+    for (const status of ['active', 'trialing', 'past_due', 'unpaid', 'paused']) {
+      query.append('status', status);
+    }
     const response = await this.request('GET', `/v1/subscriptions/?${query}`);
     const items = Array.isArray(response.data.items)
       ? (response.data.items as { id: string }[])

@@ -88,9 +88,10 @@ export interface BillingProvider {
   deleteCustomer(customerId: string): Promise<void>;
 
   /**
-   * Cancel, effective immediately, every subscription the customer has in
-   * status `active`. Account deletion calls it, so a deleted user is not
-   * billed again. Throws when the provider refuses a call.
+   * Cancel, effective immediately, every subscription that can still charge
+   * the customer: active, on trial, paused, or with a payment that failed and
+   * is tried again. Deleting an account or an organization calls it. Throws
+   * when the provider refuses a call.
    */
   cancelActiveSubscriptions(customerId: string): Promise<void>;
 }

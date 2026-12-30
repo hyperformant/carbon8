@@ -322,9 +322,10 @@ New passwords (sign-up, change, reset) follow NIST SP 800-63B-4 section 3.1.1.2:
 
 ## Deleting an Account
 
-Users delete their own account in **Settings → Profile**. That removes their sign-in methods, sessions, memberships and billing records, and cancels their personal subscription at the payment provider. Two things to know:
+Users delete their own account in **Settings → Profile**. That removes their sign-in methods, sessions, memberships and billing records, and cancels their personal subscription at the payment provider. Three things to know:
 
-- The app refuses it for a super admin, and for a user who is the only member of an organization. That user invites someone first, so no organization is left empty.
+- An organization where they are the only member is deleted with the account, and its subscription is cancelled. To keep one, they invite someone and make that person the owner first.
+- The app refuses it for a super admin.
 - Files the user uploaded stay in the bucket, under `avatars/<user id>/` and `private/<user id>/`. If you promise users that their files go too, delete those yourself. The `account_deleted` event has the id.
 
 No admin screen deletes an account for someone else. When a user asks you to do it, cancel their subscription at your payment provider first, then run `DELETE FROM "user" WHERE email = '...';` as `postgres`. Their sign-in methods, sessions, memberships and billing records go with it. This skips the app's own check, so an organization they were the only member of stays behind empty.

@@ -1,4 +1,18 @@
-import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  lte,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { FRESH_AGE_SECONDS } from '../../auth/session-policy';
@@ -73,21 +87,30 @@ export const updateMemberRoleSchema = z.object({
   role: z.enum(['OWNER', 'ADMIN', 'MEMBER']),
 });
 
-export const createNotificationSchema = z.object({
+const notificationFields = z.object({
   title: z.string().min(1, 'Title is required').max(200, 'Title must be 200 characters or less'),
   message: z.string().max(1000, 'Message must be 1000 characters or less').optional(),
-  type: z.enum(['info', 'warning', 'error', 'success']).default('info'),
-  visibility: z.enum(['all', 'authenticated', 'public']).default('all'),
-  dismissible: z.boolean().default(true),
+  type: z.enum(['info', 'warning', 'error', 'success']),
+  visibility: z.enum(['all', 'authenticated', 'public']),
+  dismissible: z.boolean(),
   organizationId: z.string().uuid().optional(),
   startsAt: z.string().datetime().optional(),
   endsAt: z.string().datetime().optional(),
   actionLabel: z.string().max(50).optional().or(z.literal('')),
   actionUrl: z.string().url().optional().or(z.literal('')),
-  isActive: z.boolean().default(true),
+  isActive: z.boolean(),
 });
 
-export const updateNotificationSchema = createNotificationSchema.partial();
+export const createNotificationSchema = notificationFields.extend({
+  type: notificationFields.shape.type.default('info'),
+  visibility: notificationFields.shape.visibility.default('all'),
+  dismissible: notificationFields.shape.dismissible.default(true),
+  isActive: notificationFields.shape.isActive.default(true),
+});
+
+// No defaults here: a field the request leaves out must stay as it is, and
+// `partial()` keeps a default and fills it in.
+export const updateNotificationSchema = notificationFields.partial();
 
 // Pagination schema for admin list endpoints - prevents DoS via excessive limits or complex searches
 export const adminPaginationSchema = z.object({
@@ -273,6 +296,17 @@ v1Routes.get('/me', async (c) => {
   });
 });
 
+/**
+ * Cancel everything a customer still pays for, at the active billing provider
+ * (Stripe, Paddle or Polar). stripe_customer_id holds the customer id at
+ * whichever provider that is. Throws when the provider refuses.
+ */
+async function cancelSubscriptions(providerCustomerId: string): Promise<void> {
+  const { getBillingProvider } = await import('../../billing');
+  const provider = getBillingProvider();
+  if (provider.isConfigured()) await provider.cancelActiveSubscriptions(providerCustomerId);
+}
+
 // Delete current user's account
 v1Routes.delete('/me', requireAal2, async (c) => {
   const user = c.get('user');
@@ -297,55 +331,38 @@ v1Routes.delete('/me', requireAal2, async (c) => {
     );
   }
 
-  // Check if user is the sole member of any organization
+  // Organizations nobody else belongs to go with the account.
   const userMemberships = await adminDb
     .select({ organizationId: memberships.organizationId })
     .from(memberships)
     .where(eq(memberships.userId, user.id));
 
-  if (userMemberships.length > 0) {
-    for (const membership of userMemberships) {
-      const [{ value: memberCount }] = await adminDb
-        .select({ value: count() })
-        .from(memberships)
-        .where(eq(memberships.organizationId, membership.organizationId));
-
-      if (memberCount === 1) {
-        const [org] = await adminDb
-          .select({ name: organizations.name })
-          .from(organizations)
-          .where(eq(organizations.id, membership.organizationId))
-          .limit(1);
-
-        return c.json(
-          {
-            error: `You are the only member of "${org?.name || 'an organization'}". Transfer ownership or delete the organization first.`,
-          },
-          400
-        );
-      }
-    }
+  const soloOrgIds: string[] = [];
+  for (const { organizationId } of userMemberships) {
+    const [{ value: memberCount }] = await adminDb
+      .select({ value: count() })
+      .from(memberships)
+      .where(eq(memberships.organizationId, organizationId));
+    if (memberCount === 1) soloOrgIds.push(organizationId);
   }
 
-  // Cancel the user's active subscriptions with the active billing provider
-  // (Stripe, Paddle or Polar), so a deleted account is not billed again.
-  // stripe_customer_id holds the customer id at whichever provider that is.
-  const [customer] = await adminDb
+  // A provider that refuses does not keep anyone's account: the log names the
+  // customer, so an operator can cancel by hand.
+  const billed = await adminDb
     .select({ stripeCustomerId: customers.stripeCustomerId })
     .from(customers)
-    .where(and(eq(customers.userId, user.id), isNull(customers.organizationId)))
-    .limit(1);
-
-  if (customer?.stripeCustomerId) {
+    .where(
+      or(
+        and(eq(customers.userId, user.id), isNull(customers.organizationId)),
+        inArray(customers.organizationId, soloOrgIds)
+      )
+    );
+  for (const { stripeCustomerId } of billed) {
     try {
-      const { getBillingProvider } = await import('../../billing');
-      const provider = getBillingProvider();
-      if (provider.isConfigured()) {
-        await provider.cancelActiveSubscriptions(customer.stripeCustomerId);
-      }
+      await cancelSubscriptions(stripeCustomerId);
     } catch (billingError) {
       logger.warn(
-        { error: billingError },
+        { error: billingError, customerId: stripeCustomerId },
         'Failed to cancel billing subscriptions during account deletion'
       );
     }
@@ -355,8 +372,27 @@ v1Routes.delete('/me', requireAal2, async (c) => {
   // two-factor, memberships, customers and notification dismissals cascade;
   // notifications.created_by and app_settings.updated_by are set to null.
   // Files the user uploaded stay in object storage (no per-user index yet).
+  // An organization goes only while it is still empty: someone may have
+  // accepted an invitation since the count above.
   try {
-    await adminDb.delete(userTable).where(eq(userTable.id, user.id));
+    await adminDb.transaction(async (tx) => {
+      await tx.delete(userTable).where(eq(userTable.id, user.id));
+      if (soloOrgIds.length > 0) {
+        await tx
+          .delete(organizations)
+          .where(
+            and(
+              inArray(organizations.id, soloOrgIds),
+              notExists(
+                tx
+                  .select({ id: memberships.id })
+                  .from(memberships)
+                  .where(eq(memberships.organizationId, organizations.id))
+              )
+            )
+          );
+      }
+    });
   } catch (deleteError) {
     return c.json({ error: sanitizeError(deleteError, 'Failed to delete account') }, 500);
   }
@@ -952,6 +988,31 @@ v1Routes.delete('/organizations/:orgId', requireAal2, async (c) => {
       { error: 'You cannot delete your only organization. Create another organization first.' },
       400
     );
+  }
+
+  // Cancel before deleting: the customer record goes with the organization, and
+  // without it nothing here knows about a subscription that still charges.
+  const [customer] = await adminDb
+    .select({ stripeCustomerId: customers.stripeCustomerId })
+    .from(customers)
+    .where(eq(customers.organizationId, orgId))
+    .limit(1);
+  if (customer) {
+    try {
+      await cancelSubscriptions(customer.stripeCustomerId);
+    } catch (billingError) {
+      logger.error(
+        { error: billingError, orgId, customerId: customer.stripeCustomerId },
+        'Failed to cancel the subscription of an organization; it was not deleted'
+      );
+      return c.json(
+        {
+          error:
+            'The subscription could not be cancelled, so the organization was not deleted. Try again in a few minutes.',
+        },
+        502
+      );
+    }
   }
 
   // Delete all memberships first, then the organization, as one unit
