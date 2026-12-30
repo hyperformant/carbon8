@@ -27,8 +27,8 @@ const ROOM: Record<Navigation, { wide: string; phone: string }> = {
   'docked-top': { wide: '[--app-bar-h:4rem]', phone: '[--app-bar-h:3.5rem]' },
   'floating-left': { wide: 'pl-20.5', phone: 'pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))]' },
   'floating-top': {
-    wide: 'pt-(--app-bar-h) [--app-bar-h:4.875rem]',
-    phone: 'pt-(--app-bar-h) [--app-bar-h:6.25rem]',
+    wide: 'pt-19.5 [--app-bar-h:5.75rem]',
+    phone: 'pt-25 [--app-bar-h:6rem]',
   },
 };
 

@@ -69,7 +69,8 @@
   "notificationBar": {
     "hide": "Hide",
     "more": "+{{count}} more",
-    "dismiss": "Dismiss: {{title}}"
+    "dismiss": "Dismiss: {{title}}",
+    "dismissFailed": "The notification could not be closed. Please try again."
   },
   "createOrg": {
     "title": "Create Organization",

@@ -34,6 +34,8 @@ export interface NavLink {
   external?: boolean;
   /** Loads the page's code before the click. */
   prefetch?: () => Promise<unknown>;
+  /** The first of a group: a wide menu with names leaves room above it. */
+  startsGroup?: boolean;
 }
 
 /**
@@ -71,7 +73,7 @@ export function backLink(t: TFunction): NavLink {
 interface AreaDetails {
   /** For the organization area, which has no links without one. */
   organizationId?: string;
-  /** The panels at the end of the admin area. */
+  /** The panels outside the app, with the other tools of the admin area. */
   services?: { name: string; description: string; icon: TablerIcon; url: string }[];
 }
 
@@ -149,22 +151,31 @@ export function linksForArea(
           prefetch: () => import('@/pages/admin/Dashboard'),
         },
         {
+          to: '/admin/users',
+          label: t('sidebar.users'),
+          icon: Users,
+          prefetch: () => import('@/pages/admin/Users'),
+          startsGroup: true,
+        },
+        {
           to: '/admin/organizations',
           label: t('sidebar.organizations'),
           icon: Building2,
           prefetch: () => import('@/pages/admin/Organizations'),
         },
         {
-          to: '/admin/users',
-          label: t('sidebar.users'),
-          icon: Users,
-          prefetch: () => import('@/pages/admin/Users'),
+          to: '/admin/contact',
+          label: t('sidebar.contact'),
+          tooltip: t('sidebar.contactSubmissions'),
+          icon: MessageSquare,
+          prefetch: () => import('@/pages/admin/ContactSubmissions'),
+          startsGroup: true,
         },
         {
-          to: '/admin/security-events',
-          label: t('sidebar.securityEvents'),
-          icon: Shield,
-          prefetch: () => import('@/pages/admin/SecurityEvents'),
+          to: '/admin/newsletter',
+          label: t('sidebar.newsletter'),
+          icon: Mail,
+          prefetch: () => import('@/pages/admin/Newsletter'),
         },
         {
           to: '/admin/notifications',
@@ -173,16 +184,17 @@ export function linksForArea(
           prefetch: () => import('@/pages/admin/Notifications'),
         },
         {
-          to: '/admin/logs',
-          label: t('sidebar.logs'),
-          icon: FileText,
-          prefetch: () => import('@/pages/admin/Logs'),
+          to: '/admin/crawlers',
+          label: t('sidebar.aiVisibility'),
+          icon: Robot,
+          prefetch: () => import('@/pages/admin/Crawlers'),
         },
         {
-          to: '/admin/theme',
-          label: t('sidebar.theme'),
-          icon: Palette,
-          prefetch: () => import('@/pages/admin/Theme'),
+          to: '/admin/security-events',
+          label: t('sidebar.securityEvents'),
+          icon: Shield,
+          prefetch: () => import('@/pages/admin/SecurityEvents'),
+          startsGroup: true,
         },
         {
           to: '/admin/jobs',
@@ -192,29 +204,10 @@ export function linksForArea(
           prefetch: () => import('@/pages/admin/Jobs'),
         },
         {
-          to: '/admin/crawlers',
-          label: t('sidebar.aiVisibility'),
-          icon: Robot,
-          prefetch: () => import('@/pages/admin/Crawlers'),
-        },
-        {
-          to: '/admin/contact',
-          label: t('sidebar.contact'),
-          tooltip: t('sidebar.contactSubmissions'),
-          icon: MessageSquare,
-          prefetch: () => import('@/pages/admin/ContactSubmissions'),
-        },
-        {
-          to: '/admin/newsletter',
-          label: t('sidebar.newsletter'),
-          icon: Mail,
-          prefetch: () => import('@/pages/admin/Newsletter'),
-        },
-        {
-          to: '/admin/settings',
-          label: t('sidebar.settings'),
-          icon: Settings,
-          prefetch: () => import('@/pages/admin/Settings'),
+          to: '/admin/logs',
+          label: t('sidebar.logs'),
+          icon: FileText,
+          prefetch: () => import('@/pages/admin/Logs'),
         },
         ...services.map(({ name, description, icon, url }) => ({
           to: url,
@@ -223,6 +216,19 @@ export function linksForArea(
           icon,
           external: true,
         })),
+        {
+          to: '/admin/theme',
+          label: t('sidebar.theme'),
+          icon: Palette,
+          prefetch: () => import('@/pages/admin/Theme'),
+          startsGroup: true,
+        },
+        {
+          to: '/admin/settings',
+          label: t('sidebar.settings'),
+          icon: Settings,
+          prefetch: () => import('@/pages/admin/Settings'),
+        },
       ];
   }
 }

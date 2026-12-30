@@ -96,7 +96,11 @@ export function DockedMenu({
             className={cn(columns && links.length > 6 && [PHONE_COLUMNS, 'gap-x-1.5 gap-y-0.5'])}
           >
             {links.map((item) => (
-              <SidebarMenuItem key={item.to}>
+              <SidebarMenuItem
+                key={item.to}
+                // Only in a window that also has room for it, so that it never hides the last link.
+                className={cn(item.startsGroup && 'md:[@media(min-height:46rem)]:mt-2.5')}
+              >
                 <NavigationLink link={item} {...link} />
               </SidebarMenuItem>
             ))}

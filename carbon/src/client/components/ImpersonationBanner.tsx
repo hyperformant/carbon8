@@ -4,7 +4,7 @@ import { useAuth } from './auth/AuthProvider';
 import { StripRow } from './StripRow';
 import { Button } from './ui/button';
 
-/** Whose account this is. Black or white, not a status color like the notifications below it. */
+/** Whose account this is. Black or white, so it stands out from the notifications below it. */
 export function ImpersonationBanner() {
   const { t } = useTranslation();
   const { isImpersonating, impersonationTarget, stopImpersonating } = useAuth();

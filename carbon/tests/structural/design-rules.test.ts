@@ -33,12 +33,9 @@ describe('design rules', () => {
     expect(read(file)).toContain('data-app');
   });
 
-  it('the text and buttons on a notification read on its color', () => {
-    const source = read('components/NotificationDrawer.tsx');
-    const fills = [...source.matchAll(/["'][^"'\n]*\bbg-([a-z-]+)[^"'\n]*["']/g)];
-    expect(fills.length).toBeGreaterThan(0);
-    for (const [classes, fill] of fills) expect(classes).toContain(`text-${fill}-foreground`);
-    expect(source).toContain('filled-bar');
+  it('a notification is not filled with a status color, which is too loud across every page', () => {
+    const fill = /\bbg-(destructive|warning|success|info|button|primary|panel)/;
+    expect(read('components/NotificationDrawer.tsx')).not.toMatch(fill);
   });
 
   it('a chosen color is not marked like the focus ring, which would not show on it', () => {

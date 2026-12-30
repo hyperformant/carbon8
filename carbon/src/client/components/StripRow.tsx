@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils';
 
 interface StripRowProps {
   icon: TablerIcon;
+  /** The color of the icon, if it is not the text's. */
+  iconColor?: string;
   /** The color of the bar, with the text color that reads on it. */
   className: string;
   /** The text. It grows, so the buttons stand at the right. */
@@ -12,7 +14,7 @@ interface StripRowProps {
 }
 
 /** One bar of TopStrip. Every bar is one of these, so their icons, texts and buttons line up. */
-export function StripRow({ icon: Icon, className, children, buttons }: StripRowProps) {
+export function StripRow({ icon: Icon, iconColor, className, children, buttons }: StripRowProps) {
   return (
     <div
       className={cn(
@@ -20,7 +22,7 @@ export function StripRow({ icon: Icon, className, children, buttons }: StripRowP
         className
       )}
     >
-      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <Icon aria-hidden="true" className={cn('size-4 shrink-0', iconColor)} />
       {children}
       <div className="ml-auto flex min-h-8 flex-wrap items-center justify-end gap-1 pointer-coarse:gap-2">
         {buttons}

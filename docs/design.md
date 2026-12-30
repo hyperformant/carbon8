@@ -69,15 +69,17 @@ The owner picks one of four positions on the Theme page. The same links are in e
 
 - The current link is `panel-brand`. A link that does not fit is under More, which is `panel-brand` when the page is one of those.
 - An icon without its name shows it on hover and on focus, and says it to a screen reader.
+- A page that scrolls behind a floating bar at the top or the bottom ends 14 px from it. That is also the bar's distance from the edge of the window.
+- On a phone a floating bar is as wide as the cards. In a wide window it is wider, and the logo and the profile icon line up with the edges of the page's content.
 - On a phone, More makes a floating bar grow. The cross that closes an open menu lies on the profile icon, so nothing else in the bar moves.
-- The bars about the whole app are above the navigation and push it down. Each is a `StripRow`, so their icons, texts and buttons line up. Someone else's account is `panel-contrast`, black or white, and not a status color like a notification.
+- The bars about the whole app are above the navigation and push it down. Each is a `StripRow`, so their icons, texts and buttons line up. Someone else's account is `panel-contrast`, black or white. A notification has the color of a menu, and only its icon has the status color.
 
 ### Color
 
 - The values are in `carbon/src/client/index.css`. For a color an owner picks, `carbon/src/shared/theme.ts` works out every shade. Components use those variables and hold no color value of their own.
 - `--button` fills buttons and is the same in both themes. `--primary` colors links and marks what is selected. It is darker in the light theme, so it reads on white.
 - Small pink marks and chart lines use `--secondary-accent`, never the pink of the panel. At that size color-blind readers cannot tell the panel's pink from teal.
-- Destructive, warning and success color a word, an icon, an outline or a small mark such as a dot or a meter. A notice is outlined. Only the bar across the top of the page is filled with one.
+- Destructive, warning and success color a word, an icon, an outline or a small mark such as a dot or a meter. A notice is outlined. No bar and no panel is filled with one.
 - `bg-muted` is for loading placeholders and code.
 
 ### Contrast
