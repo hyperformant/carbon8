@@ -1,15 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { apiJson } from '@/lib/api';
+import { OrganizationsContext } from '@/lib/contexts';
 
 export type OrganizationRole = 'OWNER' | 'ADMIN' | 'MEMBER';
 
@@ -28,7 +21,7 @@ export type Membership = {
   organization: Organization;
 };
 
-type OrganizationsContextType = {
+export type OrganizationsContextType = {
   /** List of organizations the user belongs to */
   organizations: Organization[];
   /** List of memberships with role info */
@@ -53,8 +46,6 @@ type OrganizationsContextType = {
   /** Refresh organizations list */
   refresh: () => Promise<void>;
 };
-
-const OrganizationsContext = createContext<OrganizationsContextType | undefined>(undefined);
 
 const SELECTED_ORG_KEY = 'selectedOrganizationId';
 
