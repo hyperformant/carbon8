@@ -165,7 +165,8 @@ it('says that a command was copied only when it was', async () => {
   expect(copy()).not.toHaveTextContent('Copied');
 
   await user.click(copy());
-  expect(copy()).toHaveTextContent('Copied');
+  // The command keeps its place, so nothing below it moves.
+  expect(copy()).toHaveTextContent('carbon8 configure email resendCopied');
   expect(await navigator.clipboard.readText()).toBe('carbon8 configure email resend');
 });
 

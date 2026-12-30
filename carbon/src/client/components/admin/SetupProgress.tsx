@@ -62,8 +62,10 @@ function CopyCommand({ command }: { command: string }) {
         aria-label={copied ? t('common.copied') : t('common.copyName', { name: command })}
         className="relative tap-area flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-3 py-1 text-left font-mono text-xs"
       >
-        <span className="min-w-0 flex-1 wrap-break-word">
-          {copied ? t('common.copied') : command}
+        {/* The command stays, unseen, so the box keeps its size. */}
+        <span className="grid min-w-0 flex-1 wrap-break-word *:[grid-area:1/1]">
+          <span className={cn(copied && 'invisible')}>{command}</span>
+          {copied && <span>{t('common.copied')}</span>}
         </span>
         {copied ? <Check className="size-4 shrink-0" /> : <IconCopy className="size-4 shrink-0" />}
       </button>
