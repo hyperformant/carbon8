@@ -67,14 +67,27 @@ function Page({ x, y, width }: { x: number; y: number; width: number }) {
       {[x, x + card + gap].map((left) => (
         <rect
           key={left}
-          x={left + 0.5}
-          y={y + 70.5}
-          width={card - 1}
-          height={107 - y}
-          className="fill-none stroke-border [rx:calc(var(--radius)*0.5)]"
+          x={left}
+          y={y + 70}
+          width={card}
+          height={108 - y}
+          className="fill-card [rx:calc(var(--radius)*0.5)]"
         />
       ))}
     </>
+  );
+}
+
+/** Docked navigation: a box with the frame's corners, cut off at the line next to it. */
+function Docked({ className }: { className: string }) {
+  return (
+    <rect
+      x={1}
+      y={1}
+      width={318}
+      height={188}
+      className={cn('fill-sidebar [rx:calc(var(--radius)*1.1)]', className)}
+    />
   );
 }
 
@@ -83,6 +96,7 @@ const logo = { href: logoIconUrl, width: 10, height: 11.6 };
 const DRAWINGS: Record<Navigation, () => React.ReactNode> = {
   'docked-left': () => (
     <>
+      <Docked className="[clip-path:inset(0_246.5px_0_0)]" />
       <image {...logo} x={13} y={12} />
       <Name x={27} y={15} width={24} />
       <rect
@@ -105,6 +119,7 @@ const DRAWINGS: Record<Navigation, () => React.ReactNode> = {
   ),
   'docked-top': () => (
     <>
+      <Docked className="[clip-path:inset(0_0_156.5px_0)]" />
       <image {...logo} x={14} y={11} />
       <g className="panel-brand">
         <BrandPanel x={33} y={9} width={40} height={15} />
@@ -185,7 +200,7 @@ export function NavigationSetting({ value, onChange }: NavigationSettingProps) {
                     y={0.5}
                     width={319}
                     height={189}
-                    className="fill-background stroke-border [rx:calc(var(--radius)*1.1)]"
+                    className="fill-(--page) stroke-border [rx:calc(var(--radius)*1.1)]"
                   />
                   <Drawing />
                 </svg>

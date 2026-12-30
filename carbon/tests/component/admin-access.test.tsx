@@ -16,6 +16,7 @@ vi.mock('@/lib/auth-client', async () => (await import('./_auth-harness')).authC
 beforeEach(reset);
 afterEach(() => {
   vi.unstubAllGlobals();
+  document.head.removeAttribute('data-app');
 });
 
 const openPage = (path: string, role: string) => {
@@ -34,6 +35,19 @@ it('sends someone who is not a super admin to the dashboard, before a page asks 
   expect(requests.filter((each) => each.includes('/admin/') && !each.endsWith('/theme'))).toEqual(
     []
   );
+});
+
+// It is gray in the light theme from the first paint on, and a page to read is white.
+it.each([
+  ['stays on the page the browser opened', '/admin/jobs', 'super_admin', true],
+  ['goes when another page is opened', '/admin/users', 'user', false],
+])('the mark public/theme-init.js sets %s', async (_name, path, role, marked) => {
+  document.head.setAttribute('data-app', '');
+  await openPage(path, role);
+  await waitFor(() =>
+    expect(screen.getByTestId('location')).toHaveTextContent(marked ? path : 'at:/dashboard')
+  );
+  expect(document.head.hasAttribute('data-app')).toBe(marked);
 });
 
 it('tells a super admin on every admin page that a server waits for a restart', async () => {

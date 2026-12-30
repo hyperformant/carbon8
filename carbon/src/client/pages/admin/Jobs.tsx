@@ -73,7 +73,10 @@ function StatusBadge({ status }: { status: string }) {
 export default function AdminJobs() {
   const queryClient = useQueryClient();
 
-  const { data, isLoading, error } = useQuery<{ jobs: JobSummary[]; history: JobHistory[] }>({
+  const { data, isLoading, isLoadingError, error } = useQuery<{
+    jobs: JobSummary[];
+    history: JobHistory[];
+  }>({
     queryKey: jobsQueryKey,
     queryFn: () =>
       apiJson<{ jobs: JobSummary[]; history: JobHistory[] }>(
@@ -83,7 +86,12 @@ export default function AdminJobs() {
       ),
   });
 
-  const { data: historyData, error: historyError } = useQuery<{ history: JobHistory[] }>({
+  const {
+    data: historyData,
+    isLoading: historyLoading,
+    isLoadingError: historyFailed,
+    error: historyError,
+  } = useQuery<{ history: JobHistory[] }>({
     queryKey: [...jobsQueryKey, 'history'],
     queryFn: () =>
       apiJson<{ history: JobHistory[] }>(
@@ -138,7 +146,7 @@ export default function AdminJobs() {
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="size-6 animate-spin text-muted-foreground" />
                 </div>
-              ) : error ? (
+              ) : isLoadingError ? (
                 <div className="py-8 text-center text-destructive">
                   {error instanceof Error ? error.message : 'Failed to load jobs'}
                 </div>
@@ -151,11 +159,11 @@ export default function AdminJobs() {
                   {jobs.map((job) => (
                     <div
                       key={job.name}
-                      className="flex items-center justify-between rounded-lg border p-4"
+                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border p-4"
                     >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium font-mono text-sm">{job.name}</span>
+                      <div className="min-w-0 flex-1 basis-52 space-y-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="min-w-0 font-medium font-mono text-sm">{job.name}</span>
                           <StatusBadge status={job.lastStatus} />
                         </div>
                         <div className="text-sm text-muted-foreground">
@@ -196,11 +204,15 @@ export default function AdminJobs() {
               <CardDescription>Recent job executions (last 50)</CardDescription>
             </CardHeader>
             <CardContent>
-              {historyError ? (
+              {historyFailed ? (
                 <div className="py-8 text-center text-destructive">
                   {historyError instanceof Error
                     ? historyError.message
                     : 'Failed to load job history'}
+                </div>
+              ) : historyLoading && history.length === 0 ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="size-6 animate-spin text-muted-foreground" />
                 </div>
               ) : history.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No execution history yet.</p>
@@ -209,18 +221,18 @@ export default function AdminJobs() {
                   {history.map((entry) => (
                     <div
                       key={entry.id}
-                      className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border px-3 py-2 text-sm"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                         <StatusBadge status={entry.status} />
-                        <span className="font-mono text-xs">{entry.job_name}</span>
+                        <span className="min-w-0 font-mono text-xs">{entry.job_name}</span>
                       </div>
-                      <div className="flex items-center gap-3 text-muted-foreground text-xs">
-                        {entry.result && <span className="max-w-48 truncate">{entry.result}</span>}
+                      <div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
+                        {entry.result && <span className="min-w-0">{entry.result}</span>}
                         {entry.error && (
-                          <span className="max-w-48 truncate text-destructive">{entry.error}</span>
+                          <span className="min-w-0 text-destructive">{entry.error}</span>
                         )}
-                        <span>{formatDate(entry.started_at)}</span>
+                        <span className="shrink-0">{formatDate(entry.started_at)}</span>
                       </div>
                     </div>
                   ))}

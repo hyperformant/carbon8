@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { planIdFromPriceId, plans } from '../../../shared/pricing';
@@ -322,11 +322,16 @@ billingRoutes.get('/subscription', requireOrgRole(ORG_BILLING_ROLES), async (c) 
       });
     }
 
-    // Get subscription from database (newest active one)
+    // Get subscription from database: the newest one that opens a plan (requirePlan)
     const [subscription] = await adminDb
       .select()
       .from(subscriptions)
-      .where(and(eq(subscriptions.customerId, customer.id), eq(subscriptions.status, 'active')))
+      .where(
+        and(
+          eq(subscriptions.customerId, customer.id),
+          inArray(subscriptions.status, ['active', 'trialing'])
+        )
+      )
       .orderBy(desc(subscriptions.createdAt))
       .limit(1);
 

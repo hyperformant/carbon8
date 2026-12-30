@@ -38,7 +38,7 @@ export function PhoneMenu({ from, ...menu }: PhoneMenuProps) {
     <Sheet open={open} onOpenChange={setOpen}>
       <header
         className={cn(
-          'sticky top-(--top-strip-h) z-40 flex h-14 shrink-0 items-center border-b bg-background',
+          'sticky top-(--top-strip-h) z-40 flex h-14 shrink-0 items-center border-b bg-sidebar',
           top ? 'justify-between pr-2 pl-4' : 'gap-2 px-2'
         )}
       >
@@ -52,7 +52,7 @@ export function PhoneMenu({ from, ...menu }: PhoneMenuProps) {
         onClick={closeOnLink(() => setOpen(false))}
         className={cn(
           PHONE_SPACING,
-          'gap-4 p-3',
+          'gap-4 bg-sidebar p-3',
           top
             ? 'max-h-[calc(100dvh-var(--top-strip-h))] rounded-b-3xl px-[calc(0.75rem+var(--safe-x))] data-[side=top]:top-(--top-strip-h)'
             : 'h-auto pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[calc(0.75rem+var(--safe-x))] data-[side=left]:top-(--top-strip-h) data-[side=left]:h-auto'

@@ -60,6 +60,27 @@ describe('useOrganizationMembers', () => {
     expect(String(fetchMock.mock.calls[0][0])).toBe('/api/v1/organizations/o1/members');
   });
 
+  it('has an error only while there is no list', async () => {
+    const down = () => json({ error: 'Database is down' }, 500);
+    fetchMock
+      .mockResolvedValueOnce(down())
+      .mockResolvedValueOnce(json({ members: [member] }))
+      .mockResolvedValueOnce(down());
+    const { result } = renderHook(() => useOrganizationMembers('o1'), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.error?.message).toBe('Database is down'));
+
+    for (const read of [2, 3]) {
+      await act(async () => {
+        await result.current.refetch();
+        // The hook hears of it one timer later.
+        await new Promise((resolve) => setTimeout(resolve));
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(read);
+      expect(result.current.members).toEqual([member]);
+      expect(result.current.error).toBeNull();
+    }
+  });
+
   it("adds a member with a JSON body and surfaces the server's error", async () => {
     fetchMock.mockResolvedValueOnce(json({ members: [] }));
     fetchMock.mockResolvedValueOnce(json({ error: 'User not found' }, 404));

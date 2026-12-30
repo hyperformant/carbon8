@@ -28,6 +28,8 @@ const redis = new Worker(
   { eval: true }
 );
 const message = () => new Promise((resolve) => redis.once('message', resolve));
+// Asked for at once: a message that nobody listens for yet is lost.
+const port = message();
 
 let sharedRedis: typeof import('@server/lib/rate-limiter').sharedRedis;
 const app = new Hono();
@@ -37,7 +39,7 @@ const connected = () =>
   vi.waitFor(() => expect(sharedRedis()).not.toBeNull(), { timeout: 3000 });
 
 beforeAll(async () => {
-  vi.stubEnv('REDIS_URL', `redis://127.0.0.1:${await message()}`);
+  vi.stubEnv('REDIS_URL', `redis://127.0.0.1:${await port}`);
   const limiter = await import('@server/lib/rate-limiter');
   sharedRedis = limiter.sharedRedis;
   app.use('*', limiter.createRateLimiter({ windowMs: 60_000, max: 1 }));

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '@/lib/i18n';
 import { HostMaintenanceNotice } from '@/components/admin/HostMaintenanceNotice';
+import { authSettingsQueryKey } from '@/hooks/api/useAuthSettings';
 import { apiJson } from '@/lib/api';
 
 // The super-admin restart notice: shown only when a server has a restart due or
@@ -31,8 +32,9 @@ const state = (over: Partial<HostMaintenance> = {}): HostMaintenance => ({
   ...over,
 });
 
-function renderNotice() {
+function renderNotice(userDocsEnabled = true) {
   const client = new QueryClient();
+  client.setQueryData(authSettingsQueryKey, { settings: { userDocsEnabled } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -69,6 +71,15 @@ describe('HostMaintenanceNotice', () => {
       '/docs/cli#update'
     );
     expect(screen.getByText('Show packages')).toBeTruthy();
+  });
+
+  it('has no link to the docs when the operator turned them off', async () => {
+    vi.mocked(apiJson).mockResolvedValue(
+      state({ rebootRequired: true, servers: [server({ rebootRequired: true })] })
+    );
+    renderNotice(false);
+    expect(await screen.findByText('Show packages')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('falls back to a placeholder environment when none is known', async () => {

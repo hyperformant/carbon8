@@ -27,8 +27,9 @@ export default function ApiDocs() {
             agent: { disabled: true },
             customCss: `
               /* Scalar's variables from the app's, which follow the theme and an
-                 owner's colors. */
-              .dark-mode, .light-mode {
+                 owner's colors. The third selector is for the request examples: Scalar
+                 gives them its dark code colors in both themes. */
+              .dark-mode, .light-mode, .light-mode .dark-mode {
                 --scalar-font: var(--font-sans);
                 --scalar-font-code: var(--font-mono);
 
@@ -42,6 +43,14 @@ export default function ApiDocs() {
                 --scalar-color-orange: var(--warning);
                 --scalar-color-red: var(--destructive);
                 --scalar-color-purple: var(--secondary-accent);
+                --scalar-code-keyword: var(--secondary-accent);
+                --scalar-code-string: var(--primary);
+                --scalar-code-number: var(--warning);
+                --scalar-code-function: var(--warning);
+                --scalar-code-builtin: var(--primary);
+                --scalar-code-type: var(--foreground);
+                --scalar-code-parameter: var(--destructive);
+                --scalar-code-property: var(--success);
 
                 --scalar-background-1: var(--background);
                 --scalar-background-2: var(--background);
@@ -51,6 +60,7 @@ export default function ApiDocs() {
 
                 --scalar-radius: var(--radius);
                 --scalar-radius-lg: var(--radius-xl);
+                --scalar-shadow-1: 0 0 0 1px var(--border-strong);
 
                 --scalar-sidebar-background-1: transparent;
                 --scalar-sidebar-border-color: transparent;

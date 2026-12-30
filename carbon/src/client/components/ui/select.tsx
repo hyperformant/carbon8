@@ -42,7 +42,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "border-input data-[placeholder]:text-muted-foreground focus-visible:border-ring aria-invalid:border-destructive relative tap-area gap-1.5 rounded-md border px-3 py-2 text-sm pointer-coarse:text-base transition-colors hover:bg-accent data-[size=default]:h-9 pointer-coarse:data-[size=default]:h-11 data-[size=sm]:h-8 *:data-[slot=select-value]:flex *:data-[slot=select-value]:gap-1.5 [&_svg:not([class*='size-'])]:size-4 flex w-fit items-center justify-between whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:items-center [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "border-input data-[placeholder]:text-muted-foreground focus-visible:border-ring aria-invalid:border-destructive relative tap-area gap-1.5 rounded-md border bg-field px-3 py-2 text-sm pointer-coarse:text-base transition-colors hover:bg-[linear-gradient(var(--accent),var(--accent))] data-[size=default]:h-9 pointer-coarse:data-[size=default]:h-11 data-[size=sm]:h-8 *:data-[slot=select-value]:flex *:data-[slot=select-value]:gap-1.5 [&_svg:not([class*='size-'])]:size-4 flex w-fit items-center justify-between whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:items-center [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
       {...props}

@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import {
   Table,
@@ -59,7 +60,7 @@ export default function AdminSecurityEvents() {
     setPage(1);
   };
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isLoadingError, error } = useQuery({
     queryKey: ['admin-security-events', filters, page],
     queryFn: () => fetchSecurityEvents(filters, page),
   });
@@ -78,7 +79,8 @@ export default function AdminSecurityEvents() {
         <Card>
           <CardHeader>
             <CardTitle>
-              {t('admin.securityEvents.listTitle', { total: data?.pagination.total ?? 0 })}
+              {t('admin.securityEvents.listTitle')}
+              {data && ` (${data.pagination.total})`}
             </CardTitle>
             <CardDescription>{t('admin.securityEvents.listDescription')}</CardDescription>
             <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -87,7 +89,7 @@ export default function AdminSecurityEvents() {
                 placeholder={t('admin.securityEvents.userFilter')}
                 value={filters.user}
                 onChange={(e) => update({ user: e.target.value.trim() })}
-                className="w-64"
+                className="sm:w-64"
               />
               <Select
                 value={filters.type || 'all'}
@@ -96,7 +98,7 @@ export default function AdminSecurityEvents() {
                 }
               >
                 <SelectTrigger
-                  className="w-56"
+                  className="w-full sm:w-56"
                   aria-label={t('admin.securityEvents.columns.event')}
                 >
                   <span>
@@ -112,20 +114,23 @@ export default function AdminSecurityEvents() {
                   ))}
                 </SelectContent>
               </Select>
-              <Input
-                type="date"
-                aria-label={t('admin.securityEvents.from')}
-                value={filters.from}
-                onChange={(e) => update({ from: e.target.value })}
-                className="w-40"
-              />
-              <Input
-                type="date"
-                aria-label={t('admin.securityEvents.to')}
-                value={filters.to}
-                onChange={(e) => update({ to: e.target.value })}
-                className="w-40"
-              />
+              {(['from', 'to'] as const).map((end) => (
+                <div key={end} className="flex w-full flex-wrap items-center gap-x-2 sm:w-auto">
+                  <Label
+                    htmlFor={`events-${end}`}
+                    className="w-10 font-normal text-muted-foreground sm:w-auto"
+                  >
+                    {t(`admin.securityEvents.${end}`)}
+                  </Label>
+                  <Input
+                    id={`events-${end}`}
+                    type="date"
+                    value={filters[end]}
+                    onChange={(e) => update({ [end]: e.target.value })}
+                    className="flex-1 basis-32 sm:w-40 sm:flex-none"
+                  />
+                </div>
+              ))}
             </div>
           </CardHeader>
           <CardContent>
@@ -133,7 +138,7 @@ export default function AdminSecurityEvents() {
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="size-6 animate-spin text-muted-foreground" />
               </div>
-            ) : error ? (
+            ) : isLoadingError ? (
               <div className="py-8 text-center text-destructive">
                 {error instanceof Error ? error.message : t('admin.securityEvents.loadFailed')}
               </div>

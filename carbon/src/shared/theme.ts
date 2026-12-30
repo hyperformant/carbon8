@@ -3,9 +3,9 @@
  * defaults and the CSS they become. The server (/api/theme) and the
  * browser (client/lib/theme.ts) both write that CSS with `themeCss`.
  *
- * A color is one value for both themes. The shade a white or a black page
- * needs, the panel in that color and the text on both are worked out here, so
- * no choice becomes unreadable.
+ * A color is one value for both themes. The shade each page and card needs,
+ * the panel in that color and the text on both are worked out here, so no
+ * choice becomes unreadable.
  */
 
 /**
@@ -48,15 +48,26 @@ export const HEX_COLOR = /^#[0-9a-f]{6}$/;
 const WHITE = '#ffffff';
 const BLACK = '#000000';
 
+/** Of the signed-in pages in client/index.css: `--card` in the dark theme, `--page` in the light one. */
+export const DARK_CARD = '#222a2b';
+export const LIGHT_PAGE = '#e9eeee';
+
 /** WCAG AA: normal text, and what is an icon, an outline or text from 24px up. */
 const READABLE = 4.5;
 const VISIBLE = 3;
 
-/** Text on the page needs this to still reach 4.5 on a hovered row (`--accent`). */
-const READABLE_HOVERED = 5.4;
+/**
+ * On a card a color needs this many times the contrast, because a hovered row
+ * (`--accent`) takes that much of it. The light theme's gray page takes no more.
+ */
+const HOVERED = 1.28;
 
-/** A button or panel with less than this against the page would be lost on it. */
+/**
+ * A button or panel with less than this against a card would be lost on it. On the gray
+ * page a color that shows on a card still shows by its hue. A gray has none.
+ */
 const SHOWS = 1.5;
+const GRAY = 0.03;
 
 /** `panel-deep` in client/index.css at its lightest: where it starts, under glass. */
 const DEEP = '#124a4a';
@@ -137,12 +148,12 @@ function textOn(color: string): string {
   return contrast(WHITE, color) > contrast(BLACK, color) ? WHITE : BLACK;
 }
 
-/** The color on a page: darker on white, lighter on a dark one, in its hue, until it reads. */
-function onPage(color: string, page: string, need = READABLE_HOVERED): string {
+/** The color on a surface: darker on white, lighter on a dark one, in its hue, until it reads. */
+function onSurface(color: string, surface: string, need: number): string {
   const [lightness, chroma, hue] = toOklch(color);
-  const step = page === WHITE ? -0.01 : 0.01;
+  const step = surface === WHITE ? -0.01 : 0.01;
   let shade = color;
-  for (let i = 1; contrast(shade, page) < need; i++) {
+  for (let i = 1; contrast(shade, surface) < need; i++) {
     shade = toHex(lightness + i * step, chroma, hue);
   }
   return shade;
@@ -196,20 +207,27 @@ export function themeCss(theme: Theme): string {
       continue;
     }
     const name = key === 'accent' ? '--secondary-accent' : `--${key}`;
-    for (const [rules, page] of [
+    for (const [rules, card] of [
       [light, WHITE],
-      [dark, BLACK],
+      [dark, DARK_CARD],
     ] as const) {
-      const shade = onPage(color, page);
+      // On a gray card Accent is only a mark. As light as text it would look like teal to a
+      // color-blind reader. On a black page this shade reads as text too.
+      const need = key === 'accent' && card === DARK_CARD ? VISIBLE : READABLE;
+      const shade = onSurface(color, card, need * HOVERED);
       rules.push(`${name}:${shade};${name}-foreground:${textOn(shade)};`);
-      if (key === 'primary') rules.push(`--chart-1:${onPage(color, page, VISIBLE)};`);
+      if (key === 'primary') {
+        rules.push(`--chart-1:${onSurface(color, card, VISIBLE * HOVERED)};`);
+      }
       if (key === 'primary' || key === 'accent') {
         const panelName = key === 'primary' ? 'brand' : 'accent';
-        const line = contrast(color, page) < SHOWS ? 'var(--input)' : 'transparent';
+        const grayOnGray =
+          card === WHITE && toOklch(color)[1] < GRAY && contrast(color, LIGHT_PAGE) < SHOWS;
+        const line = contrast(color, card) < SHOWS || grayOnGray ? 'var(--input)' : 'transparent';
         rules.push(`--panel-${panelName}-line:${line};`);
         // A floating bar is almost the other theme's page.
         if (key === 'primary') {
-          const lost = contrast(color, page === WHITE ? BLACK : WHITE) < SHOWS;
+          const lost = contrast(color, card === WHITE ? BLACK : WHITE) < SHOWS;
           rules.push(`--mark-line:${lost ? '65%' : '0%'};`);
         }
       }
@@ -218,7 +236,7 @@ export function themeCss(theme: Theme): string {
     if (key === 'primary') {
       const [, chroma, hue] = toOklch(color);
       // A little over VISIBLE: the owner's hue also moves the panel's own lightness a bit.
-      const onDark = onPage(color, DEEP, 3.1);
+      const onDark = onSurface(color, DEEP, 3.1);
       light.push(
         `--button:${color};--button-foreground:${textOn(color)};`,
         `--primary-on-dark:${onDark};--primary-on-dark-foreground:${textOn(onDark)};`,

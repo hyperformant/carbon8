@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { apiJson } from '@/lib/api';
 import { buildSetupProgress, type SetupFlags } from '@/lib/setup-progress';
 
@@ -6,7 +7,7 @@ const SETUP_KEY = ['admin', 'setup-status'] as const;
 
 /**
  * Super-admin setup progress. Fetches the runtime-detected configure/deploy
- * flags and derives the ordered checklist + completion percentage. The
+ * flags and derives the ordered steps. The
  * `setBillingOptOut` mutation persists the "launching without charging" choice.
  */
 export function useSetupStatus(options?: { enabled?: boolean }) {
@@ -27,6 +28,9 @@ export function useSetupStatus(options?: { enabled?: boolean }) {
         'Failed to update billing opt-out'
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: SETUP_KEY }),
+    onError: (err) => {
+      toast.error(err.message);
+    },
   });
 
   return {

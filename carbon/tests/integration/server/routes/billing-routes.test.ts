@@ -1,3 +1,5 @@
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appWithUser, jsonPost } from '../../../_helpers/app';
 import { queryChain } from '../../../_helpers/drizzle-mock';
@@ -28,6 +30,8 @@ const billing = vi.hoisted(() => ({
 const db = vi.hoisted(() => ({
   /** adminDb.select() results, in the order the handler reads them. */
   selects: [] as unknown[][],
+  /** The condition of each of them. */
+  wheres: [] as SQL[],
   /** How many adminDb queries ran. */
   queries: 0,
   /** The caller's role in the target organization, as RLS shows it to them. */
@@ -56,11 +60,17 @@ vi.mock('@server/billing', () => ({
 }));
 vi.mock('@server/db/client', () => ({
   adminDb: {
-    select: () =>
-      queryChain(() => {
-        db.queries++;
-        return db.selects.shift() ?? [];
+    select: () => ({
+      from: () => ({
+        where: (condition: SQL) => {
+          db.wheres.push(condition);
+          return queryChain(() => {
+            db.queries++;
+            return db.selects.shift() ?? [];
+          });
+        },
       }),
+    }),
     insert: () => ({
       values: (v: { stripeCustomerId: string }) =>
         queryChain(() => {
@@ -112,6 +122,7 @@ beforeEach(() => {
     if (typeof fn === 'function') fn.mockClear();
   }
   db.selects = [];
+  db.wheres = [];
   db.queries = 0;
   db.role = null;
   priceRetrieve.mockReset();
@@ -199,6 +210,14 @@ describe('GET /billing/subscription', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ subscription: null, status: 'none' });
     expect(db.queries).toBe(selects.length + 1);
+  });
+
+  // The statuses that open a plan (requirePlan): someone on trial is on that plan.
+  it('reads the active and the trialing subscription of that customer, no other', async () => {
+    db.selects = [CUSTOMER];
+    await signedIn.request('/api/v1/billing/subscription');
+    const { params } = new PgDialect().sqlToQuery(db.wheres[1]);
+    expect(params).toEqual(['cust_123', 'active', 'trialing']);
   });
 
   it('returns the subscription with its plan, price and product', async () => {

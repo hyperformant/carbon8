@@ -123,7 +123,8 @@ export function useOrganizationMembers(orgId: string | undefined) {
     members: membersQuery.data?.members ?? [],
     invitations: membersQuery.data?.invitations ?? [],
     isLoading: membersQuery.isLoading,
-    error: membersQuery.error,
+    // Only without a list: a failed refresh keeps the loaded one.
+    error: membersQuery.isLoadingError ? membersQuery.error : null,
     refetch: membersQuery.refetch,
     addMember: addMemberMutation,
     updateRole: updateRoleMutation,

@@ -53,8 +53,10 @@ function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         // Recharts writes the color of axis labels inline, so those rules need the `!`.
+        // Its white outlines take the color behind them: pie slices stay apart without telling
+        // colors apart, and the dot under the mouse shows on a solid area.
         className={cn(
-          "[&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground! [&_.recharts-polar-angle-axis-tick-value]:fill-muted-foreground! [&_.recharts-polar-radius-axis-tick-value]:fill-muted-foreground! [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-transparent [&_.recharts-radial-bar-background-sector]:stroke-border-strong [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-accent [&_.recharts-rectangle.recharts-tooltip-cursor]:stroke-none [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border-strong flex aspect-video justify-center text-xs [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:-outline-offset-2 [&_:focus:not(:focus-visible)]:outline-none [&_.recharts-sector[stroke='#fff']]:stroke-transparent",
+          "[&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground! [&_.recharts-polar-angle-axis-tick-value]:fill-muted-foreground! [&_.recharts-polar-radius-axis-tick-value]:fill-muted-foreground! [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-transparent [&_.recharts-radial-bar-background-sector]:stroke-border-strong [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-accent [&_.recharts-rectangle.recharts-tooltip-cursor]:stroke-none [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border-strong flex aspect-video justify-center text-xs [&_.recharts-dot[stroke='#fff']]:stroke-background [&_.recharts-surface]:-outline-offset-2 [&_:focus:not(:focus-visible)]:outline-none [&_.recharts-sector[stroke='#fff']]:stroke-background",
           className
         )}
         {...props}
@@ -231,7 +233,7 @@ function ChartTooltipContent({
                     )}
                     <div
                       className={cn(
-                        'flex flex-1 justify-between leading-none',
+                        'flex flex-1 justify-between gap-4 leading-none',
                         nestLabel ? 'items-end' : 'items-center'
                       )}
                     >
@@ -241,7 +243,7 @@ function ChartTooltipContent({
                           {itemConfig?.label || item.name}
                         </span>
                       </div>
-                      {item.value && (
+                      {item.value !== undefined && (
                         <span className="text-foreground font-mono font-medium tabular-nums">
                           {item.value.toLocaleString()}
                         </span>
@@ -287,7 +289,7 @@ function ChartLegendContent({
   return (
     <div
       className={cn(
-        'flex items-center justify-center gap-4',
+        'flex flex-wrap items-center justify-center gap-x-4 gap-y-1',
         verticalAlign === 'top' ? 'pb-3' : 'pt-3',
         className
       )}

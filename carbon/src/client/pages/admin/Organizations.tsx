@@ -83,14 +83,13 @@ export default function AdminOrganizations() {
   } = useListControls<SortField>('created_at');
   const limit = 20;
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isLoadingError, error } = useQuery({
     queryKey: ['admin-organizations', search, sortBy, sortOrder, page],
     queryFn: () => fetchOrganizations({ search, sortBy, sortOrder, page, limit }),
   });
 
   const organizations = data?.organizations || [];
   const totalPages = data?.pagination.totalPages || 1;
-  const total = data?.pagination.total || 0;
 
   const sortOptions: Record<string, string> = {
     'created_at-desc': 'Newest first',
@@ -108,23 +107,23 @@ export default function AdminOrganizations() {
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <CardTitle>Organizations ({total})</CardTitle>
+                <CardTitle>Organizations{data && ` (${data.pagination.total})`}</CardTitle>
                 <CardDescription>
                   A list of all organizations registered in the system.
                 </CardDescription>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                <div className="relative w-full sm:w-64">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                   <Input
                     placeholder="Search by name or slug..."
                     value={search}
                     onChange={(e) => handleSearch(e.target.value)}
-                    className="pl-8 w-64"
+                    className="pl-8"
                   />
                 </div>
                 <Select defaultValue="created_at-desc" value={sortValue} onValueChange={selectSort}>
-                  <SelectTrigger className="w-44">
+                  <SelectTrigger className="w-full sm:w-44">
                     <span>{sortOptions[sortValue]}</span>
                   </SelectTrigger>
                   <SelectContent>
@@ -142,7 +141,7 @@ export default function AdminOrganizations() {
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="size-6 animate-spin text-muted-foreground" />
               </div>
-            ) : error ? (
+            ) : isLoadingError ? (
               <div className="py-8 text-center text-destructive">
                 {error instanceof Error ? error.message : 'Failed to load organizations'}
               </div>

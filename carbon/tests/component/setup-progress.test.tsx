@@ -1,15 +1,18 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+/**
+ * The setup card on the Overview: the next step with what it takes, and the other
+ * steps one click away. Closed, it always shows the next step.
+ */
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
+import { beforeEach, expect, it, vi } from 'vitest';
 
+import '@/lib/i18n';
 import { buildSetupProgress, type SetupFlags } from '@/lib/setup-progress';
-
-// The Overview setup stepper: every step is browsable. Clicking a step (its
-// circle or anywhere on its row) or pressing Enter/Space on it selects it and
-// shows it in the Spotlight panel. Hover never changes the panel; it only
-// rings the circle as a cue. The default selection is the current step.
 
 const NOTHING_DONE: SetupFlags = {
   email: false,
@@ -20,178 +23,193 @@ const NOTHING_DONE: SetupFlags = {
   billingOptOut: false,
 };
 
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+
 const mutate = vi.fn();
-let flags: SetupFlags = NOTHING_DONE;
+let flags: SetupFlags | null;
+let userDocsEnabled: boolean;
 
 vi.mock('@/hooks/api/useSetupStatus', () => ({
   useSetupStatus: () => ({
-    progress: buildSetupProgress(flags),
-    isLoading: false,
+    progress: flags && buildSetupProgress(flags),
     isError: false,
     setBillingOptOut: { mutate, isPending: false },
   }),
 }));
 
 vi.mock('@/hooks/api', () => ({
-  useDocsVisibility: () => ({ userDocsEnabled: true, apiDocsEnabled: true, isLoading: false }),
+  useDocsVisibility: () => ({ userDocsEnabled, apiDocsEnabled: true, isLoading: false }),
 }));
 
 const { SetupProgress } = await import('@/components/admin/SetupProgress');
 
-function renderStepper(next: SetupFlags = NOTHING_DONE) {
+function renderCard(next: SetupFlags | null = NOTHING_DONE) {
   flags = next;
-  const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>;
-  return render(<SetupProgress />, { wrapper });
+  return render(<SetupProgress />, { wrapper: MemoryRouter });
 }
 
-const stepButton = (label: RegExp) => screen.getByRole('button', { name: label });
-const spotlight = () => screen.getByRole('complementary');
-const eyebrow = () => screen.getByTestId('spotlight-eyebrow');
-const rowOf = (label: RegExp) => stepButton(label).parentElement as HTMLElement;
+const card = () => screen.getByRole('region', { name: 'Setup progress' });
+const toggle = () => screen.getByRole('button', { name: /of 7 done/ });
+const steps = () => within(screen.getByRole('list')).getAllByRole('button');
 
-describe('SetupProgress stepper', () => {
-  beforeEach(() => mutate.mockReset());
+beforeEach(() => {
+  mutate.mockReset();
+  userDocsEnabled = true;
+});
 
-  it('defaults to the current step with a "Next up" header', () => {
-    renderStepper();
-    expect(eyebrow()).toHaveTextContent('Next up · Step 3 of 7');
-    expect(within(spotlight()).getByRole('heading', { name: 'Email' })).toBeInTheDocument();
-    const email = stepButton(/Email/);
-    expect(email).toHaveAttribute('aria-pressed', 'true');
-    expect(email).toHaveAttribute('aria-current', 'step');
-    expect(stepButton(/Payments/)).toHaveAttribute('aria-pressed', 'false');
-  });
+it('shows only the next step, and how far the setup is', () => {
+  renderCard({ ...NOTHING_DONE, email: true });
+  expect(card()).toHaveTextContent(/^Next setup stepSocial loginsLet users sign in/);
+  expect(screen.getByText('carbon8 configure oauth')).toBeInTheDocument();
+  expect(toggle()).toHaveTextContent('3 of 7 done');
+  expect(screen.queryByRole('list')).not.toBeInTheDocument();
+});
 
-  it('does not change the spotlight on hover, only on click', async () => {
-    const user = userEvent.setup();
-    renderStepper();
-    await user.hover(stepButton(/Payments/));
-    fireEvent.mouseEnter(rowOf(/Payments/));
-    fireEvent.mouseOver(rowOf(/Payments/));
-    expect(eyebrow()).toHaveTextContent('Next up · Step 3 of 7');
-    expect(within(spotlight()).getByRole('heading', { name: 'Email' })).toBeInTheDocument();
-    expect(stepButton(/Payments/)).toHaveAttribute('aria-pressed', 'false');
+it('opens the other steps, and goes back to the next one when it closes', async () => {
+  const user = userEvent.setup();
+  renderCard({ ...NOTHING_DONE, billingOptOut: true });
+  await user.click(toggle());
+  expect(steps().map((step) => step.textContent)).toEqual([
+    'Create, done',
+    'Customize, done',
+    'Email',
+    'Social logins',
+    'Analytics',
+    'Payments, skipped',
+    'Deploy',
+  ]);
+  const [create, , email, , analytics, payments] = steps();
+  expect(email).toHaveAttribute('aria-current', 'step');
+  expect(email).toHaveAttribute('aria-pressed', 'true');
 
-    await user.click(stepButton(/Payments/));
-    expect(eyebrow()).toHaveTextContent(/^Step 6 of 7$/);
-    expect(within(spotlight()).getByRole('heading', { name: 'Payments' })).toBeInTheDocument();
-  });
+  await user.click(create);
+  expect(create).toHaveAttribute('aria-pressed', 'true');
+  expect(email).toHaveAttribute('aria-pressed', 'false');
+  expect(card()).toHaveTextContent(/^Step 1 of 7, doneCreate/);
+  await user.click(payments);
+  expect(card()).toHaveTextContent(/^Step 6 of 7, skippedPayments/);
+  analytics.focus();
+  await user.keyboard('{Enter}');
+  expect(card()).toHaveTextContent(/^Step 5 of 7Analytics/);
 
-  it('selects a step on click and keeps it after the pointer leaves', async () => {
-    const user = userEvent.setup();
-    renderStepper();
-    await user.click(stepButton(/Analytics/));
-    await user.unhover(stepButton(/Analytics/));
+  await user.click(toggle());
+  expect(card()).toHaveTextContent(/^Next setup stepEmail/);
+});
 
-    expect(stepButton(/Analytics/)).toHaveAttribute('aria-pressed', 'true');
-    expect(stepButton(/Email/)).toHaveAttribute('aria-pressed', 'false');
-    expect(eyebrow()).toHaveTextContent(/^Step 5 of 7$/);
-    // Integrations reset to the step's own list, first option picked.
-    expect(within(spotlight()).getByRole('radio', { name: /Plausible/ })).toBeChecked();
-  });
+it('has a text for every step and every provider', async () => {
+  const user = userEvent.setup();
+  renderCard();
+  await user.click(toggle());
+  for (const step of steps()) {
+    await user.click(step);
+    expect(card()).not.toHaveTextContent('admin.setup');
+  }
+  await user.click(steps()[2]);
+  await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+  const options = await screen.findAllByRole('option');
+  expect(options).toHaveLength(4);
+  for (const option of options) expect(option).not.toHaveTextContent('admin.setup');
+});
 
-  it('selects a step from the keyboard with Enter and Space', async () => {
-    const user = userEvent.setup();
-    renderStepper();
-    stepButton(/Social logins/).focus();
-    await user.keyboard('{Enter}');
-    expect(eyebrow()).toHaveTextContent(/^Step 4 of 7$/);
-    expect(stepButton(/Social logins/)).toHaveAttribute('aria-pressed', 'true');
+it('gives the command and the link of the chosen provider, and names a partner', async () => {
+  const user = userEvent.setup();
+  renderCard();
+  const choose = async (name: RegExp) => {
+    await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+    await user.click(await screen.findByRole('option', { name }));
+  };
+  expect(screen.getByText('carbon8 configure email resend')).toBeInTheDocument();
+  expect(screen.getByText('Partner: Resend')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Create your Resend account' })).toHaveAttribute(
+    'href',
+    'https://resend.com/signup'
+  );
 
-    stepButton(/Deploy/).focus();
-    await user.keyboard(' ');
-    expect(eyebrow()).toHaveTextContent(/^Step 7 of 7$/);
-  });
+  await choose(/Postmark/);
+  expect(screen.getByText('carbon8 configure email postmark')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Create your Postmark account' })).toBeInTheDocument();
+  expect(screen.queryByText(/Partner/)).not.toBeInTheDocument();
 
-  // jsdom has no layout or pseudo-element hit-testing, so the whole-row click
-  // target is pinned by its contract: the step button's ::after overlay is
-  // stretched over the positioned row, and only the copy button is lifted
-  // above it. (Verified in Chromium: hovering or clicking the command area,
-  // the description and the circle all land on the step button.)
-  it('stretches the step button over the whole row, below only the copy button', async () => {
-    const user = userEvent.setup();
-    renderStepper();
-    const button = stepButton(/Analytics/);
-    const row = rowOf(/Analytics/);
-    expect(row.className).toMatch(/\brelative\b/);
-    expect(button.className).toContain('after:absolute');
-    expect(button.className).toContain('after:inset-0');
-    // Normal arrow cursor, no row or button background.
-    expect(button.className).toContain('cursor-default');
-    expect(button.className).not.toContain('cursor-pointer');
-    expect(button.className).not.toMatch(/(^|\s)([a-z-]+:)*bg-/);
-    expect(button.className).not.toMatch(/(^|\s)relative(\s|$)/);
-    // No row highlight: state lives on the circle.
-    expect(row.className).not.toMatch(/bg-/);
+  await choose(/SMTP/);
+  const guide = screen.getByRole('button', { name: 'Read the SMTP guide' }).getAttribute('href');
+  const [, file, heading] = guide?.match(/^\/docs\/([a-z-]+)#([a-z-]+)$/) ?? [];
+  const page = readFileSync(join(import.meta.dirname, `../../content/docs/${file}.mdx`), 'utf8');
+  const headings = [...page.matchAll(/^#+ (.+)$/gm)].map(([, text]) => text.toLowerCase().replace(/ /g, '-'));
+  expect(headings).toContain(heading);
+});
 
-    const copy = within(row).getByRole('button', { name: /carbon8 configure analytics/ });
-    expect(copy.className).toContain('relative');
-    expect(copy.className).toContain('z-30');
+it('does not link to a guide that is turned off', async () => {
+  const user = userEvent.setup();
+  userDocsEnabled = false;
+  renderCard();
+  await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+  await user.click(await screen.findByRole('option', { name: /SMTP/ }));
+  expect(screen.getByText('carbon8 configure email smtp')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /guide/ })).not.toBeInTheDocument();
+});
 
-    // Copy stays a copy: it does not select the step.
-    await user.click(copy);
-    expect(button).toHaveAttribute('aria-pressed', 'false');
-    // Clicking the row's text (inside the stretched control) selects it.
-    await user.click(within(row).getByText('Privacy-friendly usage insights'));
-    expect(button).toHaveAttribute('aria-pressed', 'true');
-  });
+it('offers to skip payments while they are open, and keeps the focus in the card', async () => {
+  const user = userEvent.setup();
+  renderCard({ ...NOTHING_DONE, email: true, oauth: true, analytics: true });
+  await user.click(screen.getByRole('button', { name: /Skip payments/ }));
+  expect(mutate).toHaveBeenCalledWith(true, expect.anything());
+  mutate.mock.calls[0][1].onSettled(undefined, null);
+  expect(toggle()).toHaveFocus();
+});
 
-  it('shows hover and selection on the step circle', async () => {
-    const user = userEvent.setup();
-    renderStepper();
-    const circle = (label: RegExp) => stepButton(label).firstElementChild as HTMLElement;
-
-    // Default: the current step (Email) is selected.
-    expect(circle(/Email/)).toHaveAttribute('data-selected');
-    expect(circle(/Payments/)).not.toHaveAttribute('data-selected');
-
-    // Hover is a CSS cue on the circle, driven by hovering the step button
-    // (its overlay spans the row): a faint ring, never a state change.
-    expect(stepButton(/Payments/).className).toContain('group/step');
-    expect(circle(/Payments/).className).toContain('group-hover/step:ring-primary/45');
-
-    await user.click(stepButton(/Payments/));
-    expect(circle(/Payments/)).toHaveAttribute('data-selected');
-    // Selected wins over hover, at full strength.
-    expect(circle(/Payments/).className).not.toContain('group-hover/step:ring');
-    expect(circle(/Payments/).className).toMatch(/(^|\s)ring-primary(\s|$)/);
-    expect(circle(/Email/)).not.toHaveAttribute('data-selected');
-    // The current step keeps its own outline whether or not it is selected, and only it has one.
-    expect(circle(/Email/).className).toMatch(/(^|\s)border-primary(\s|$)/);
-    expect(circle(/Payments/).className).not.toMatch(/(^|\s)border-primary(\s|$)/);
-  });
-
-  it('shows a done header with the command and integrations still browsable', async () => {
-    const user = userEvent.setup();
-    renderStepper({ ...NOTHING_DONE, email: true });
-    await user.click(stepButton(/Email/));
-    expect(eyebrow()).toHaveTextContent('✓ Done · Step 3 of 7');
-    expect(within(spotlight()).getAllByRole('radio')).toHaveLength(4);
-    expect(within(spotlight()).getByText('carbon8 configure email resend')).toBeInTheDocument();
-  });
-
-  it('offers "Skip payments" only on the payments step', async () => {
-    const user = userEvent.setup();
-    renderStepper();
-    expect(screen.queryByRole('button', { name: /Skip payments/ })).not.toBeInTheDocument();
-    await user.click(stepButton(/Payments/));
+it('moves the focus to the page when payments was the last step, unless it could not be skipped', async () => {
+  const user = userEvent.setup();
+  const page = document.body.appendChild(document.createElement('main'));
+  page.id = 'content';
+  page.tabIndex = -1;
+  try {
+    renderCard({ ...NOTHING_DONE, email: true, oauth: true, analytics: true, deployed: true });
     await user.click(screen.getByRole('button', { name: /Skip payments/ }));
-    expect(mutate).toHaveBeenCalledWith(true);
-  });
+    const { onSettled } = mutate.mock.calls[0][1];
+    onSettled(undefined, new Error('Database is down'));
+    expect(toggle()).toHaveFocus();
+    onSettled(undefined, null);
+    expect(page).toHaveFocus();
+  } finally {
+    page.remove();
+  }
+});
 
-  it('keeps the panel when every step is complete, defaulting to deploy', async () => {
-    const user = userEvent.setup();
-    renderStepper({
-      email: true,
-      oauth: true,
-      analytics: true,
-      payments: false,
-      deployed: true,
-      billingOptOut: true,
-    });
-    expect(eyebrow()).toHaveTextContent('✓ Done · Step 7 of 7');
-    await user.click(stepButton(/Payments/));
-    expect(eyebrow()).toHaveTextContent('Skipped · Step 6 of 7');
-    expect(screen.queryByRole('button', { name: /Skip payments/ })).not.toBeInTheDocument();
-  });
+it('says that a command was copied only when it was', async () => {
+  const user = userEvent.setup();
+  renderCard();
+  const copy = () => screen.getByRole('button', { name: /^Copy carbon8|^Copied$/ });
+
+  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('Not allowed'));
+  await user.click(copy());
+  expect(toast.error).toHaveBeenCalledWith('Could not be copied');
+  expect(copy()).not.toHaveTextContent('Copied');
+
+  await user.click(copy());
+  expect(await navigator.clipboard.readText()).toBe('carbon8 configure email resend');
+  // The command keeps its room, and "Copied" takes none: the next buttons stay where they are.
+  expect(screen.getByText('carbon8 configure email resend')).toHaveClass('invisible');
+  expect(screen.getByText('Copied')).toHaveClass('absolute');
+
+  // Another command is not in the clipboard.
+  await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+  await user.click(await screen.findByRole('option', { name: /SendGrid/ }));
+  expect(screen.queryByText('Copied')).not.toBeInTheDocument();
+  expect(screen.getByText('carbon8 configure email sendgrid')).not.toHaveClass('invisible');
+});
+
+it('shows what is done and what is picked without colors, for high contrast', async () => {
+  // index.css gives these two a system color.
+  renderCard({ ...NOTHING_DONE, email: true });
+  expect(card().querySelectorAll('[data-slot="progress-indicator"]')).toHaveLength(3);
+  await userEvent.click(toggle());
+  expect(card().querySelector('[data-slot="toggle"][aria-pressed="true"]')).toHaveTextContent('Social logins');
+});
+
+it.each([
+  ['while it loads', null],
+  ['when every step is done', { ...NOTHING_DONE, email: true, oauth: true, analytics: true, deployed: true, billingOptOut: true }],
+])('shows nothing %s', (_when, next) => {
+  const { container } = renderCard(next);
+  expect(container).toBeEmptyDOMElement();
 });

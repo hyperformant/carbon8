@@ -30,11 +30,7 @@ const UNTESTED: Record<string, string> = {
   'hooks/api/useAdminStats.ts': PREDATES,
   'hooks/api/useHostMaintenance.ts': PREDATES,
   'hooks/api/useSetupStatus.ts': PREDATES,
-  'pages/admin/Dashboard.tsx': PREDATES,
-  'pages/admin/Infrastructure.tsx': PREDATES,
   'pages/admin/Logs.tsx': PREDATES,
-  'pages/admin/Organizations.tsx': PREDATES,
-  'pages/admin/Settings.tsx': PREDATES,
 };
 
 function walk(dir: string): string[] {

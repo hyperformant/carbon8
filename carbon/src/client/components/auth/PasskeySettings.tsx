@@ -74,8 +74,11 @@ export function PasskeySettings() {
         {keys && keys.length > 0 && (
           <ul aria-label={t('security.passkeys.title')} className="divide-y rounded-lg border">
             {keys.map((key) => (
-              <li key={key.id} className="flex items-center justify-between gap-4 p-3">
-                <div className="min-w-0">
+              <li
+                key={key.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3"
+              >
+                <div className="min-w-0 flex-1 basis-40">
                   <p className="truncate text-sm font-medium">{label(key)}</p>
                   {key.createdAt && (
                     <p className="text-sm text-muted-foreground">
@@ -108,16 +111,17 @@ export function PasskeySettings() {
             }}
           >
             <Label htmlFor="passkey-name">{t('security.passkeys.nameLabel')}</Label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Input
                 id="passkey-name"
+                className="flex-1 basis-32"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t('security.passkeys.namePlaceholder')}
                 maxLength={100}
                 required
               />
-              <Button type="submit" className="h-auto" disabled={busy || !name.trim()}>
+              <Button type="submit" className="h-auto min-h-9" disabled={busy || !name.trim()}>
                 {t('security.passkeys.add')}
               </Button>
             </div>

@@ -8,6 +8,7 @@ import {
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -37,6 +38,9 @@ interface ContainersResponse {
     container: string;
   }>;
 }
+
+/** The box for the log lines, and for what stands there instead. */
+const PANE = 'min-h-0 flex-1 rounded-lg border border-card-line bg-card';
 
 const TIME_OPTIONS = [
   { label: 'Last 5 minutes', value: '5m' },
@@ -103,6 +107,7 @@ interface DockerLogsProps {
 }
 
 export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
+  const { t } = useTranslation();
   const [selectedContainer, setSelectedContainer] = useState('all');
   const [since, setSince] = useState('10m');
   const [tail, setTail] = useState(200);
@@ -226,7 +231,13 @@ export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
           </Button>
 
           {/* Refresh button */}
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={t('common.refresh')}
+            onClick={() => refetch()}
+            disabled={isFetching}
+          >
             <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} />
           </Button>
         </div>
@@ -242,11 +253,11 @@ export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
 
       {/* Terminal section - fills remaining space */}
       {isLoading ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border">
+        <div className={cn(PANE, 'flex items-center justify-center')}>
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
         </div>
       ) : error || (logsData && !logsData.success) ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 rounded-lg border text-center">
+        <div className={cn(PANE, 'flex flex-col items-center justify-center gap-4 text-center')}>
           <AlertCircle className="size-8 text-destructive" />
           <div>
             <p className="font-medium">Failed to load logs</p>
@@ -260,12 +271,12 @@ export function DockerLogs({ grafanaUrl }: DockerLogsProps) {
           </Button>
         </div>
       ) : logs.length === 0 ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg border text-center">
+        <div className={cn(PANE, 'flex flex-col items-center justify-center gap-2 text-center')}>
           <Terminal className="size-8 text-muted-foreground" />
           <p className="text-muted-foreground">No logs found for the selected filters</p>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-auto rounded-lg border p-4 font-mono text-xs">
+        <div className={cn(PANE, 'overflow-auto p-4 font-mono text-xs')}>
           <div>
             {logs.map((line, index) => {
               const { container, content } = parseLogLine(line);

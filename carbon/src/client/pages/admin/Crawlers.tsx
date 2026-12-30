@@ -8,7 +8,7 @@ import {
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { KpiCard } from '@/components/admin/KpiCard';
+import { KpiCard } from '@/components/KpiCard';
 import { PageHeader } from '@/components/PageHeader';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -122,7 +122,7 @@ function formatDay(day: string): string {
 }
 
 export default function AdminCrawlers() {
-  const { data, isLoading } = useQuery<CrawlerStatsResponse>({
+  const { data, isLoading, isLoadingError, error } = useQuery<CrawlerStatsResponse>({
     queryKey: crawlerStatsKey,
     queryFn: () => fetchCrawlerStats(),
   });
@@ -163,8 +163,14 @@ export default function AdminCrawlers() {
         description={`AI and search crawler activity over the last ${windowDays} days`}
       />
 
-      <ContentPanel variant="full" className="space-y-8">
-        {!isLoading && !hasData ? (
+      <ContentPanel variant="full" className="@container space-y-8">
+        {isLoadingError ? (
+          <Card>
+            <CardContent className="py-8 text-center text-sm text-destructive">
+              {error.message}
+            </CardContent>
+          </Card>
+        ) : !isLoading && !hasData ? (
           <Card>
             <CardContent className="p-0">
               <Empty>
@@ -201,8 +207,9 @@ export default function AdminCrawlers() {
             )}
 
             {/* Crawler KPIs */}
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 @xs:grid-cols-2 @4xl:grid-cols-4">
               <KpiCard
+                size="lg"
                 label="AI crawler hits"
                 value={num(aiHits)}
                 hint={`${windowLabel} · AI search + training`}
@@ -210,6 +217,7 @@ export default function AdminCrawlers() {
                 loading={isLoading}
               />
               <KpiCard
+                size="lg"
                 label="AI search"
                 value={num(byCategory['ai-search'])}
                 hint="Answer-engine fetches (ChatGPT, Perplexity)"
@@ -217,6 +225,7 @@ export default function AdminCrawlers() {
                 loading={isLoading}
               />
               <KpiCard
+                size="lg"
                 label="AI training"
                 value={num(byCategory['ai-training'])}
                 hint="Model-training crawlers (GPTBot, CCBot)"
@@ -224,6 +233,7 @@ export default function AdminCrawlers() {
                 loading={isLoading}
               />
               <KpiCard
+                size="lg"
                 label="Search engines"
                 value={num(byCategory.search)}
                 hint="Googlebot, Bingbot, and friends"
@@ -240,9 +250,13 @@ export default function AdminCrawlers() {
               </CardHeader>
               <CardContent className="px-2 pb-2">
                 {isLoading ? (
-                  <Skeleton className="h-[240px] w-full" />
+                  <Skeleton className="h-60 w-full" />
                 ) : (
-                  <ChartContainer config={dailyConfig} className="h-[240px] w-full">
+                  // A line in the card's color keeps the stacked shapes apart.
+                  <ChartContainer
+                    config={dailyConfig}
+                    className="h-60 w-full [&_.recharts-area-curve]:stroke-background"
+                  >
                     <AreaChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
                       <CartesianGrid vertical={false} />
                       <XAxis dataKey="day" tickLine={false} axisLine={false} minTickGap={24} />
@@ -257,7 +271,7 @@ export default function AdminCrawlers() {
                           stackId="hits"
                           stroke={`var(--color-${category})`}
                           fill={`var(--color-${category})`}
-                          fillOpacity={0.15}
+                          fillOpacity={1}
                           strokeWidth={2}
                         />
                       ))}
@@ -267,7 +281,7 @@ export default function AdminCrawlers() {
               </CardContent>
             </Card>
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 @4xl:grid-cols-2">
               {/* Per-crawler totals */}
               <Card>
                 <CardHeader>
@@ -279,7 +293,7 @@ export default function AdminCrawlers() {
                 </CardHeader>
                 <CardContent>
                   {isLoading ? (
-                    <Skeleton className="h-[200px] w-full" />
+                    <Skeleton className="h-50 w-full" />
                   ) : totals.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-8">
                       No crawler visits in this window.
@@ -334,7 +348,7 @@ export default function AdminCrawlers() {
                 </CardHeader>
                 <CardContent>
                   {isLoading ? (
-                    <Skeleton className="h-[200px] w-full" />
+                    <Skeleton className="h-50 w-full" />
                   ) : topPaths.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-8">
                       No crawled pages in this window.

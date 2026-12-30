@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AppTheme } from './components/AppTheme';
 import { HostMaintenanceNotice } from './components/admin/HostMaintenanceNotice';
@@ -57,7 +57,12 @@ const AdminNewsletter = lazy(() => import('./pages/admin/Newsletter'));
 const Contact = lazy(() => import('./pages/Contact'));
 
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
+  const [opened] = useState(key);
+  // public/theme-init.js marks the page the browser opened. The next ones mark themselves.
+  useLayoutEffect(() => {
+    if (key !== opened) document.head.removeAttribute('data-app');
+  }, [key, opened]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional trigger on route change
   useEffect(() => {
     window.scrollTo(0, 0);

@@ -251,6 +251,8 @@ describe('where the bar is', () => {
     await wait(2900);
     expect(screen.queryByRole('navigation')).toBeNull();
     expect(screen.queryByRole('main')).toBeNull();
+    // The page has its own gray already.
+    expect(document.querySelector('[data-app]')).not.toBeNull();
 
     give(Response.json({ theme: { navigation: 'floating-top' } }));
     await wait();

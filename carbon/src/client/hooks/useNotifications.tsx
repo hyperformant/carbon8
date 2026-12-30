@@ -26,6 +26,8 @@ type NotificationContextValue = {
   notifications: Notification[];
   hasNotifications: boolean;
   isLoading: boolean;
+  /** Failed, with none loaded before. */
+  isLoadingError: boolean;
   isDrawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -80,6 +82,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const {
     data: notifications = [],
     isLoading,
+    isLoadingError,
     refetch,
   } = useQuery({
     queryKey: ['notifications', !!user],
@@ -111,6 +114,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         notifications,
         hasNotifications: notifications.length > 0,
         isLoading,
+        isLoadingError,
         isDrawerOpen,
         openDrawer,
         closeDrawer,

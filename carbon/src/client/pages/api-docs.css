@@ -53,6 +53,12 @@
   line-height: 1.25rem !important;
 }
 
+/* A line around the current page, because its color alone does not mark it */
+.scalar-wrapper .scalar-app .peer\/button[aria-current] {
+  border: 1px solid var(--primary) !important;
+  padding: calc(0.5rem - 1px) calc(0.75rem - 1px) !important;
+}
+
 /* Space between nav items (li elements) */
 .scalar-wrapper .scalar-app li.group\/item {
   margin-bottom: 0.125rem !important;
