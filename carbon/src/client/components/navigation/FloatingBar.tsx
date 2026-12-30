@@ -139,6 +139,7 @@ export function FloatingBar({
   const rest = links.slice(count);
   const look = lookOf(place, links.length, expanded);
   const show = expanded ? 'both' : 'icon';
+  const toggleName = t(expanded ? 'navigation.collapse' : 'navigation.expand');
   const icon = 'shrink-0 justify-center rounded-full';
   const control = (name: typeof menu) => ({
     open: menu === name,
@@ -148,7 +149,13 @@ export function FloatingBar({
   /** The parts of the bar. They are on the page twice while a phone's More is open. */
   const parts = (moreButton: ReactElement, last: ReactElement, ref?: Ref<HTMLUListElement>) => (
     <>
-      <LogoLink icon={!expanded} onContrast {...look.beside} className={look.logo} />
+      <LogoLink
+        icon={!expanded}
+        onContrast
+        toggle={onToggle && { name: toggleName, onToggle }}
+        {...look.beside}
+        className={look.logo}
+      />
       {switcher ? (
         <OrganizationSwitcher
           {...switcher}
@@ -186,7 +193,7 @@ export function FloatingBar({
         </ul>
       </nav>
       {onToggle && (
-        <IconName name={t('navigation.expand')} disabled={expanded} {...look.beside}>
+        <IconName name={toggleName} disabled={expanded} {...look.beside}>
           <button
             type="button"
             onClick={onToggle}
@@ -197,9 +204,7 @@ export function FloatingBar({
             )}
           >
             <PanelLeft aria-hidden="true" />
-            <span className={expanded ? 'truncate' : 'sr-only'}>
-              {t(expanded ? 'navigation.collapse' : 'navigation.expand')}
-            </span>
+            <span className={expanded ? 'truncate' : 'sr-only'}>{toggleName}</span>
           </button>
         </IconName>
       )}
