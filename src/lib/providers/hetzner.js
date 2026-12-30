@@ -270,15 +270,17 @@ export class HetznerProvider extends BaseProvider {
   };
 
   // x86 CPU classes (see BaseProvider.CPU_CLASSES): cost-optimized `cx`,
-  // regular shared AMD `cpx`, dedicated `ccx`. Ranked by price, not speed:
-  // no Hetzner run has measured a gap between cx and cpx, and cx23 costs
-  // about a quarter of cpx22. `cax` is ARM and has no class.
+  // regular shared AMD `cpx`, dedicated `ccx`. Ranked by price, not speed: a
+  // compose server on cx23 takes about 35 s longer for its first deploy and
+  // 6 s for a redeploy than one on cpx, at less than half the price of cpx12.
+  // `cax` is ARM and has no class. Why:
+  // docs/decisions/2026-12-06-a-hetzner-ha-pair-may-run-cx-on-one-side-and-cpx-on-the-other.md
   static CPU_CLASSES = ['cx', 'cpx', 'ccx'];
 
   // An HA pair may run cx23 on one side and cpx on the other (owner decision
   // 2026-12-06): cx23 comes and goes from stock one location at a time, and
   // moving both sides to cpx whenever one side lacked it cost $30.50 a month
-  // more on a default k8s-ha pair (2026-10-22 prices) for no measured gain.
+  // more on a default k8s-ha pair (2026-10-22 prices).
   static HA_MIXES_CLASSES = true;
 
   static CPU_CLASS_LABELS = {

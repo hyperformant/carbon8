@@ -112,8 +112,8 @@ describe('compose-ha standby server type', () => {
       expect(info).toHaveBeenCalledWith(
         'Standby server types adjusted for fsn1: compose=cpx22; your standby runs a different ' +
           'CPU class from your primary (compose: regular AMD (cpx) in fsn1, cost-optimized (cx) ' +
-          'in hel1). That is fine: no run has measured a speed gap between these classes, so ' +
-          'nothing needs changing',
+          'in hel1). That is fine: in our runs the slower class added less than a minute to a ' +
+          'first deploy, so nothing needs changing',
       );
     });
 

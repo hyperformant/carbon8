@@ -1966,7 +1966,8 @@ export class BaseProvider {
    * true when the two sides of an HA pair may run different CPU classes:
    * each side then takes its own lowest-priced type that fits, the standby
    * never smaller than its primary twin, and the deploy only notes the
-   * difference. false keeps both sides on one class (haRoleSets).
+   * difference. false keeps both sides on one class (haRoleSets). Set it only
+   * where runs show a gap under a minute per first deploy: haClassNote says so.
    * @type {boolean}
    */
   static HA_MIXES_CLASSES = false;
