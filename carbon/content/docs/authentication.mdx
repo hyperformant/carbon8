@@ -234,14 +234,14 @@ Your users can still turn their own two-factor off from **Settings → Security*
 
 ### Super Admins Always Need Two-Factor
 
-Admin access needs two-factor sign-in, whether or not you require MFA for everyone. A super admin without it can sign in and use their own account, but every admin page sends them to **Settings → Security** to set it up first. The same goes for the admin tools behind `/admin/*` and for impersonating a user.
+Admin access needs two-factor sign-in, whether or not you require MFA for everyone. A super admin without it can sign in and use their own account, but every admin page shows a notice with a **Set up two-factor** button instead. The admin tools behind `/admin/*` and impersonating a user need it too.
 
 Signing in with a [passkey](#passkeys) counts as two-factor, so a super admin can use one instead of an authenticator app.
 
 This includes the first admin, the account the app makes from `ADMIN_EMAIL` and `ADMIN_PASSWORD` when it first starts. Your first steps after the first deploy:
 
 1. Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
-2. Open **Settings → Security**, turn on two-factor, scan the QR code and enter the first code. Keep the backup codes somewhere safe.
+2. Open **Super Admin** and choose **Set up two-factor**. Turn it on, scan the QR code and enter the first code. Keep the backup codes somewhere safe.
 3. The admin pages open from then on. Later sign-ins ask for a code from your authenticator app.
 
 Why: a password alone can be phished or reused from another site, and an admin account reaches every user's data.
