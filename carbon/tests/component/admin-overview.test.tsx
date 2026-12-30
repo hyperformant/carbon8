@@ -117,7 +117,7 @@ it('says what could not be loaded, without an arrow', async () => {
 
 it('keeps the setup card when it cannot be read again', async () => {
   const client = renderOverview();
-  expect(await screen.findByText('3 of 7 done')).toBeInTheDocument();
+  expect(await screen.findByText('Next setup step, 3 of 7 done')).toBeInTheDocument();
   answers = {};
   await act(async () => {
     await client.refetchQueries({ queryKey: ['admin', 'setup-status'] });
@@ -125,7 +125,7 @@ it('keeps the setup card when it cannot be read again', async () => {
     await new Promise((resolve) => setTimeout(resolve));
   });
   expect(client.getQueryState(['admin', 'setup-status'])?.status).toBe('error');
-  expect(screen.getByText('3 of 7 done')).toBeInTheDocument();
+  expect(screen.getByText('Next setup step, 3 of 7 done')).toBeInTheDocument();
 });
 
 it('skips payments: it saves that, and shows the next step', async () => {
@@ -140,18 +140,17 @@ it('skips payments: it saves that, and shows the next step', async () => {
   });
   renderOverview();
   const skip = () => screen.queryByRole('button', { name: /Skip payments/ });
-  expect(await screen.findByText('5 of 7 done')).toBeInTheDocument();
+  expect(await screen.findByText('Next setup step, 5 of 7 done')).toBeInTheDocument();
   await userEvent.click(skip() as HTMLElement);
-  expect(await screen.findByText('6 of 7 done')).toBeInTheDocument();
+  expect(await screen.findByText('Next setup step, 6 of 7 done')).toBeInTheDocument();
   expect(saved.mock.calls).toEqual([['/api/v1/admin/setup', { billingOptOut: true }]]);
-  expect(figure('Next setup step')).toHaveTextContent('Deploy');
+  expect(figure('Next setup step, 6 of 7 done')).toHaveTextContent('Deploy');
   expect(skip()).toBeNull();
 });
 
 it('says so when "Skip payments" fails', async () => {
   renderOverview();
-  await userEvent.click(await screen.findByRole('button', { name: /of 7 done/ }));
-  await userEvent.click(screen.getByRole('button', { name: 'Payments' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Payments' }));
   await userEvent.click(screen.getByRole('button', { name: /Skip payments/ }));
   await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Database is down'));
 });

@@ -1,7 +1,6 @@
 import {
   IconArrowRight as ArrowRight,
   IconCheck as Check,
-  IconChevronDown as ChevronDown,
   IconChartBar,
   IconCopy,
   IconCreditCard,
@@ -19,7 +18,6 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import { useDocsVisibility } from '@/hooks/api';
 import { useSetupStatus } from '@/hooks/api/useSetupStatus';
@@ -89,13 +87,14 @@ const LONG_TEXT = 'h-auto min-h-9 max-w-full grow py-2 whitespace-normal';
 
 interface StepProps {
   step: SetupStep;
+  doneCount: number;
   total: number;
   skipping: boolean;
   onSkipPayments: () => void;
 }
 
 /** One step with what it takes. Text and controls share a row where both fit, at any width. */
-function Step({ step, total, skipping, onSkipPayments }: StepProps) {
+function Step({ step, doneCount, total, skipping, onSkipPayments }: StepProps) {
   const { t } = useTranslation();
   const docsVisibility = useDocsVisibility();
   const { integrations = [] } = step;
@@ -105,7 +104,7 @@ function Step({ step, total, skipping, onSkipPayments }: StepProps) {
 
   const place = { number: step.index, total };
   let eyebrow = t('admin.setup.step', place);
-  if (step.current) eyebrow = t('admin.setup.next');
+  if (step.current) eyebrow = t('admin.setup.next', { done: doneCount, total });
   else if (step.optedOut) eyebrow = t('admin.setup.stepSkipped', place);
   else if (step.done) eyebrow = t('admin.setup.stepDone', place);
 
@@ -182,28 +181,66 @@ function Step({ step, total, skipping, onSkipPayments }: StepProps) {
   );
 }
 
-function StepMark({ step }: { step: SetupStep }) {
-  const Icon = step.optedOut ? Minus : Check;
+/** One part of the bar with its name below it. It opens its step in the card. */
+function StepButton({
+  step,
+  shown,
+  onShow,
+}: {
+  step: SetupStep;
+  shown: boolean;
+  onShow: () => void;
+}) {
+  const { t } = useTranslation();
+  const Mark = step.optedOut ? Minus : Check;
   return (
-    <span
-      className={cn(
-        'flex size-5 shrink-0 items-center justify-center rounded-full border border-input',
-        step.done && 'border-transparent bg-foreground text-background',
-        step.current && 'border-2 border-foreground'
-      )}
+    <button
+      type="button"
+      aria-pressed={shown}
+      aria-current={step.current ? 'step' : undefined}
+      onClick={onShow}
+      className="group flex h-full w-full cursor-pointer flex-col items-start rounded-sm text-left pointer-coarse:min-h-11"
     >
-      {step.done && <Icon className="size-3" stroke={3} />}
-      {step.current && <span className="size-1.5 rounded-full bg-foreground" />}
-    </span>
+      <span
+        data-slot={step.done ? 'progress-indicator' : undefined}
+        className={cn(
+          'h-1.5 w-full rounded-full',
+          step.done && 'bg-foreground',
+          step.current && 'ring-2 ring-inset ring-foreground',
+          !step.done && !step.current && 'ring-1 ring-inset ring-border-strong'
+        )}
+      />
+      {/* As wide as the name, which starts where the bar above it starts. A narrow card has
+          room for the name only: there the filled bar says that a step is done. */}
+      <span
+        data-slot="step-name"
+        data-active={shown || undefined}
+        className={cn(
+          '-ml-1.5 mt-1.5 flex max-w-[calc(100%+0.375rem)] items-center gap-1.5 rounded-md px-1.5 py-1 text-xs @4xl:text-sm',
+          shown ? 'glass font-semibold' : 'group-hover:bg-accent'
+        )}
+      >
+        {step.done && (
+          <Mark aria-hidden="true" className="hidden size-3.5 shrink-0 @4xl:block" stroke={2.5} />
+        )}
+        <span className="min-w-0 wrap-break-word">
+          {t(`admin.setup.steps.${step.id}.name`)}
+          {step.done && (
+            <span className="sr-only">
+              , {t(step.optedOut ? 'admin.setup.isSkipped' : 'admin.setup.isDone')}
+            </span>
+          )}
+        </span>
+      </span>
+    </button>
   );
 }
 
-/** The next setup step. The others are one click away, and with all of them done the card is gone. */
+/** The next setup step, above all of them. With all of them done the card is gone. */
 export function SetupProgress() {
   const { t } = useTranslation();
   const { progress, isError, setBillingOptOut } = useSetupStatus();
-  const toggle = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const list = useRef<HTMLOListElement>(null);
   const [picked, setPicked] = useState<SetupStepId | null>(null);
 
   if (!progress) {
@@ -228,81 +265,39 @@ export function SetupProgress() {
   return (
     <Card role="region" aria-label={t('admin.setupProgress')} className="panel-brand rounded-2xl">
       <CardContent>
-        <Collapsible
-          open={open}
-          onOpenChange={(next) => {
-            setOpen(next);
-            // Closed, the card always shows the next step.
-            if (!next) setPicked(null);
-          }}
+        <Step
+          step={shown}
+          doneCount={doneCount}
+          total={total}
+          skipping={setBillingOptOut.isPending}
+          // The button that was pressed is gone or was disabled, and the focus with it. After
+          // the last step the whole card is gone.
+          onSkipPayments={() =>
+            setBillingOptOut.mutate(true, {
+              onSettled: (_answer, error) => {
+                if (!error) setPicked(null);
+                (error || doneCount < total - 1
+                  ? list.current?.querySelector<HTMLElement>('[aria-current="step"]')
+                  : document.getElementById('content')
+                )?.focus();
+              },
+            })
+          }
+        />
+        <ol
+          ref={list}
+          className="mt-4 grid grid-cols-3 gap-x-1.5 gap-y-2 @min-[18.5rem]:grid-cols-4 @2xl:grid-cols-7"
         >
-          <Step
-            step={shown}
-            total={total}
-            skipping={setBillingOptOut.isPending}
-            // The button that was pressed is gone or was disabled, and the focus with it. After
-            // the last step the whole card is gone.
-            onSkipPayments={() =>
-              setBillingOptOut.mutate(true, {
-                onSettled: (_answer, error) =>
-                  (error || doneCount < total - 1
-                    ? toggle.current
-                    : document.getElementById('content')
-                  )?.focus(),
-              })
-            }
-          />
-          <div className="mt-3 flex items-center gap-4 pointer-coarse:mt-5">
-            <span aria-hidden="true" className="flex flex-1 gap-1">
-              {steps.map((step) => (
-                <span
-                  key={step.id}
-                  data-slot={step.done ? 'progress-indicator' : undefined}
-                  className={cn(
-                    'h-1.5 flex-1 rounded-full',
-                    step.done ? 'bg-foreground' : 'ring-1 ring-inset ring-border-strong'
-                  )}
-                />
-              ))}
-            </span>
-            <CollapsibleTrigger
-              ref={toggle}
-              className="group/toggle relative tap-area -my-1 flex cursor-pointer items-center gap-1 rounded-sm py-1 text-xs font-medium tabular-nums underline-offset-4 hover:underline"
-            >
-              {t('admin.setup.count', { done: doneCount, total })}
-              <ChevronDown className="size-4 transition-transform group-data-panel-open/toggle:rotate-180" />
-            </CollapsibleTrigger>
-          </div>
-          <CollapsibleContent>
-            <ol className="-mx-2 mt-3 grid grid-cols-2 gap-1 pointer-coarse:mt-4 @xl:grid-cols-4 @5xl:grid-cols-7">
-              {steps.map((step) => (
-                <li key={step.id}>
-                  <button
-                    type="button"
-                    data-slot="toggle"
-                    aria-pressed={step.id === shown.id}
-                    aria-current={step.current ? 'step' : undefined}
-                    onClick={() => setPicked(step.id)}
-                    className={cn(
-                      'flex w-full cursor-pointer items-center gap-2 rounded-lg p-2 text-left hover:bg-accent pointer-coarse:min-h-11',
-                      step.id === shown.id && 'glass font-semibold'
-                    )}
-                  >
-                    <StepMark step={step} />
-                    <span className="min-w-0 wrap-break-word">
-                      {t(`admin.setup.steps.${step.id}.name`)}
-                      {step.done && (
-                        <span className="sr-only">
-                          , {t(step.optedOut ? 'admin.setup.isSkipped' : 'admin.setup.isDone')}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </CollapsibleContent>
-        </Collapsible>
+          {steps.map((step) => (
+            <li key={step.id}>
+              <StepButton
+                step={step}
+                shown={step.id === shown.id}
+                onShow={() => setPicked(step.id)}
+              />
+            </li>
+          ))}
+        </ol>
       </CardContent>
     </Card>
   );

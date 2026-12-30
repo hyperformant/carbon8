@@ -544,13 +544,12 @@
     },
     "setupProgress": "Setup progress",
     "setup": {
-      "next": "Next setup step",
+      "next": "Next setup step, {{done}} of {{total}} done",
       "step": "Step {{number}} of {{total}}",
       "stepDone": "Step {{number}} of {{total}}, done",
       "stepSkipped": "Step {{number}} of {{total}}, skipped",
       "isDone": "done",
       "isSkipped": "skipped",
-      "count": "{{done}} of {{total}} done",
       "provider": "Provider",
       "partner": "Partner: {{name}}",
       "createAccount": "Create your {{name}} account",
@@ -566,12 +565,12 @@
           "name": "Email",
           "text": "Send sign-up and password reset emails. Needed before you go live."
         },
+        "payments": { "name": "Payments", "text": "Take subscriptions and one-time payments." },
         "oauth": { "name": "Social logins", "text": "Let users sign in with Google or Microsoft." },
         "analytics": {
           "name": "Analytics",
           "text": "Add privacy-friendly, cookie-free web analytics."
         },
-        "payments": { "name": "Payments", "text": "Take subscriptions and one-time payments." },
         "deploy": { "name": "Deploy", "text": "Go live with SSL, backups and DNS handled for you." }
       },
       "providers": {

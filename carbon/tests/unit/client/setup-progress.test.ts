@@ -17,9 +17,9 @@ describe('buildSetupProgress', () => {
       'create',
       'customize',
       'email',
+      'payments',
       'oauth',
       'analytics',
-      'payments',
       'deploy',
     ]);
     expect(r.total).toBe(7);
@@ -34,7 +34,7 @@ describe('buildSetupProgress', () => {
 
   it('marks the first incomplete step as current', () => {
     expect(buildSetupProgress(base).current?.id).toBe('email');
-    expect(buildSetupProgress({ ...base, email: true }).current?.id).toBe('oauth');
+    expect(buildSetupProgress({ ...base, email: true }).current?.id).toBe('payments');
   });
 
   it('has no current step when all are done', () => {

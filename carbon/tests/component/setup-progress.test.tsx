@@ -1,11 +1,11 @@
 /**
- * The setup card on the Overview: the next step with what it takes, and the other
- * steps one click away. Closed, it always shows the next step.
+ * The setup card on the Overview: the next step with what it takes, and below
+ * it the progress: one part of the bar for every step, with its name.
  */
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { toast } from 'sonner';
@@ -49,7 +49,6 @@ function renderCard(next: SetupFlags | null = NOTHING_DONE) {
 }
 
 const card = () => screen.getByRole('region', { name: 'Setup progress' });
-const toggle = () => screen.getByRole('button', { name: /of 7 done/ });
 const steps = () => within(screen.getByRole('list')).getAllByRole('button');
 
 beforeEach(() => {
@@ -57,28 +56,25 @@ beforeEach(() => {
   userDocsEnabled = true;
 });
 
-it('shows only the next step, and how far the setup is', () => {
-  renderCard({ ...NOTHING_DONE, email: true });
-  expect(card()).toHaveTextContent(/^Next setup stepSocial loginsLet users sign in/);
+it('shows the next step, and how far the setup is', () => {
+  renderCard({ ...NOTHING_DONE, email: true, payments: true });
+  expect(card()).toHaveTextContent(/^Next setup step, 4 of 7 doneSocial loginsLet users sign in/);
   expect(screen.getByText('carbon8 configure oauth')).toBeInTheDocument();
-  expect(toggle()).toHaveTextContent('3 of 7 done');
-  expect(screen.queryByRole('list')).not.toBeInTheDocument();
 });
 
-it('opens the other steps, and goes back to the next one when it closes', async () => {
+it('names every step from the start, and shows the one that is picked', async () => {
   const user = userEvent.setup();
   renderCard({ ...NOTHING_DONE, billingOptOut: true });
-  await user.click(toggle());
   expect(steps().map((step) => step.textContent)).toEqual([
     'Create, done',
     'Customize, done',
     'Email',
+    'Payments, skipped',
     'Social logins',
     'Analytics',
-    'Payments, skipped',
     'Deploy',
   ]);
-  const [create, , email, , analytics, payments] = steps();
+  const [create, , email, payments, , analytics] = steps();
   expect(email).toHaveAttribute('aria-current', 'step');
   expect(email).toHaveAttribute('aria-pressed', 'true');
 
@@ -87,19 +83,18 @@ it('opens the other steps, and goes back to the next one when it closes', async 
   expect(email).toHaveAttribute('aria-pressed', 'false');
   expect(card()).toHaveTextContent(/^Step 1 of 7, doneCreate/);
   await user.click(payments);
-  expect(card()).toHaveTextContent(/^Step 6 of 7, skippedPayments/);
+  expect(card()).toHaveTextContent(/^Step 4 of 7, skippedPayments/);
   analytics.focus();
   await user.keyboard('{Enter}');
-  expect(card()).toHaveTextContent(/^Step 5 of 7Analytics/);
+  expect(card()).toHaveTextContent(/^Step 6 of 7Analytics/);
 
-  await user.click(toggle());
-  expect(card()).toHaveTextContent(/^Next setup stepEmail/);
+  await user.click(email);
+  expect(card()).toHaveTextContent(/^Next setup step, 3 of 7 doneEmail/);
 });
 
 it('has a text for every step and every provider', async () => {
   const user = userEvent.setup();
   renderCard();
-  await user.click(toggle());
   for (const step of steps()) {
     await user.click(step);
     expect(card()).not.toHaveTextContent('admin.setup');
@@ -150,11 +145,11 @@ it('does not link to a guide that is turned off', async () => {
 
 it('offers to skip payments while they are open, and keeps the focus in the card', async () => {
   const user = userEvent.setup();
-  renderCard({ ...NOTHING_DONE, email: true, oauth: true, analytics: true });
+  renderCard({ ...NOTHING_DONE, email: true });
   await user.click(screen.getByRole('button', { name: /Skip payments/ }));
   expect(mutate).toHaveBeenCalledWith(true, expect.anything());
-  mutate.mock.calls[0][1].onSettled(undefined, null);
-  expect(toggle()).toHaveFocus();
+  act(() => mutate.mock.calls[0][1].onSettled(undefined, null));
+  expect(steps()[3]).toHaveFocus();
 });
 
 it('moves the focus to the page when payments was the last step, unless it could not be skipped', async () => {
@@ -166,9 +161,9 @@ it('moves the focus to the page when payments was the last step, unless it could
     renderCard({ ...NOTHING_DONE, email: true, oauth: true, analytics: true, deployed: true });
     await user.click(screen.getByRole('button', { name: /Skip payments/ }));
     const { onSettled } = mutate.mock.calls[0][1];
-    onSettled(undefined, new Error('Database is down'));
-    expect(toggle()).toHaveFocus();
-    onSettled(undefined, null);
+    act(() => onSettled(undefined, new Error('Database is down')));
+    expect(steps()[3]).toHaveFocus();
+    act(() => onSettled(undefined, null));
     expect(page).toHaveFocus();
   } finally {
     page.remove();
@@ -198,12 +193,11 @@ it('says that a command was copied only when it was', async () => {
   expect(screen.getByText('carbon8 configure email sendgrid')).not.toHaveClass('invisible');
 });
 
-it('shows what is done and what is picked without colors, for high contrast', async () => {
+it('shows what is done and what is picked without colors, for high contrast', () => {
   // index.css gives these two a system color.
-  renderCard({ ...NOTHING_DONE, email: true });
-  expect(card().querySelectorAll('[data-slot="progress-indicator"]')).toHaveLength(3);
-  await userEvent.click(toggle());
-  expect(card().querySelector('[data-slot="toggle"][aria-pressed="true"]')).toHaveTextContent('Social logins');
+  renderCard({ ...NOTHING_DONE, email: true, payments: true });
+  expect(card().querySelectorAll('[data-slot="progress-indicator"]')).toHaveLength(4);
+  expect(card().querySelector('[data-slot="step-name"][data-active]')).toHaveTextContent('Social logins');
 });
 
 it.each([
