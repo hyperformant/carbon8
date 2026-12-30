@@ -92,7 +92,7 @@ export const SPEC = {
     '               of main can read. Run it again any time: each run rotates',
     '               the keys.',
     '               Secrets stay with `carbon8 deploy <env>`, which',
-    '               applies them from .env.local and builds no image there.',
+    '               applies them from .env and builds no image there.',
     '               A Compose env has no Flux step, so naming one installs',
     '               the workflow and stops there.',
     '',
