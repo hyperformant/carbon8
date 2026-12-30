@@ -61,7 +61,7 @@ function CopyCommand({ command }: { command: string }) {
   };
 
   return (
-    <div className="glass min-w-0 grow-999 rounded-md hover:ring-1 hover:ring-foreground">
+    <div className="glass w-full rounded-md hover:ring-1 hover:ring-foreground @5xl:w-80 @5xl:shrink-0">
       <button
         type="button"
         onClick={copy}
@@ -93,7 +93,10 @@ interface StepProps {
   onSkipPayments: () => void;
 }
 
-/** One step with what it takes. Text and controls share a row where both fit, at any width. */
+/**
+ * One step with what it takes. In a wide card the command is always at the right edge, as wide as
+ * the longest one, so it stays in its place from step to step.
+ */
 function Step({ step, doneCount, total, skipping, onSkipPayments }: StepProps) {
   const { t } = useTranslation();
   const docsVisibility = useDocsVisibility();
@@ -109,8 +112,8 @@ function Step({ step, doneCount, total, skipping, onSkipPayments }: StepProps) {
   else if (step.done) eyebrow = t('admin.setup.stepDone', place);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-      <div className="flex min-w-0 grow-999 basis-80 items-center gap-4">
+    <div className="flex flex-col gap-x-6 gap-y-4 @5xl:flex-row">
+      <div className="flex min-w-0 flex-1 gap-4">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-[calc(var(--radius)*1.1)] bg-foreground text-background">
           <Icon className="size-5" />
         </span>
@@ -128,7 +131,7 @@ function Step({ step, doneCount, total, skipping, onSkipPayments }: StepProps) {
         </div>
       </div>
 
-      <div className="flex min-w-0 grow flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-start gap-3 @5xl:mt-1 @5xl:flex-nowrap">
         {integrations.length > 1 && (
           <Select value={provider.id} onValueChange={setPicked}>
             <SelectTrigger
@@ -151,7 +154,6 @@ function Step({ step, doneCount, total, skipping, onSkipPayments }: StepProps) {
             </SelectContent>
           </Select>
         )}
-        <CopyCommand command={commandForStep(step, provider?.id)} />
         {/* Our own guide is gone when the operator turns the docs off. The command still works. */}
         {provider && isDocsHrefVisible(provider.url, docsVisibility) && (
           <Button asChild className={LONG_TEXT}>
@@ -176,12 +178,13 @@ function Step({ step, doneCount, total, skipping, onSkipPayments }: StepProps) {
             {t('admin.setup.skipPayments')}
           </Button>
         )}
+        <CopyCommand command={commandForStep(step, provider?.id)} />
       </div>
     </div>
   );
 }
 
-/** One part of the bar with its name below it. It opens its step in the card. */
+/** One part of the bar with its name below it. It shows its step in the card. */
 function StepButton({
   step,
   shown,
@@ -210,14 +213,15 @@ function StepButton({
           !step.done && !step.current && 'ring-1 ring-inset ring-border-strong'
         )}
       />
-      {/* As wide as the name, which starts where the bar above it starts. A narrow card has
-          room for the name only: there the filled bar says that a step is done. */}
+      {/* A narrow card has room for the name only: there the filled bar says that a step is done. */}
       <span
         data-slot="step-name"
         data-active={shown || undefined}
         className={cn(
-          '-ml-1.5 mt-1.5 flex max-w-[calc(100%+0.375rem)] items-center gap-1.5 rounded-md px-1.5 py-1 text-xs @4xl:text-sm',
-          shown ? 'glass font-semibold' : 'group-hover:bg-accent'
+          'mt-2 flex max-w-full items-center gap-1.5 text-xs underline-offset-4 @4xl:text-sm',
+          shown
+            ? 'font-semibold'
+            : 'text-muted-foreground group-hover:text-foreground group-hover:underline'
         )}
       >
         {step.done && (
@@ -236,7 +240,7 @@ function StepButton({
   );
 }
 
-/** The next setup step, above all of them. With all of them done the card is gone. */
+/** All setup steps, and below them the next one. With all of them done the card is gone. */
 export function SetupProgress() {
   const { t } = useTranslation();
   const { progress, isError, setBillingOptOut } = useSetupStatus();
@@ -265,6 +269,20 @@ export function SetupProgress() {
   return (
     <Card role="region" aria-label={t('admin.setupProgress')} className="panel-brand rounded-2xl">
       <CardContent>
+        <ol
+          ref={list}
+          className="mb-5 grid grid-cols-3 gap-x-1.5 gap-y-2 @min-[18.5rem]:grid-cols-4 @2xl:grid-cols-7"
+        >
+          {steps.map((step) => (
+            <li key={step.id}>
+              <StepButton
+                step={step}
+                shown={step.id === shown.id}
+                onShow={() => setPicked(step.id)}
+              />
+            </li>
+          ))}
+        </ol>
         <Step
           step={shown}
           doneCount={doneCount}
@@ -284,20 +302,6 @@ export function SetupProgress() {
             })
           }
         />
-        <ol
-          ref={list}
-          className="mt-4 grid grid-cols-3 gap-x-1.5 gap-y-2 @min-[18.5rem]:grid-cols-4 @2xl:grid-cols-7"
-        >
-          {steps.map((step) => (
-            <li key={step.id}>
-              <StepButton
-                step={step}
-                shown={step.id === shown.id}
-                onShow={() => setPicked(step.id)}
-              />
-            </li>
-          ))}
-        </ol>
       </CardContent>
     </Card>
   );
