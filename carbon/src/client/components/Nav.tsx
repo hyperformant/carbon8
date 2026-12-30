@@ -48,12 +48,12 @@ export function Nav() {
 
   return (
     <nav className="fixed inset-x-0 top-(--top-strip-h) z-50 h-20 px-(--safe-x)">
-      {/* Background layer that fades in/out smoothly */}
+      {/* Always in the page's color, so the page never shows through it. Only the line fades in. */}
       <div
         className={cn(
-          'absolute inset-0 bg-background border-b opacity-0 transition-opacity',
-          mobileOpen && 'max-lg:opacity-100',
-          isScrolled && 'opacity-100'
+          'absolute inset-0 border-b border-transparent bg-background transition-[border-color]',
+          mobileOpen && 'max-lg:border-border',
+          isScrolled && 'border-border'
         )}
       />
       <div className="relative mx-auto max-w-7xl h-full px-6 flex items-center justify-between">

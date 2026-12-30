@@ -286,7 +286,7 @@ export default function Hero() {
     <Section
       id="hero"
       tone="brand"
-      className="mt-[4.33rem] px-3.25 pt-14.5 pb-28.5 text-center lg:mt-20 lg:pt-12 lg:pb-19.5"
+      className="mt-20 px-3.25 pt-14.5 pb-28.5 text-center lg:mt-20 lg:pt-12 lg:pb-19.5"
     >
       <h1 className="text-[2.45rem] leading-[1.02] tracking-[-0.042em] md:text-[4.22rem]">
         {t('landing.hero.headline1')}{' '}

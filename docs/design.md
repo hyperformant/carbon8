@@ -58,6 +58,7 @@ Subtle, bold, minimal, clean. The page is one flat color, most things on it are 
 ### Marketing pages
 
 - A page is a column of sections, each one flat color: `<Section tone="brand">` (`components/ui/section.tsx`) is a rounded panel almost as wide as the page. Without a tone a section is plain, and two of the same color never touch.
+- The header has the page's color from the start, and only its line fades in on scrolling. If the color faded in too, the first panel would show through it. The first panel starts at the header's lower edge (`mt-20`), because anything higher is behind it.
 - The logo mark in a section is black on teal, pink and pale. On deep teal and on the plain page it keeps its teal.
 - Plans are pale, pink and teal in turn, however many there are (`components/PriceCard.tsx`). The popular one has the filled button.
 - Sign-in and its sibling pages are one teal panel with the logo above it (`components/auth/AuthCardLayout.tsx`).
