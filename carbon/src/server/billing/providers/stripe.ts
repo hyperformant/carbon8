@@ -177,11 +177,11 @@ export class StripeProvider implements BillingProvider {
 
   async cancelActiveSubscriptions(customerId: string): Promise<void> {
     const stripe = getStripe();
-    const subscriptions = await stripe.subscriptions.list({
-      customer: customerId,
-      status: 'active',
-    });
+    // Without a status Stripe lists every subscription that is not canceled.
+    const subscriptions = await stripe.subscriptions.list({ customer: customerId, limit: 100 });
     for (const sub of subscriptions.data) {
+      // Over already: its first payment never came, and it cannot be cancelled.
+      if (sub.status === 'incomplete_expired') continue;
       await stripe.subscriptions.cancel(sub.id);
     }
   }

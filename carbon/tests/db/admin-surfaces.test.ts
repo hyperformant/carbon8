@@ -526,16 +526,33 @@ describe.skipIf(!dbTestsEnabled)('admin surfaces (real database)', () => {
       expect(await whoami(user.jar)).toBeNull();
     });
 
-    it('the only member of an organization is told to hand it over first', async () => {
+    it('takes the organizations nobody else is in, and leaves the shared ones', async () => {
       const user = await member();
-      const slug = `solo-${randomUUID().slice(0, 8)}`;
-      const created = await post('/api/v1/organizations', { name: slug, slug }, user.jar);
-      expect(created.status).toBe(201);
-      orgIds.push((await created.json()).organization.id);
-      const res = await send('DELETE', '/api/v1/me', user.jar);
-      expect(res.status).toBe(400);
-      expect((await res.json()).error).toContain('only member');
-      expect(await userIdOf(user.email)).toBe(user.id);
+      const colleague = await member();
+      const create = async (kind: string) => {
+        const slug = `${kind}-${randomUUID().slice(0, 8)}`;
+        const created = await post('/api/v1/organizations', { name: slug, slug }, user.jar);
+        expect(created.status).toBe(201);
+        const orgId = (await created.json()).organization.id as string;
+        orgIds.push(orgId);
+        return orgId;
+      };
+      const solo = await create('solo');
+      const shared = await create('shared');
+      await db.query(
+        `insert into public.memberships (user_id, organization_id, role) values ($1, $2, 'OWNER')`,
+        [colleague.id, shared]
+      );
+      expect((await send('DELETE', '/api/v1/me', user.jar)).status).toBe(200);
+      const { rows } = await db.query<{ id: string }>(
+        'select id from public.organizations where id = any($1)',
+        [[solo, shared]]
+      );
+      expect(rows.map((row) => row.id)).toEqual([shared]);
+      const left = await db.query('select user_id from public.memberships where organization_id = $1', [
+        shared,
+      ]);
+      expect(left.rows).toEqual([{ user_id: colleague.id }]);
     });
 
     it('a super admin cannot delete their own account', async () => {

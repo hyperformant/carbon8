@@ -334,11 +334,10 @@ const paths: Record<string, Partial<Record<'get' | 'post' | 'patch' | 'delete', 
     delete: {
       tags: ['Account'],
       summary: 'Delete your account',
-      description: `You must have signed in within the last 10 minutes. ${whileMfaRequired} Your own subscription is cancelled. Files you uploaded stay in storage. A super admin cannot use this route.`,
+      description: `You must have signed in within the last 10 minutes. ${whileMfaRequired} Organizations where you are the only member are deleted too. Your own subscription and theirs are cancelled. Files you uploaded stay in storage. A super admin cannot use this route.`,
       security: signedIn,
       responses: {
         200: done,
-        400: error('You are the only member of an organization. Delete it or hand it over first.'),
         401: notSignedIn,
         403: json(
           'You signed in too long ago (`reauth_required`), this session has not passed a second factor, or you are a super admin.',
@@ -399,7 +398,7 @@ const paths: Record<string, Partial<Record<'get' | 'post' | 'patch' | 'delete', 
     delete: {
       tags: ['Organizations'],
       summary: 'Delete an organization',
-      description: `For its owner. ${whileMfaRequired} Cancel its subscription first: deleting the organization does not cancel it.`,
+      description: `For its owner. ${whileMfaRequired} Its subscription is cancelled at once.`,
       security: signedIn,
       parameters: [pathId('orgId')],
       responses: {
@@ -412,6 +411,9 @@ const paths: Record<string, Partial<Record<'get' | 'post' | 'patch' | 'delete', 
         ),
         404: noOrganization,
         500: failed,
+        502: error(
+          'The payment provider did not cancel the subscription, so the organization was not deleted.'
+        ),
       },
     },
   },
@@ -1228,8 +1230,7 @@ const paths: Record<string, Partial<Record<'get' | 'post' | 'patch' | 'delete', 
     patch: {
       tags: ['Admin: messages'],
       summary: 'Change a notification',
-      description:
-        'Super admins only. Always send `type`, `visibility`, `dismissible` and `isActive`: one that you leave out goes back to its default. Any other field you leave out stays as it is.',
+      description: 'Super admins only. A field you leave out stays as it is.',
       security: signedIn,
       parameters: [pathId('notificationId')],
       requestBody: body(updateNotificationSchema),
