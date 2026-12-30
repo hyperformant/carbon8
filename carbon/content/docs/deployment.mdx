@@ -209,7 +209,7 @@ Your app reads these environment variables from your project's `.env` file, the 
 
 ### Plan prices
 
-With Stripe, set `STRIPE_PRICE_STARTER` and `STRIPE_PRICE_PRO` by hand: put them in `.env` for your servers and in `.env.local` for local development. `carbon8 configure payments` saves your keys and fills the public pricing page, but it does not set these two.
+`carbon8 configure payments` lists your Stripe prices and asks which one each plan charges. It saves your answers as `STRIPE_PRICE_STARTER` and `STRIPE_PRICE_PRO`. Only monthly or yearly prices work, because checkout sells subscriptions. With Paddle or Polar, set their two price variables yourself.
 
 Checkout needs them. While one is missing, the **Upgrade** button of that plan on the Billing page stays disabled, so nobody can buy it. They also tell the app what a customer bought: a subscription to any other price counts as the `free` plan.
 
