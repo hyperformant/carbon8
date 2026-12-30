@@ -54,7 +54,7 @@ export function TopBar({ current, title, links, switcher, account }: NavigationP
         icon
         align="end"
         {...BELOW}
-        className="tap-area ml-3.5 size-8.5 rounded-full focus-visible:outline-offset-2"
+        className="tap-area ml-3.5 size-9 rounded-full focus-visible:outline-offset-2"
       />
     </header>
   );
