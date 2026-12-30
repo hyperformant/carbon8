@@ -9,7 +9,6 @@ const PHASES = [
   'typing',
   'intro',
   'projectName',
-  'packageManager',
   'git',
   'config',
   'spinner',
@@ -29,7 +28,6 @@ const SPINNER_STEPS = [
   'Installing dependencies with npm',
   'Initializing git repository',
 ];
-const PM_OPTIONS = ['npm', 'pnpm', 'bun'];
 
 /** A line that appears once it is printed. */
 const LINE = 'animate-in fade-in duration-300';
@@ -49,7 +47,6 @@ export function TerminalWindow({
   const [phase, setPhase] = useState<Phase>(finished ? 'outro' : 'typing');
   const [spinnerStep, setSpinnerStep] = useState(finished ? SPINNER_STEPS.length : 0);
   const [spinnerChar, setSpinnerChar] = useState(0);
-  const [selectedPm, setSelectedPm] = useState(0);
 
   // Typing animation
   useEffect(() => {
@@ -74,16 +71,8 @@ export function TerminalWindow({
       return () => clearTimeout(timeout);
     }
     if (phase === 'projectName') {
-      const timeout = setTimeout(() => setPhase('packageManager'), 800);
+      const timeout = setTimeout(() => setPhase('git'), 800);
       return () => clearTimeout(timeout);
-    }
-    if (phase === 'packageManager') {
-      // Animate through package manager selection
-      const selectTimeout = setTimeout(() => {
-        setSelectedPm(0);
-        setTimeout(() => setPhase('git'), 400);
-      }, 600);
-      return () => clearTimeout(selectTimeout);
     }
     if (phase === 'git') {
       const timeout = setTimeout(() => setPhase('config'), 600);
@@ -168,36 +157,6 @@ export function TerminalWindow({
                     <span className="text-panel-mark">◆</span> What is your project name?
                     <span className="ml-2 text-muted-foreground">my-app</span>
                     <span className="ml-0.5 inline-block h-4 w-2 animate-pulse bg-panel-mark align-middle" />
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-
-          {isAtOrPastPhase('packageManager') && (
-            <div className={`mt-1 ${LINE}`}>
-              <span className="text-panel-mark/60">│</span>
-              <div className="ml-2 inline">
-                {isPastPhase('packageManager') ? (
-                  <>
-                    <span className="text-panel-mark">◇</span>{' '}
-                    <span className="text-muted-foreground">Which package manager?</span> npm
-                  </>
-                ) : (
-                  <>
-                    <span className="text-panel-mark">◆</span> Which package manager?
-                    <div className="mt-1 ml-4 space-y-0.5">
-                      {PM_OPTIONS.map((pm, i) => (
-                        <div
-                          key={pm}
-                          className={`flex items-center gap-2 ${i === selectedPm ? '' : 'text-muted-foreground'}`}
-                        >
-                          <span>{i === selectedPm ? '●' : '○'}</span>
-                          <span>{pm}</span>
-                          {i === 0 && <span className="text-muted-foreground">(recommended)</span>}
-                        </div>
-                      ))}
-                    </div>
                   </>
                 )}
               </div>

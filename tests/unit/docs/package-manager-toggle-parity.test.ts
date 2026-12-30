@@ -44,6 +44,11 @@ describe('package-manager choice is offered consistently, or not at all', () => 
     ).toBe(cli);
   });
 
+  it('the terminal on /carbon8 shows the question only if the CLI asks it', () => {
+    const hero = readRepoFile('carbon', 'src', 'client', 'components', 'Hero.tsx');
+    expect(hero.includes('Which package manager?')).toBe(readBooleanConst(CLI_FILE, CLI_FLAG));
+  });
+
   it('the docs page renders the switcher behind the flag, not unconditionally', () => {
     // The flag only helps if the render site consults it. A component rendered
     // unconditionally would pass the assertion above and still show the toggle.
