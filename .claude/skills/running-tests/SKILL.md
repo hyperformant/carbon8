@@ -14,7 +14,7 @@ Carbon8 has four test tiers; only the first three are addressed here. Pick the n
 | **loadtest** | Performance benchmarks against a deployed target. | varies | `pnpm test:loadtest` |
 | **e2e** | REAL_INFRA on a real provider (Hetzner, DigitalOcean, Linode, Vultr or Scaleway) — see [[running-e2e-matrix]]. | 30 min – 3 hr | `pnpm test:e2e:batch` |
 
-`pnpm test` runs unit + integration + loadtest (everything except e2e, which is gated by `REAL_INFRA=true`). `pnpm test:prepush` runs `lint + unit + integration`. The git hooks run less: pre-commit is lint only, pre-push is lint + the unit tests related to the change (`vitest --changed origin/main`), and CI gates the full unit and integration tiers.
+`pnpm test` runs unit + integration + loadtest (everything except e2e, which is gated by `REAL_INFRA=true`). `pnpm test:prepush` runs `lint + unit + integration`. The git hooks run less: pre-commit is lint only, pre-push is lint + the unit tests related to the change (`vitest --changed origin/main`), plus the template's lint, types, unit and component tests when `carbon/` changed, and CI gates the full unit and integration tiers.
 
 ## Pick the right tier
 
