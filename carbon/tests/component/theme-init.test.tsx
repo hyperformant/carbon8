@@ -9,8 +9,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { render } from '@testing-library/react';
 import { ThemeProvider } from 'next-themes';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hasExplicitLayout } from '@/lib/route-layout';
+import NotFound from '@/pages/NotFound';
 
 const client = (file: string) =>
   readFileSync(join(__dirname, '..', '..', 'src', 'client', file), 'utf8');
@@ -84,16 +86,40 @@ describe('theme-init.js', () => {
     document.head.innerHTML = '';
   });
 
-  it('knows every signed-in page and onboarding, and no other', () => {
+  it('knows every signed-in page, onboarding and the way in from Google, and no other', () => {
     const paths = [...client('App.tsx').matchAll(/<Route\s+path="(\/[^"]*)"/g)].map((m) => m[1]);
     expect(paths.length).toBeGreaterThan(30);
     const wrong = paths.filter((path) => {
       history.replaceState(null, '', path);
       run();
-      const app = path === '/onboarding' || path === '/admin' || hasExplicitLayout(path);
+      const app =
+        ['/onboarding', '/admin', '/auth/callback'].includes(path) || hasExplicitLayout(path);
       return document.head.hasAttribute('data-app') !== app;
     });
     expect(wrong).toEqual([]);
+  });
+
+  it.each([
+    ['/Dashboard', true], // As the router, which does not look at capitals.
+    ['/admin/users/', true],
+    ['/docs/settings', false],
+    ['/settings-guide', false],
+  ])('%s is a signed-in page: %s', (path, app) => {
+    history.replaceState(null, '', path);
+    run();
+    expect(document.head.hasAttribute('data-app')).toBe(app);
+  });
+
+  it('App.tsx takes the mark off before the next page is painted', () => {
+    expect(client('App.tsx')).toMatch(
+      /useLayoutEffect\(\(\) => \{\s*if \(key !== opened\) document\.head\.removeAttribute\('data-app'\);\s*\}, \[key, opened\]\);/
+    );
+  });
+
+  it('"not found" is a page to read at every address', () => {
+    document.head.setAttribute('data-app', '');
+    render(<NotFound />, { wrapper: MemoryRouter });
+    expect(document.head.hasAttribute('data-app')).toBe(false);
   });
 
   it('main.tsx gives next-themes the settings this test uses', () => {

@@ -49,7 +49,14 @@ export function AppLayout({ banner }: { banner?: ReactNode }) {
   const area = areaForPath(pathname, isSuperAdmin);
   const { services } = useEnabledServices({ enabled: area === 'admin' });
 
-  if (!navigation) return <PageSpinner />;
+  // Marked already, or the page is gray, white and gray again.
+  if (!navigation) {
+    return (
+      <div data-app>
+        <PageSpinner />
+      </div>
+    );
+  }
 
   const organizationId = organizationIdInPath(pathname);
   const organization = organizations.find((org) => org.id === organizationId);

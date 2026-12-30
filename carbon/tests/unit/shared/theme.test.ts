@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { TAILWIND_COLORS } from '@/lib/tailwind-colors';
 import {
   DARK_CARD,
+  LIGHT_PAGE,
   RADII,
   THEME_COLORS,
   THEME_DEFAULTS,
@@ -89,6 +90,8 @@ const BRACKETS = '\\((?:[^()]|\\([^()]*\\))*\\)';
 
 /** What a browser shows for a value. A see-through color needs the color it lies on. */
 function paint(value: string, vars: Vars, under?: string): string {
+  const [, own, otherwise] = /^var\((--[a-z0-9-]+), (.+)\)$/.exec(value) ?? [];
+  if (own) return paint(vars[own] ?? otherwise, vars, under);
   const known = value.replace(
     /var\((--[a-z0-9-]+)(?:, ([^()]+))?\)/g,
     (_, name, fallback) => vars[name] ?? fallback
@@ -195,6 +198,8 @@ const neutral = {
   dark: rule('html:not(.dark) .panel-contrast, .panel-deep'),
 };
 const OWNER = rule('.panel-brand, .panel-accent');
+/** What `bg-field` and the like stand for. */
+const NAMES = rule('@theme inline');
 
 /** Each panel with the themes it looks the same in and the rules that make it. */
 const PANELS: [string, ('light' | 'dark')[], Vars][] = [
@@ -253,12 +258,38 @@ describe('THEME_DEFAULTS are what index.css paints', () => {
     expect(paint(rule(selector)[name], {})).toBe(THEME_DEFAULTS[key]);
   });
 
-  it('and so are the gray card that themeCss works with, and the gray page index.html starts with', () => {
-    const { 'light app': light, 'dark app': dark } = page({});
-    expect(paint(dark['--card'], dark)).toBe(DARK_CARD);
+  it('and so is the gray page index.html starts with', () => {
     expect(client('index.html')).toContain(
-      `html:has([data-app]) body { background-color: ${paint(light['--background'], light)}; }`
+      `html:has([data-app]) body { background-color: ${LIGHT_PAGE}; }`
     );
+  });
+
+  // Chosen on pictures. What can be read, tested below, allows far more than this.
+  it.each([
+    ['light', '#ffffff', 'a line and', '#ffffff', '#ffffff', '#ffffff'],
+    ['dark', '#000000', 'a line and', '#000000', '#000000', '#000000'],
+    ['light app', LIGHT_PAGE, 'no line and', '#ffffff', '#ffffff', '#ffffff'],
+    ['dark app', '#000000', 'no line and', DARK_CARD, '#000000', '#000000'],
+  ] as const)('%s: the page is %s, cards have %s %s, the navigation %s, a field in a card %s', (look, around, line, card, navigation, field) => {
+    const { [look]: vars } = page({});
+    expect(surfaces(vars)).toMatchObject({
+      'the page': around,
+      'a card': card,
+      'a menu, a dialog or the notification bar': card,
+      'the navigation': navigation,
+    });
+    expect(paint(NAMES['--color-field'], vars, card)).toBe(field);
+    expect(paint(NAMES['--color-card-line'], vars, card) === card).toBe(line === 'no line and');
+  });
+
+  it.each(PANELS)('%s: a field and a card on it are clear, and the card has a line', (_name, themes, own) => {
+    for (const theme of themes) {
+      const vars = { ...page({})[`${theme} app`], ...EVERY_PANEL, ...own };
+      const panel = paint(vars['--panel-from'], vars);
+      expect(paint(NAMES['--color-field'], vars, panel)).toBe(panel);
+      expect(paint(NAMES['--color-card'], vars, panel)).toBe(panel);
+      expect(paint(NAMES['--color-card-line'], vars, panel)).not.toBe(panel);
+    }
   });
 
   it('radius, which is also one of the choices', () => {
@@ -267,9 +298,7 @@ describe('THEME_DEFAULTS are what index.css paints', () => {
   });
 
   it('every corner is a multiple of the radius, so 0 is sharp everywhere', () => {
-    const corners = Object.entries(rule('@theme inline')).filter(([name]) =>
-      name.startsWith('--radius-')
-    );
+    const corners = Object.entries(NAMES).filter(([name]) => name.startsWith('--radius-'));
     expect(corners.length).toBeGreaterThan(5);
     for (const [name, value] of corners) {
       expect(value, name).toMatch(/^(var\(--radius\)|calc\(var\(--radius\) \* [\d.]+\))$/);
@@ -478,6 +507,9 @@ describe('themeCss: what it writes', () => {
     ]);
     // Navy shows on a black page, not on a gray card.
     expect(page({ primary: '#1e3a8a' }).dark['--panel-brand-line']).toBe('var(--input)');
+    // Both show on a white card. On the gray page only lime does, by its hue.
+    expect(page({ primary: '#cccccc' }).light['--panel-brand-line']).toBe('var(--input)');
+    expect(page({ primary: '#a3e635' }).light['--panel-brand-line']).toBe('transparent');
   });
 
   it('gives lines, charts and the dark and neutral panels the hue of the picked Primary', () => {
@@ -497,8 +529,10 @@ describe('themeCss: what it writes', () => {
     }
   });
 
-  it('makes the neutral panels gray for a gray Primary', () => {
-    const { light } = page({ primary: '#737373' });
+  it('makes the neutral panels, the gray page and the gray cards a pure gray for a gray Primary', () => {
+    const { light, 'light app': lightApp, 'dark app': darkApp } = page({ primary: '#737373' });
+    expect(paint(lightApp['--background'], lightApp)).toMatch(/^#(..)\1\1$/);
+    expect(paint(darkApp['--card'], darkApp)).toMatch(/^#(..)\1\1$/);
     for (const [, , own] of PANELS.slice(2)) {
       const vars = { ...light, ...EVERY_PANEL, ...own };
       for (const name of ['--panel-from', '--panel-to', '--foreground', '--muted-foreground']) {

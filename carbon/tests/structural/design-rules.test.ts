@@ -1,5 +1,5 @@
 import { globSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Rules of the design whose loss nobody sees at a glance: they show with a
@@ -46,6 +46,8 @@ describe('design rules', () => {
     ['components/ui/select.tsx', 'border-input', 'bg-field'],
     ['components/ui/input-group.tsx', 'border-input', 'bg-field'],
     ['components/ui/input-otp.tsx', 'border-input', 'bg-field'],
+    ['components/ui/sidebar.tsx', 'h-full', 'bg-sidebar'],
+    ['components/ui/sidebar.tsx', 'border-sidebar-border', 'bg-sidebar'],
     ['components/navigation/TopBar.tsx', 'border-b', 'bg-sidebar'],
     ['components/navigation/PhoneMenu.tsx', 'border-b', 'bg-sidebar'],
     ['components/navigation/PhoneMenu.tsx', 'gap-4', 'bg-sidebar'],
@@ -59,6 +61,26 @@ describe('design rules', () => {
     expect(own.split(' ').filter((name) => /(^|:)bg-/.test(name.replace(/'/g, '')))).toEqual([
       'data-checked:bg-primary',
     ]);
+  });
+
+  it('a card has its line back on paper, where a browser leaves the fills out', () => {
+    expect(read('index.css')).toMatch(
+      /@media print \{\s*html:has\(\[data-app\]\) \{\s*--card-line: var\(--border\);/
+    );
+  });
+
+  it('in ui/ only what covers a line has the color of the page: a menu, a dialog and a toast do not', () => {
+    const files = globSync('components/ui/*.tsx', { cwd: CLIENT });
+    expect(files.length).toBeGreaterThan(40);
+    const inPageColor = files.filter((file) => /\bbg-background\b|var\(--background\)/.test(read(file)));
+    // Faces that overlap, the word on a separator, and the page beside the sidebar.
+    expect(inPageColor.map((file) => basename(file)).sort()).toEqual([
+      'avatar.tsx',
+      'field.tsx',
+      'sidebar.tsx',
+    ]);
+    // Under the mouse a field keeps its fill. A see-through one would show the card.
+    expect(files.filter((file) => /bg-field[^"'\n]*hover:bg-accent/.test(read(file)))).toEqual([]);
   });
 
   it('a card or a menu gives what lies on it its own color, unless it is a panel', () => {

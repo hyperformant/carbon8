@@ -378,7 +378,10 @@ html:root body {
   --border: color-mix(in oklab, var(--foreground) 22%, transparent);
   --border-strong: color-mix(in oklab, var(--foreground) 28%, transparent);
   --input: color-mix(in oklab, var(--foreground) 65%, transparent);
+  /* What lies on it is clear, with a line: a field, a card, a notice. */
   --field: transparent;
+  --card: transparent;
+  --card-line: var(--border);
   --ring: var(--foreground);
   --chart-1: var(--foreground);
   --chart-2: var(--foreground);
@@ -675,5 +678,12 @@ html:not(.dark) .panel-contrast,
   /* A picked color is what these show. */
   [style*="background-color"] {
     forced-color-adjust: none;
+  }
+}
+
+/* On paper a browser leaves the fills out, and a card would have no edge. */
+@media print {
+  html:has([data-app]) {
+    --card-line: var(--border);
   }
 }

@@ -48,8 +48,9 @@ export const HEX_COLOR = /^#[0-9a-f]{6}$/;
 const WHITE = '#ffffff';
 const BLACK = '#000000';
 
-/** A card of the signed-in pages in the dark theme: `--card` in client/index.css. */
+/** Of the signed-in pages in client/index.css: `--card` in the dark theme, `--page` in the light one. */
 export const DARK_CARD = '#222a2b';
+export const LIGHT_PAGE = '#e9eeee';
 
 /** WCAG AA: normal text, and what is an icon, an outline or text from 24px up. */
 const READABLE = 4.5;
@@ -62,10 +63,11 @@ const VISIBLE = 3;
 const HOVERED = 1.28;
 
 /**
- * A button or panel with less than this against a card would be lost on it.
- * A color that shows on a card also shows on the page around it.
+ * A button or panel with less than this against a card would be lost on it. On the gray
+ * page a color that shows on a card still shows by its hue. A gray has none.
  */
 const SHOWS = 1.5;
+const GRAY = 0.03;
 
 /** `panel-deep` in client/index.css at its lightest: where it starts, under glass. */
 const DEEP = '#124a4a';
@@ -219,7 +221,9 @@ export function themeCss(theme: Theme): string {
       }
       if (key === 'primary' || key === 'accent') {
         const panelName = key === 'primary' ? 'brand' : 'accent';
-        const line = contrast(color, card) < SHOWS ? 'var(--input)' : 'transparent';
+        const grayOnGray =
+          card === WHITE && toOklch(color)[1] < GRAY && contrast(color, LIGHT_PAGE) < SHOWS;
+        const line = contrast(color, card) < SHOWS || grayOnGray ? 'var(--input)' : 'transparent';
         rules.push(`--panel-${panelName}-line:${line};`);
         // A floating bar is almost the other theme's page.
         if (key === 'primary') {
