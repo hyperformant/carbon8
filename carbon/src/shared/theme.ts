@@ -16,8 +16,9 @@ export const NAVIGATIONS = ['docked-left', 'docked-top', 'floating-left', 'float
 export type Navigation = (typeof NAVIGATIONS)[number];
 
 /**
- * What client/index.css paints: `--button`, `--panel-accent-from` and the
- * three status fills (`--destructive-fill` and so on).
+ * What client/index.css paints: `--button`, `--panel-accent-from`, and in the
+ * dark theme `--warning` and `--success`. Of the red it paints two shades:
+ * the color itself is too weak for text on a white card and on a gray one.
  */
 export const THEME_DEFAULTS = {
   primary: '#09e0db',
@@ -241,7 +242,8 @@ export function themeCss(theme: Theme): string {
         }
       }
     }
-    if (key === 'destructive') light.push(`--destructive-on-pale:${onSurface(color, WHITE, READABLE * HOVERED)};`);
+    if (key === 'destructive')
+      light.push(`--destructive-on-pale:${onSurface(color, WHITE, READABLE * HOVERED)};`);
     if (key === 'accent') {
       light.push(
         `--secondary-accent-on-dark:${onSurface(color, DEEP, VISIBLE)};`,
@@ -260,9 +262,6 @@ export function themeCss(theme: Theme): string {
         `--hue:${Math.round((hue * 180) / Math.PI)};--tint:${Math.min(1, chroma / 0.1).toFixed(2)};`,
         panel('brand', color)
       );
-    }
-    if (key !== 'primary' && key !== 'accent') {
-      light.push(`${name}-fill:${color};${name}-fill-foreground:${textOn(color)};`);
     }
   }
   const { radius } = theme;

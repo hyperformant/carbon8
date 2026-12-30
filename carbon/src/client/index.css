@@ -78,13 +78,6 @@ body {
   --success: oklch(0.41 0.095 178);
   --success-foreground: #fff;
   --info: var(--primary);
-  /* A bar filled with a status color, the same in both themes, as --button is */
-  --destructive-fill: oklch(0.63 0.225 30);
-  --destructive-fill-foreground: #041012;
-  --warning-fill: oklch(0.77 0.188 70);
-  --warning-fill-foreground: #041012;
-  --success-fill: oklch(0.83 0.15 168);
-  --success-fill-foreground: #041012;
   --radius: 10px;                            /* Every corner is a multiple of it */
 
   /* The two brand panels: gradient, text, second text, icons. Same in both themes.
@@ -279,16 +272,10 @@ html:not(.dark):has([data-app="sign-in"]) {
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  --color-destructive-fill: var(--destructive-fill);
-  --color-destructive-fill-foreground: var(--destructive-fill-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
-  --color-warning-fill: var(--warning-fill);
-  --color-warning-fill-foreground: var(--warning-fill-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
-  --color-success-fill: var(--success-fill);
-  --color-success-fill-foreground: var(--success-fill-foreground);
   --color-info: var(--info);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
@@ -570,15 +557,6 @@ html:not(.dark) .panel-contrast,
       content: "";
     }
   }
-}
-
-/* A bar filled with a status color (`bg-warning-fill text-warning-fill-foreground`). The buttons
-   on it take their text, focus and hover color from the bar's text. The hover is the one
-   of the two owner panels. */
-@utility filled-bar {
-  --foreground: currentcolor;
-  --ring: currentcolor;
-  --accent: oklch(from currentcolor calc((0.6 - l) * 999) 0 0 / calc(0.3 - 0.18 * l));
 }
 
 /* ============================================
