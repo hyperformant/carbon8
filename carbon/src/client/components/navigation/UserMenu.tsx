@@ -94,7 +94,9 @@ export function UserMenu({
           {...(cross && { 'aria-expanded': true })}
           className={cn(
             'relative flex cursor-pointer items-center text-left text-sm transition-colors focus-visible:-outline-offset-2',
-            icon ? 'justify-center' : 'rounded-md hover:bg-accent aria-expanded:bg-accent',
+            icon
+              ? 'justify-center'
+              : 'rounded-md hover:bg-accent-strong aria-expanded:bg-accent-strong',
             className,
             cross && CROSS
           )}

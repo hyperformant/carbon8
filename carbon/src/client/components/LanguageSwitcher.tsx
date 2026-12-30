@@ -48,7 +48,7 @@ export function LanguageSwitcher({ className }: LanguageSwitcherProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className={`relative tap-area cursor-pointer inline-flex items-center gap-1.5 rounded-4xl border border-border-strong px-3 h-8 text-sm font-medium hover:bg-accent transition-colors ${className || ''}`}
+        className={`relative tap-area cursor-pointer inline-flex items-center gap-1.5 rounded-4xl border border-border-strong px-3 h-8 text-sm font-medium hover:bg-accent-strong transition-colors ${className || ''}`}
       >
         <Globe className="size-4" />
         <span>{currentLabel}</span>

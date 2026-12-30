@@ -67,7 +67,7 @@ export function NavigationLink({
     onMouseEnter: prefetch,
     onFocus: prefetch,
     className: cn(
-      'relative flex items-center rounded-md border border-transparent text-sm whitespace-nowrap transition-colors hover:bg-accent focus-visible:-outline-offset-2',
+      'relative flex items-center rounded-md border border-transparent text-sm whitespace-nowrap transition-colors hover:bg-accent-strong focus-visible:-outline-offset-2',
       here && 'panel-brand font-medium',
       className
     ),

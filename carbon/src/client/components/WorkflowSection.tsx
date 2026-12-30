@@ -39,7 +39,7 @@ export function CommandBox({ command }: { command: string }) {
       <button
         type="button"
         onClick={handleCopy}
-        className="flex cursor-pointer items-center gap-2 self-stretch rounded-r-lg border-l px-5 font-medium text-muted-foreground text-xs transition-colors hover:bg-accent hover:text-foreground active:border-current"
+        className="flex cursor-pointer items-center gap-2 self-stretch rounded-r-lg border-l px-5 font-medium text-muted-foreground text-xs transition-colors hover:bg-accent-strong hover:text-foreground active:border-current"
         aria-label={copied ? 'Copied!' : 'Copy command'}
       >
         {copied ? <Check className="size-4" /> : <Copy className="size-4" />}

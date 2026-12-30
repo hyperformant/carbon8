@@ -89,6 +89,11 @@ describe('design rules', () => {
     expect(files.filter((file) => /bg-field[^"'\n]*hover:bg-accent/.test(read(file)))).toEqual([]);
   });
 
+  it.each(['button', 'toggle'])('a %s under the mouse has the stronger fill, not the one of a row', (control) => {
+    const fills = read(`components/ui/${control}.tsx`).match(/\bbg-accent[a-z-]*/g) ?? [];
+    expect([...new Set(fills)]).toEqual(['bg-accent-strong']);
+  });
+
   it('a card or a menu gives what lies on it its own color, unless it is a panel', () => {
     expect(read('index.css')).toMatch(
       /:where\(:is\(html:has\(\[data-app\]\), \.app-window\) :is\(\.bg-card, \.bg-popover\)\) \{\s*--background: var\(--card\);/

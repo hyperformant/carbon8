@@ -100,10 +100,10 @@ function paint(value: string, vars: Vars, under?: string): string {
   if (/^#[0-9a-f]{6}$/.test(value)) return value;
   if (/^#[0-9a-f]{3}$/.test(value)) return value.replace(/[0-9a-f]/g, '$&$&');
 
-  const over = (color: string, alpha: number): string => {
+  const over = (color: string, alpha: number, on = under): string => {
     if (alpha === 1) return color;
-    if (!under) throw new Error(`"${value}" is see-through, on what?`);
-    const [top, bottom] = [color, under].map((hex) => hex.match(/[0-9a-f]{2}/g) as string[]);
+    if (!on) throw new Error(`"${value}" is see-through, on what?`);
+    const [top, bottom] = [color, on].map((hex) => hex.match(/[0-9a-f]{2}/g) as string[]);
     const mixed = top.map((channel, i) =>
       Math.round(
         Number.parseInt(channel, 16) * alpha + Number.parseInt(bottom[i], 16) * (1 - alpha)
@@ -113,11 +113,13 @@ function paint(value: string, vars: Vars, under?: string): string {
   };
 
   if (value === 'transparent') return over('#000000', 0);
-  const mix = /^color-mix\(in oklab, (.+) ([\d.]+)%, (.+)\)$/.exec(value);
+  const mix = /^color-mix\(in (oklab|srgb), (.+) ([\d.]+)%, (.+)\)$/.exec(value);
   if (mix) {
-    const share = Number(mix[2]) / 100;
-    if (mix[3] === 'transparent') return over(paint(mix[1], vars), share);
-    const [one, other] = [toLab(paint(mix[1], vars)), toLab(paint(mix[3], vars))];
+    const [, space, first, percent, second] = mix;
+    const share = Number(percent) / 100;
+    if (second === 'transparent') return over(paint(first, vars), share);
+    if (space === 'srgb') return over(paint(first, vars), share, paint(second, vars));
+    const [one, other] = [toLab(paint(first, vars)), toLab(paint(second, vars))];
     return toHex(one.map((v, i) => v * share + other[i] * (1 - share)) as Lab);
   }
   const from = new RegExp(`^oklch\\(from (#[0-9a-f]+|oklch${BRACKETS}) (.+)\\)$`).exec(value);
@@ -228,6 +230,19 @@ function leastOn(vars: Vars, name: string, sheet = 'transparent'): number {
   );
 }
 
+/** How much a sheet shows on the panel it lies on, at the worse end. */
+function leastShown(vars: Vars, sheet: string): number {
+  return Math.min(
+    ...['--panel-from', '--panel-to'].map((end) => {
+      const panel = paint(vars[end], vars);
+      return contrast(paint(sheet, vars, panel), panel);
+    })
+  );
+}
+
+/** Under this a button that changes its fill under the mouse is easy to miss. White to #ececed is 1.18. */
+const HOVER_SHOWS = 1.2;
+
 /** What a text or a mark can lie on. A page to read has see-through cards, so there a card is the page. */
 function surfaces(vars: Vars): Record<string, string> {
   const page = paint(vars['--background'], vars);
@@ -240,7 +255,6 @@ function surfaces(vars: Vars): Record<string, string> {
     'inline code in a card': paint(vars['--muted'], vars, card),
     'a menu, a dialog or the notification bar': paint(vars['--popover'], vars),
     'the navigation': navigation,
-    'a hovered link in the navigation': paint(vars['--accent'], vars, navigation),
   };
 }
 
@@ -392,6 +406,28 @@ describe('every color the picker offers can be read', () => {
     expect(faults).toEqual([]);
   });
 
+  it('a button or a link of the navigation under the mouse: it shows, and its text reads', () => {
+    const faults = PAGES.flatMap(({ color, ...looks }) =>
+      Object.entries(looks).flatMap(([look, vars]) => {
+        const get = (name: string) => paint(vars[name], vars);
+        const around = ['--background', '--card', '--popover', '--sidebar'].flatMap((name) => {
+          const surface = paint(vars[name], vars, get('--background'));
+          const fill = paint(vars['--accent-strong'], vars, surface);
+          return [
+            [`its fill on ${name}`, contrast(fill, surface), HOVER_SHOWS],
+            [`its text on ${name}`, contrast(get('--foreground'), fill), 4.5],
+            [`second text on ${name}`, contrast(get('--muted-foreground'), fill), 4.5],
+          ] as const;
+        });
+        const filled = contrast(get('--button-hover'), get('--button'));
+        return [...around, ['a filled button', filled, HOVER_SHOWS] as const]
+          .filter(([, reached, need]) => reached < need)
+          .map(([what, reached]) => `${color}, ${look}, ${what}: ${reached.toFixed(2)}`);
+      })
+    );
+    expect(faults).toEqual([]);
+  });
+
   it('a button or panel shows on every surface, or has a line around it', () => {
     const faults = PAGES.flatMap(({ color, ...looks }) =>
       Object.entries(looks).flatMap(([look, vars]) =>
@@ -447,6 +483,9 @@ describe('every color the picker offers can be read', () => {
             ['button', least('--button'), 3],
             ['button text', contrast(get('--button-foreground'), get('--button')), 4.5],
             ['hovered button', contrast(get('--button-foreground'), get('--button-hover')), 4.5],
+            ['its fill', contrast(get('--button-hover'), get('--button')), HOVER_SHOWS],
+            ['hovered button without a fill', least('--foreground', vars['--accent-strong']), 4.5],
+            ['its fill', leastShown(vars, vars['--accent-strong']), HOVER_SHOWS],
           ] as const
         )
           .filter(([, reached, need]) => reached < need)

@@ -69,7 +69,7 @@ export function OrganizationSwitcher({
           <DropdownMenuTrigger
             aria-label={label}
             className={cn(
-              'relative flex cursor-pointer items-center rounded-md border text-sm transition-colors hover:bg-accent focus-visible:-outline-offset-2 aria-expanded:bg-accent',
+              'relative flex cursor-pointer items-center rounded-md border text-sm transition-colors hover:bg-accent-strong focus-visible:-outline-offset-2 aria-expanded:bg-accent-strong',
               icon && 'justify-center',
               className
             )}
