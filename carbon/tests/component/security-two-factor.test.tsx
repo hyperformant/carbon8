@@ -62,6 +62,32 @@ describe('enrolling an authenticator', () => {
     expect(screen.getByRole('switch', { name: 'security.twoFactor' })).toBeChecked();
   });
 
+  // Without a redirect the user stays: the tests above and below.
+  it.each([
+    ['/admin/users?page=2', 'at:/admin/users?page=2'],
+    ['https://evil.example/admin', 'at:/dashboard'],
+  ])('goes back to the page that needed it: %s', async (redirect, expected) => {
+    signedIn();
+    authClient.listAccounts.mockResolvedValueOnce({ data: [{ providerId: 'google' }], error: null });
+    authClient.twoFactor.enable.mockResolvedValueOnce({
+      data: { method: 'totp', totpURI: TOTP_URI, backupCodes: [] },
+      error: null,
+    });
+    await renderApp(`/settings/security?redirect=${encodeURIComponent(redirect)}`, routes);
+    await userEvent.click(await screen.findByRole('switch', { name: 'security.twoFactor' }));
+    await userEvent.type(await screen.findByLabelText('auth.mfa.codeLabel'), '123456');
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(expected));
+  });
+
+  it('goes back after adding a passkey too', async () => {
+    vi.stubGlobal('PublicKeyCredential', class {});
+    signedIn();
+    await renderApp('/settings/security?redirect=%2Fadmin%2Fusers', routes);
+    await userEvent.type(await screen.findByLabelText('security.passkeys.nameLabel'), 'Laptop');
+    await userEvent.click(screen.getByRole('button', { name: 'security.passkeys.add' }));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('at:/admin/users'));
+  });
+
   it('an account without a password enrolls without being asked for one', async () => {
     signedIn();
     authClient.listAccounts.mockResolvedValueOnce({ data: [{ providerId: 'google' }], error: null });

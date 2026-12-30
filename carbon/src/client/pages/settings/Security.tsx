@@ -6,7 +6,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { FormError } from '@/components/auth/FormError';
 import { PasskeySettings } from '@/components/auth/PasskeySettings';
@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { authErrorKey } from '@/lib/auth-errors';
+import { getSafeRedirect, performRedirect } from '@/lib/safe-redirect';
 import { ContentPanel } from '../../components/ContentPanel';
 
 /** The base32 secret inside an otpauth:// URI, for typing in by hand. */
@@ -45,10 +46,12 @@ type Setup = { totpURI: string; backupCodes: string[] };
  * scan the QR code and keep the backup codes → confirm with a code from the
  * app. Turning it off needs a session that passed a code (the provider asks
  * for one when the server says so) and, for a password account, the password.
+ * `?redirect=` is the page that needed a second factor: it opens once there is one.
  */
 export default function Security() {
   const { t } = useTranslation();
   const { mfa, hasMfaEnabled, mfaRequired, isSuperAdmin } = useAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
@@ -60,6 +63,10 @@ export default function Security() {
   const [setup, setSetup] = useState<Setup | null>(null);
 
   const setupRequired = searchParams.get('setup') === 'required';
+  const returnTo = searchParams.get('redirect');
+  const goBack = () => {
+    if (returnTo) performRedirect(getSafeRedirect(returnTo), navigate);
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: load once; mfa is rebuilt each render
   useEffect(() => {
@@ -119,6 +126,7 @@ export default function Security() {
   const confirmEnrollment = async (code: string) => {
     await mfa.confirmEnrollment(code);
     setSetup(null);
+    goBack();
   };
 
   return (
@@ -177,7 +185,7 @@ export default function Security() {
           )}
         </Card>
 
-        <PasskeySettings />
+        <PasskeySettings onAdded={goBack} />
       </ContentPanel>
 
       {/* Password (and, for turning it off, the warning) before enable/disable */}
