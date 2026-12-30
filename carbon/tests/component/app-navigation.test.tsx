@@ -363,6 +363,47 @@ describe('the keyboard', () => {
   });
 });
 
+describe('Floating left', () => {
+  afterEach(() => {
+    // biome-ignore lint/suspicious/noDocumentCookie: jsdom has no Cookie Store API
+    document.cookie = 'sidebar_state=; path=/; max-age=0';
+  });
+  /** Whether the names are on the page to read, and not only for a screen reader. */
+  const named = () => links().every((each) => !each.querySelector('.sr-only'));
+
+  it('has icons first, shows the names with its button or Ctrl+B, and remembers that', async () => {
+    // biome-ignore lint/suspicious/noDocumentCookie: jsdom has no Cookie Store API
+    document.cookie = 'sidebar_state=; path=/; max-age=0';
+    const { unmount } = await openApp('/dashboard', { navigation: 'floating-left' });
+    const show = await screen.findByRole('button', { name: 'Show names' });
+    expect(named()).toBe(false);
+
+    await userEvent.click(show);
+    expect(named()).toBe(true);
+    expect(names(links())).toEqual(['Dashboard', 'Forms', 'Charts']);
+    expect(screen.getByText('Pantrykeep')).toBeInTheDocument();
+    // The same button, so the keyboard stays on it.
+    expect(button('Show icons only')).toHaveFocus();
+
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
+    expect(named()).toBe(false);
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
+    unmount();
+    await openApp('/dashboard', { navigation: 'floating-left' });
+    expect(await screen.findByRole('button', { name: 'Show icons only' })).toBeInTheDocument();
+  });
+
+  it.each(['floating-top', 'floating-left'] as const)(
+    'is the only one with that button (%s, phone)',
+    async (navigation) => {
+      setPhone(navigation === 'floating-left');
+      await openApp('/dashboard', { navigation });
+      await screen.findByRole('button', { name: 'Account: Jane Doe' });
+      expect(screen.queryByRole('button', { name: /^Show (names|icons only)$/ })).toBeNull();
+    }
+  );
+});
+
 describe('the menus with names', () => {
   it('the organization that is selected has a check mark that is read out', async () => {
     await openApp('/dashboard');

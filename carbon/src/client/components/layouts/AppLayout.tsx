@@ -2,7 +2,7 @@ import type { Navigation } from '@shared/theme';
 import { type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { AppSidebar } from '@/components/AppSidebar';
+import { AppSidebar, FloatingSidebar } from '@/components/AppSidebar';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { ContentSkeleton } from '@/components/ContentSkeleton';
 import type { NavigationProps } from '@/components/navigation/DockedMenu';
@@ -25,7 +25,10 @@ import { cn } from '@/lib/utils';
 const ROOM: Record<Navigation, { wide: string; phone: string }> = {
   'docked-left': { wide: 'flex-row', phone: '[--app-bar-h:3.5rem]' },
   'docked-top': { wide: '[--app-bar-h:4rem]', phone: '[--app-bar-h:3.5rem]' },
-  'floating-left': { wide: 'pl-20.5', phone: 'pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))]' },
+  'floating-left': {
+    wide: 'pl-20.5 transition-[padding] duration-200 ease-out has-[>div>header[data-expanded]]:pl-62.5',
+    phone: 'pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))]',
+  },
   'floating-top': {
     wide: 'pt-19.5 [--app-bar-h:5.75rem]',
     phone: 'pt-25 [--app-bar-h:6rem]',
@@ -109,12 +112,10 @@ export function AppLayout({ banner }: { banner?: ReactNode }) {
         {
           'docked-left': isPhone ? <PhoneMenu from="left" {...menu} /> : <AppSidebar {...menu} />,
           'docked-top': isPhone ? <PhoneMenu from="top" {...menu} /> : <TopBar {...menu} />,
-          'floating-left': (
-            <FloatingBar
-              key={String(isPhone)}
-              place={isPhone ? 'phone-bottom' : 'left'}
-              {...menu}
-            />
+          'floating-left': isPhone ? (
+            <FloatingBar place="phone-bottom" {...menu} />
+          ) : (
+            <FloatingSidebar {...menu} />
           ),
           'floating-top': (
             <FloatingBar key={String(isPhone)} place={isPhone ? 'phone-top' : 'top'} {...menu} />

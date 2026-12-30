@@ -1,4 +1,5 @@
 import { IconExternalLink as ExternalLink } from '@tabler/icons-react';
+import { useTheme } from 'next-themes';
 import type { ComponentProps, MouseEvent, ReactElement } from 'react';
 import { Link } from 'react-router';
 import { Logo, PROJECT_DISPLAY_NAME, WordmarkText } from '@/components/Logo';
@@ -99,11 +100,19 @@ export function NavigationLink({
 interface LogoLinkProps extends Beside {
   /** Without the name of the app next to it. */
   icon?: boolean;
+  /** On `panel-contrast`, which is light in the dark theme and dark in the light one. */
+  onContrast?: boolean;
   className?: string;
 }
 
 /** The logo of the app, which goes to the dashboard. */
-export function LogoLink({ icon = false, className, ...beside }: LogoLinkProps) {
+export function LogoLink({
+  icon = false,
+  onContrast = false,
+  className,
+  ...beside
+}: LogoLinkProps) {
+  const dark = useTheme().resolvedTheme === 'dark';
   return (
     <IconName name={PROJECT_DISPLAY_NAME} disabled={!icon} {...beside}>
       <Link
@@ -112,7 +121,7 @@ export function LogoLink({ icon = false, className, ...beside }: LogoLinkProps) 
         className={cn('relative flex shrink-0 items-center gap-2 rounded-sm', className)}
       >
         <Logo size="sm" />
-        {!icon && <WordmarkText size="sm" />}
+        {!icon && <WordmarkText size="sm" forceTheme={dark === onContrast ? 'light' : 'dark'} />}
       </Link>
     </IconName>
   );

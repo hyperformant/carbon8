@@ -1,4 +1,4 @@
-import { IconX as X } from '@tabler/icons-react';
+import { IconLayoutSidebar as PanelLeft, IconX as X } from '@tabler/icons-react';
 import { type ReactElement, type Ref, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
@@ -33,7 +33,7 @@ const BAND = 'inset-x-0 bg-background px-[calc(var(--side)+var(--safe-x))] py-3.
 const BAND_TOP = `${BAND} top-(--top-strip-h) rounded-b-[calc(var(--radius)*3.6)]`;
 
 const AT: Record<Place, string> = {
-  left: 'top-[calc(var(--top-strip-h)+0.875rem)] bottom-3.5 left-[calc(0.875rem+var(--safe-x))] w-18',
+  left: 'top-[calc(var(--top-strip-h)+0.875rem)] bottom-3.5 left-[calc(0.875rem+var(--safe-x))] w-18 transition-[width] duration-200 ease-out data-expanded:w-60',
   top: `${BAND_TOP} [--side:0.875rem]`,
   'phone-top': `${BAND_TOP} [--side:1rem]`,
   'phone-bottom': `${BAND} bottom-0 rounded-t-[calc(var(--radius)*3.6)] pb-[calc(0.875rem+env(safe-area-inset-bottom))] [--side:1rem]`,
@@ -42,21 +42,36 @@ const AT: Record<Place, string> = {
 const PHONE_CORNERS = 'rounded-[calc(var(--radius)*2.4)]';
 
 /** The look of a bar's parts. With more than 7 links, 4 on a phone, they are closer together. */
-function lookOf(place: Place, links: number) {
+function lookOf(place: Place, links: number, expanded: boolean) {
   if (place === 'left') {
     const many = links > 7;
+    // With names: as high as without, and the icon at the same place, so nothing jumps.
+    const row = (left: string) => expanded && cn('w-full justify-start gap-3 pr-3', left);
     return {
       // In a low window, a phone on its side, everything is closer together.
-      bar: 'h-full flex-col rounded-3xl pt-5 pb-4.5 [@media(max-height:32rem)]:py-3',
-      logo: 'tap-area [&_img]:h-8',
-      switcher: 'tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5',
-      back: 'tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5',
+      bar: cn(
+        'h-full flex-col rounded-3xl pt-5 pb-4.5 [@media(max-height:32rem)]:py-3',
+        expanded && 'px-3'
+      ),
+      logo: cn('tap-area [&_img:first-child]:h-8', expanded && 'max-w-full self-start pl-2.5'),
+      switcher: cn('tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5', row('pl-3.25')),
+      back: cn('tap-area mt-4.5 size-10.5 [@media(max-height:32rem)]:mt-2.5', row('pl-3.25')),
       // The padding puts the links in the middle of the bar: less is below them than above.
-      nav: `min-h-0 ${many ? 'pb-8' : 'pb-15'} [@media(max-height:32rem)]:pb-0`,
-      list: cn('h-full flex-col items-center justify-center', many ? 'gap-0.5' : 'gap-2'),
-      link: many ? 'tap-area size-10.75 [&_svg]:size-4.75' : 'size-12 [&_svg]:size-5.25',
-      profile: 'tap-area',
-      beside: besideBar('right', 72),
+      nav: cn('min-h-0', !many && 'pb-3', expanded && 'w-full'),
+      list: cn(
+        'h-full flex-col justify-center',
+        expanded ? 'items-stretch' : 'items-center',
+        many ? 'gap-0.5' : 'gap-2'
+      ),
+      link: many
+        ? cn('tap-area size-10.75 [&_svg]:size-4.75', row('pl-3.25'))
+        : cn('size-12 [&_svg]:size-5.25', row('pl-3')),
+      toggle: cn('tap-area size-9 [&_svg]:size-4.75', row('pl-3.25')),
+      profile: cn(
+        'tap-area',
+        expanded && 'h-8.5 w-full gap-2.5 rounded-full pr-2 pl-1.75 [&_[data-slot=avatar]]:size-8.5'
+      ),
+      beside: besideBar('right', expanded ? 240 : 72),
     };
   }
   if (place === 'top') {
@@ -66,6 +81,7 @@ function lookOf(place: Place, links: number) {
       logo: 'tap-area [&_img]:h-8',
       switcher: 'tap-area size-10.5',
       back: 'tap-area size-10.5',
+      toggle: undefined,
       nav: 'min-w-0 pr-12.5',
       list: cn('justify-center', many ? 'gap-0.5' : 'gap-2'),
       link: many ? 'size-11.5 [&_svg]:size-5' : 'size-12 [&_svg]:size-5.25',
@@ -81,6 +97,7 @@ function lookOf(place: Place, links: number) {
     // Above the row of links, whose empty start would cover a part of its area.
     switcher: cn('tap-area z-1 size-10', margin),
     back: cn('h-11.5 w-11', margin),
+    toggle: undefined,
     nav: 'min-w-0',
     // Below 383px the last one keeps clear of the cross, which is larger than the profile icon.
     list: 'justify-evenly *:last:mr-[max(0px,(383px-100vw)/4)]',
@@ -96,6 +113,7 @@ function lookOf(place: Place, links: number) {
  * links that do not fit are under More. On a phone the bar itself grows for them: a
  * sheet, exactly on the bar, holds the list and the same row of icons. While a menu of
  * the bar is open there, the cross that closes it lies on the profile icon.
+ * Only Floating left has `onToggle`, which shows the names beside the icons.
  */
 export function FloatingBar({
   place,
@@ -104,7 +122,9 @@ export function FloatingBar({
   links,
   switcher,
   account,
-}: NavigationProps & { place: Place }) {
+  expanded = false,
+  onToggle,
+}: NavigationProps & { place: Place; expanded?: boolean; onToggle?: () => void }) {
   const { t } = useTranslation();
   const [menu, setMenu] = useState<'more' | 'organizations' | 'account' | null>(null);
   const { key } = useLocation();
@@ -117,7 +137,8 @@ export function FloatingBar({
   const onPhone = place === 'phone-top' || place === 'phone-bottom';
   const count = onPhone && links.length > 4 ? Math.min(fits, 3) : fits;
   const rest = links.slice(count);
-  const look = lookOf(place, links.length);
+  const look = lookOf(place, links.length, expanded);
+  const show = expanded ? 'both' : 'icon';
   const icon = 'shrink-0 justify-center rounded-full';
   const control = (name: typeof menu) => ({
     open: menu === name,
@@ -127,13 +148,13 @@ export function FloatingBar({
   /** The parts of the bar. They are on the page twice while a phone's More is open. */
   const parts = (moreButton: ReactElement, last: ReactElement, ref?: Ref<HTMLUListElement>) => (
     <>
-      <LogoLink icon {...look.beside} className={look.logo} />
+      <LogoLink icon={!expanded} onContrast {...look.beside} className={look.logo} />
       {switcher ? (
         <OrganizationSwitcher
           {...switcher}
           {...look.beside}
           {...(ref && control('organizations'))}
-          icon
+          icon={!expanded}
           className={cn(
             'shrink-0 rounded-[calc(var(--radius)*1.3)] border-border-strong [&_svg]:size-4.75',
             look.switcher
@@ -143,7 +164,7 @@ export function FloatingBar({
         <NavigationLink
           link={backLink(t)}
           current={current}
-          show="icon"
+          show={show}
           {...look.beside}
           className={cn(icon, '[&_svg]:size-4.75', look.back)}
         />
@@ -155,7 +176,7 @@ export function FloatingBar({
               <NavigationLink
                 link={link}
                 current={current}
-                show="icon"
+                show={show}
                 {...look.beside}
                 className={cn(icon, look.link)}
               />
@@ -164,6 +185,24 @@ export function FloatingBar({
           <li className={cn('shrink-0', rest.length === 0 && HIDDEN_ITEM)}>{moreButton}</li>
         </ul>
       </nav>
+      {onToggle && (
+        <IconName name={t('navigation.expand')} disabled={expanded} {...look.beside}>
+          <button
+            type="button"
+            onClick={onToggle}
+            className={cn(
+              'relative mb-1.5 flex cursor-pointer items-center border border-transparent text-sm whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent-strong focus-visible:-outline-offset-2',
+              icon,
+              look.toggle
+            )}
+          >
+            <PanelLeft aria-hidden="true" />
+            <span className={expanded ? 'truncate' : 'sr-only'}>
+              {t(expanded ? 'navigation.collapse' : 'navigation.expand')}
+            </span>
+          </button>
+        </IconName>
+      )}
       {last}
     </>
   );
@@ -173,7 +212,7 @@ export function FloatingBar({
       {...account}
       {...look.beside}
       {...control('account')}
-      icon
+      icon={!expanded}
       cross={onPhone && menu ? () => setMenu(null) : undefined}
       align="end"
       className={cn('size-8.5 shrink-0 rounded-full', look.profile)}
@@ -182,13 +221,13 @@ export function FloatingBar({
 
   if (!onPhone) {
     return (
-      <header className={cn('fixed z-40', AT[place])}>
+      <header data-expanded={expanded || undefined} className={cn('fixed z-40', AT[place])}>
         <div className={cn('panel-contrast flex items-center', look.bar)}>
           {parts(
             <MoreMenu
               links={rest}
               current={current}
-              icon
+              show={show}
               {...look.beside}
               className={cn(icon, look.link)}
             />,
@@ -202,7 +241,7 @@ export function FloatingBar({
 
   const atBottom = place === 'phone-bottom';
   const moreButton = (
-    <MoreButton links={rest} current={current} icon className={cn(icon, look.link)} />
+    <MoreButton links={rest} current={current} show="icon" className={cn(icon, look.link)} />
   );
   const moreLinks = (
     <ul

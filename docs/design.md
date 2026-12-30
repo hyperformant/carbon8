@@ -83,10 +83,11 @@ The owner picks one of four positions on the Theme page. The same links are in e
 |---|---|---|
 | Docked left (default) | Full height, with names. It can shrink to icons | A bar at the top; the menu slides in from the left |
 | Docked top | Full width, with names | A bar at the top; the menu opens down from it |
-| Floating left | A rounded `panel-contrast` bar, icons only | The bar is at the bottom |
+| Floating left | A rounded `panel-contrast` bar with icons. It can widen to show names | The bar is at the bottom |
 | Floating top | The same bar on its side | The bar is at the top |
 
 - The current link is `panel-brand`. A link that does not fit is under More, which is `panel-brand` when the page is one of those.
+- When Floating left widens, every icon stays where it is and the names appear beside them. Docked left and Floating left share the button, Ctrl+B and the cookie that remembers the choice.
 - An icon without its name shows it on hover and on focus, and says it to a screen reader.
 - A page that scrolls behind a floating bar at the top or the bottom ends 14 px from it. That is also the bar's distance from the edge of the window.
 - On a phone a floating bar is as wide as the cards. In a wide window it is wider, and the logo and the profile icon line up with the edges of the page's content.
