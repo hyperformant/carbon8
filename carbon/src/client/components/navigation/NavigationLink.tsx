@@ -102,6 +102,8 @@ interface LogoLinkProps extends Beside {
   icon?: boolean;
   /** On `panel-contrast`, which is light in the dark theme and dark in the light one. */
   onContrast?: boolean;
+  /** In a bar that shows and hides its names: the logo does that, and is no link. */
+  toggle?: { name: string; onToggle: () => void };
   className?: string;
 }
 
@@ -109,20 +111,35 @@ interface LogoLinkProps extends Beside {
 export function LogoLink({
   icon = false,
   onContrast = false,
+  toggle,
   className,
   ...beside
 }: LogoLinkProps) {
   const dark = useTheme().resolvedTheme === 'dark';
+  const look = cn('relative flex shrink-0 items-center gap-2 rounded-sm', className);
+  const logo = (
+    <>
+      <Logo size="sm" />
+      {!icon && <WordmarkText size="sm" forceTheme={dark === onContrast ? 'light' : 'dark'} />}
+    </>
+  );
+
   return (
-    <IconName name={PROJECT_DISPLAY_NAME} disabled={!icon} {...beside}>
-      <Link
-        to="/dashboard"
-        aria-label={icon ? PROJECT_DISPLAY_NAME : undefined}
-        className={cn('relative flex shrink-0 items-center gap-2 rounded-sm', className)}
-      >
-        <Logo size="sm" />
-        {!icon && <WordmarkText size="sm" forceTheme={dark === onContrast ? 'light' : 'dark'} />}
-      </Link>
+    <IconName name={toggle?.name ?? PROJECT_DISPLAY_NAME} disabled={!icon} {...beside}>
+      {toggle ? (
+        <button
+          type="button"
+          aria-label={`${PROJECT_DISPLAY_NAME}: ${toggle.name}`}
+          onClick={toggle.onToggle}
+          className={cn(look, 'cursor-pointer')}
+        >
+          {logo}
+        </button>
+      ) : (
+        <Link to="/dashboard" aria-label={icon ? PROJECT_DISPLAY_NAME : undefined} className={look}>
+          {logo}
+        </Link>
+      )}
     </IconName>
   );
 }

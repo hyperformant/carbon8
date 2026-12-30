@@ -390,6 +390,13 @@ describe('Floating left', () => {
     fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
     unmount();
     await openApp('/dashboard', { navigation: 'floating-left' });
+    // The logo does the same, and does not leave the page.
+    await userEvent.click(await screen.findByRole('button', { name: /: Show icons only$/ }));
+    expect(named()).toBe(false);
+    await userEvent.click(button(/: Show names$/));
+    expect(named()).toBe(true);
+    expect(button(/: Show icons only$/)).toHaveFocus();
+    expect(location()).toBe('at:/dashboard');
     expect(await screen.findByRole('button', { name: 'Show icons only' })).toBeInTheDocument();
   });
 
