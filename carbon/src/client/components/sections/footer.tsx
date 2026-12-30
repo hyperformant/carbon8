@@ -123,8 +123,7 @@ export default function FooterSection({
       title: t('footer.docs.title'),
       links: [
         { text: t('footer.docs.gettingStarted'), href: '/docs' },
-        { text: t('footer.docs.guides'), href: '/docs' },
-        { text: t('footer.docs.apiReference'), href: '/docs' },
+        { text: t('footer.docs.apiReference'), href: '/api/docs' },
       ],
     },
     {
@@ -137,8 +136,8 @@ export default function FooterSection({
   ];
 
   // Drop links to a documentation surface the operator turned off, then drop
-  // any column left with nothing in it. The default "Docs" column is entirely
-  // user-docs links, so hiding them would otherwise leave a bare heading.
+  // any column left with nothing in it. With both off, the "Docs" column would
+  // be a bare heading.
   const visibleColumns = columns
     .map((column) => ({
       ...column,
