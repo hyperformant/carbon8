@@ -49,10 +49,18 @@ Subtle, bold, minimal, clean. The page is one flat color, most things on it are 
 | `panel-pale` | Pale teal in both themes | Marketing sections only |
 | `panel-deep` | Deep teal in both themes | Marketing sections only |
 
-- The class also sets the text, line, focus ring, button and chart colors of everything on the panel. A label, field or button there needs no classes of its own, and `<Card className="panel-brand">` works.
-- `text-panel-mark` is a third color for icons and for text from 24 px up. It is too weak for small text.
-- Red, amber and green do not read on teal or pink. There a status is a word in the panel's text color, and an error goes in a pale box.
+- The class also sets the text, line, focus ring, button and chart colors of everything on the panel. A field or button there needs no classes of its own, and `<Card className="panel-brand">` works.
+- `text-panel-mark` is a third color for icons and for text from 24 px up. It is too weak for small text, except on `panel-deep`.
+- A label on the page is an outline. On a marketing panel it is filled with a little of the text color: `<Badge variant="filled">`.
+- Red, amber and green do not read on teal or pink. There a status is a word in the panel's text color, and `Alert` puts an error in a pale box with dark red text.
 - The three neutral panels take the hue of the owner's Primary. A gray Primary makes them gray.
+
+### Marketing pages
+
+- A page is a column of sections, each one flat color: `<Section tone="brand">` (`components/ui/section.tsx`) is a rounded panel almost as wide as the page. Without a tone a section is plain, and two of the same color never touch.
+- The logo mark in a section is black on teal, pink and pale. On deep teal and on the plain page it keeps its teal.
+- Plans are pale, pink and teal in turn, however many there are (`components/PriceCard.tsx`). The popular one has the filled button.
+- Sign-in and its sibling pages are one teal panel with the logo above it (`components/auth/AuthCardLayout.tsx`).
 
 ### Clear glass
 
@@ -101,6 +109,7 @@ Text reaches 4.5, or 3 from 24 px up. Outlines and marks that carry meaning reac
 - `--radius` is 10 px and every corner is a multiple of it: 6 for small marks, 9 for buttons and fields, 10 for the command box, 14 for cards, 18 to 28 for large panels. Labels are pills, avatars are circles.
 - An owner changes it on the Theme page. With 0 only round things stay round: switches, radio buttons, avatars. So a corner is never a fixed length: `rounded-xl` or `rounded-[calc(var(--radius)*1.6)]`, not `rounded-[16px]`.
 - The signed-in app, sign-in and onboarding are marked `data-app` and use a 16 px base. Pages to read use 18 px.
+- The app in the window of a hero is the real dashboard with sample data, made smaller. A phone shows the phone's layout. `.app-window` gives it the colors of an app page on the panel it lies on.
 
 ### UI Framework
 
@@ -118,10 +127,11 @@ Text reaches 4.5, or 3 from 24 px up. Outlines and marks that carry meaning reac
 - **Focus:** one ring everywhere, 2 px with a 2 px gap, so it shows next to a filled button and on every panel. Where a list would cut it off, as in a menu, it lies inside the item.
 - **Selected:** a solid fill or an extra outline, so it shows without telling colors apart.
 - **Hover:** a faint fill that keeps the text readable, or a line that turns Primary on a card that is a link.
+- **Pressed:** the line of a button or tab takes the color of its text (`active:border-current`). Nothing fades while it is pressed, because that would cost contrast.
 - **Touch:** every control gives a finger 44 px without being larger on a desktop: a `pointer-coarse:` size, or `tap-area`.
 - **Menus and dialogs:** the color of a card with a line, a dialog over a plain dim.
 - **Charts:** a shape is one solid color or a line. The two brand colors come first.
-- **Motion:** things move once, when they appear or when you act. The landing hero is the exception: it keeps turning a **CLI terminal** (the work) into a **live dashboard** (the reward). With reduced motion it is shown finished.
+- **Motion:** things move once, when they appear or when you act. There are two exceptions on the landing page. The hero keeps turning a **CLI terminal** (the work) into a **live dashboard** (the reward), and the strip of logos runs until one is hovered or focused. With reduced motion the terminal is shown finished and the logos stand still.
 
 ---
 

@@ -18,11 +18,14 @@ export function TwoFactorCodeForm({
   onSubmit,
   submitLabel,
   allowBackupCode = true,
+  autoFocus = false,
   children,
 }: {
   onSubmit: (code: string, kind: 'totp' | 'backup') => Promise<void>;
   submitLabel?: string;
   allowBackupCode?: boolean;
+  /** For a page or a prompt with nothing to read before the code. */
+  autoFocus?: boolean;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -73,7 +76,9 @@ export function TwoFactorCodeForm({
             value={code}
             onChange={setCode}
             onComplete={(value: string) => submit(value)}
-            disabled={loading}
+            // Not `disabled`: that would take the focus out of the field for the next try.
+            readOnly={loading}
+            autoFocus={autoFocus}
             aria-label={t('auth.mfa.codeLabel')}
           >
             <InputOTPGroup>
@@ -93,7 +98,7 @@ export function TwoFactorCodeForm({
           placeholder={t('auth.mfa.backupPlaceholder')}
           aria-label={t('auth.mfa.backupLabel')}
           autoComplete="one-time-code"
-          disabled={loading}
+          readOnly={loading}
           autoFocus
         />
       )}

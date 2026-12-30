@@ -33,6 +33,12 @@ describe('design rules', () => {
     expect(read(file)).toContain('data-app');
   });
 
+  it('sign-in is marked as such, which keeps its page white, and fills the window below a notice', () => {
+    const page = read('components/auth/AuthCardLayout.tsx').match(/<div data-app[^>]*>/)?.[0];
+    expect(page).toContain('data-app="sign-in"');
+    expect(page).toContain('min-h-[calc(100svh-var(--top-strip-h))]');
+  });
+
   // An app page is gray or black. What has no fill of its own there shows it through.
   it.each([
     ['components/ui/card.tsx', 'border-card-line', 'bg-card'],

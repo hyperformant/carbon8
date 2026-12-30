@@ -24,9 +24,7 @@ const PREDATES = 'predates the census (2026-12-23)';
 const UNTESTED: Record<string, string> = {
   'components/Carbon8Footer.tsx': PREDATES,
   'components/GitHubStarsButton.tsx': PREDATES,
-  'components/NewsletterSignup.tsx': PREDATES,
   'components/admin/DockerLogs.tsx': PREDATES,
-  'components/sections/faq.tsx': PREDATES,
   'hooks/api/useAdminStats.ts': PREDATES,
   'hooks/api/useHostMaintenance.ts': PREDATES,
   'hooks/api/useSetupStatus.ts': PREDATES,

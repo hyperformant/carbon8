@@ -20,7 +20,7 @@ import Pricing from '@/components/sections/pricing';
 export default function Home() {
   const { t } = useTranslation();
   return (
-    <div className="bg-background min-h-screen">
+    <>
       <SEO description={t('home.hero.description')} />
       <Nav />
       <main className="pt-20">
@@ -33,8 +33,8 @@ export default function Home() {
         </div>
         <FAQ />
         <CTA />
-        <Footer />
       </main>
-    </div>
+      <Footer />
+    </>
   );
 }

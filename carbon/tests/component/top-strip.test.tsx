@@ -4,6 +4,8 @@
  * where the navigation starts.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router';
@@ -60,6 +62,22 @@ describe('the bars at the top', () => {
     expect(top()).toBe('40px');
     unmount();
     expect(document.documentElement.style.getPropertyValue('--top-strip-h')).toBe('');
+  });
+
+  it('do not make the page jump when the keyboard reaches a button in one', async () => {
+    // The page keeps that much free at its top, which is where the bars are. A browser takes a
+    // button there for hidden and scrolls up to it, unless the button counts as lower down.
+    const css = readFileSync(join(__dirname, '../../src/client/index.css'), 'utf8');
+    const kept = /\nhtml \{[^}]*scroll-padding-top: calc\(([^;]+)\);/.exec(css)?.[1];
+    const margin = /\n\[data-top-strip\] :is\(a, button\) \{\s*scroll-margin-block: calc\(([^;]+)\) calc\(([^;]+)\);/;
+    const [, above, below] = margin.exec(css) ?? [];
+    expect(below).toBe(kept);
+    expect(above).toBe(`-${kept?.replace('+', '-')}`);
+
+    server.notifications = [notification('1')];
+    await openApp('/dashboard');
+    const dismiss = await screen.findByRole('button', { name: 'Dismiss: Title 1' });
+    expect(dismiss.closest('[data-top-strip]')).not.toBeNull();
   });
 
   it('take no room when there is nothing to say', async () => {

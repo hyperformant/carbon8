@@ -8,7 +8,7 @@ import '@/lib/i18n';
 import Docs from '@/pages/Docs';
 
 // The user docs from the keyboard: the search works inside the menu of a narrow screen,
-// and its results open like any other link.
+// and its results open like any other link. An address with a # opens at that heading.
 
 vi.mock('@/components/Nav', () => ({ Nav: () => null }));
 vi.mock('@/components/sections/footer', () => ({ default: () => null }));
@@ -18,7 +18,7 @@ vi.mock('@/lib/docs', () => {
   const pages = ['Start', 'Deploy'].map((title) => ({
     slug: title.toLowerCase(),
     frontmatter: { title, description: '' },
-    Component: () => null,
+    Component: () => <h2 id={`${title}-smtp`}>SMTP</h2>,
   }));
   return { pages, getPage: (slug: string) => pages.find((page) => page.slug === slug) };
 });
@@ -26,17 +26,34 @@ vi.mock('@/lib/docs-search', () => ({
   searchDocs: () => [{ slug: 'deploy', title: 'Deploy', snippet: 'your own server' }],
 }));
 
-it('searches the docs in the menu of a narrow screen, with the keyboard only', async () => {
-  const user = userEvent.setup();
+const open = (path: string) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/docs/start']}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/docs/:slug" element={<Docs />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>
   );
+
+it('opens at the heading that the address names', () => {
+  // jsdom has no layout, and no scrollIntoView.
+  const reached = vi.fn();
+  Element.prototype.scrollIntoView = function () {
+    reached(this.id);
+  };
+  try {
+    open('/docs/deploy#Deploy-smtp');
+    expect(reached).toHaveBeenCalledExactlyOnceWith('Deploy-smtp');
+  } finally {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  }
+});
+
+it('searches the docs in the menu of a narrow screen, with the keyboard only', async () => {
+  const user = userEvent.setup();
+  open('/docs/start');
 
   const toggle = screen.getByRole('button', { name: 'Documentation menu' });
   toggle.focus();

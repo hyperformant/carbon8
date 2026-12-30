@@ -1,32 +1,41 @@
 import type { VariantProps } from 'class-variance-authority';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 
-import { Button, type buttonVariants } from './button';
+import { isOwnPage } from '@/lib/utils';
+import { buttonVariants } from './button';
 
-export interface LinkButtonProps {
+export interface LinkButtonProps extends VariantProps<typeof buttonVariants> {
   href: string;
   children: ReactNode;
-  variant?: VariantProps<typeof buttonVariants>['variant'];
   icon?: ReactNode;
   iconRight?: ReactNode;
-  size?: ComponentProps<typeof Button>['size'];
 }
 
+/** A link that looks like a button. Not a `Button`, which a screen reader calls a button. */
 export function LinkButton({
   href,
   children,
-  variant = 'default',
+  variant,
   icon,
   iconRight,
   size = 'lg',
 }: LinkButtonProps) {
-  return (
-    <Button variant={variant} size={size} asChild>
-      <a href={href}>
-        {icon}
-        {children}
-        {iconRight}
-      </a>
-    </Button>
+  const className = buttonVariants({ variant, size });
+  const content = (
+    <>
+      {icon}
+      {children}
+      {iconRight}
+    </>
+  );
+  return isOwnPage(href) ? (
+    <Link to={href} className={className}>
+      {content}
+    </Link>
+  ) : (
+    <a href={href} className={className}>
+      {content}
+    </a>
   );
 }

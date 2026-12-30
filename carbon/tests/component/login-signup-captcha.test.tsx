@@ -29,6 +29,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   delete window.turnstile;
 });
@@ -50,11 +51,28 @@ describe('Login and the account-protection settings', () => {
     expect(screen.queryByPlaceholderText('auth.namePlaceholder')).not.toBeInTheDocument();
   });
 
+  // Cloudflare's normal box is 300px wide, and a small phone has less room than that.
+  it.each([
+    [240, 'compact'],
+    [299, 'compact'],
+    [300, 'normal'],
+  ])('in a column of %ipx the captcha is %s', async (width, size) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+    const render = vi.fn<NonNullable<typeof window.turnstile>['render']>(() => 'widget-1');
+    window.turnstile = { render, reset: vi.fn(), remove: vi.fn() };
+    stubFetch({}, { turnstileSiteKey: '1x00000000000000000000AA' });
+    await renderApp('/login', routes);
+    await waitFor(() => expect(render).toHaveBeenCalledTimes(1));
+    expect(render.mock.calls[0][1].size).toBe(size);
+  });
+
   it('holds the submit for a Turnstile token, then sends it as x-captcha-response', async () => {
     let solve: (token: string) => void = () => {};
+    let theme = '';
     window.turnstile = {
       render: (_el, opts) => {
         solve = opts.callback;
+        theme = opts.theme;
         return 'widget-1';
       },
       reset: vi.fn(),
@@ -71,6 +89,8 @@ describe('Login and the account-protection settings', () => {
     await userEvent.type(screen.getByPlaceholderText('auth.passwordPlaceholder'), 'whatever');
     const submit = screen.getByRole('button', { name: 'auth.signInAction' });
     await waitFor(() => expect(submit).toBeDisabled());
+    // It stands on the brand panel, which is the same in the light and the dark theme.
+    expect(theme).toBe('light');
 
     solve('token-abc');
     await waitFor(() => expect(submit).toBeEnabled());

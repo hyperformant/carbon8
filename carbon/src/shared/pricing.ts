@@ -164,11 +164,13 @@ function priceSuffix(interval: CatalogTier['interval'], type: CatalogTier['type'
 
 function formatAmount(amount: number, currency: string): string {
   const value = amount / 100;
+  // $20 and $20.50, never $20.5.
+  const digits = Number.isInteger(value) ? 0 : 2;
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: (currency || 'usd').toUpperCase(),
-    minimumFractionDigits: 0,
-    maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   }).format(value);
 }
 

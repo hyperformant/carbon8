@@ -67,7 +67,7 @@ When you add a page to `src/client/App.tsx`, add it to one of the first two: a m
 
 ### robots.txt
 
-`src/client/public/robots.txt` allows all crawlers, including the AI ones, and disallows only the authenticated routes (`/dashboard`, `/settings`, `/admin`, `/api/`). Blocking an AI crawler here removes you from that assistant's answers. Leave the wildcard rule alone unless that's what you want.
+`src/client/public/robots.txt` allows all crawlers, including the AI ones, and disallows only `/api/`. The signed-in pages are left out on purpose: a crawler that may not open a page never sees its `noindex`, and can list the bare address. Blocking an AI crawler here removes you from that assistant's answers. Leave the wildcard rule alone unless that's what you want.
 
 The build rewrites the `Sitemap:` line to your real site URL and generates `sitemap.xml` alongside it.
 

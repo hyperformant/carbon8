@@ -7,8 +7,8 @@ import {
   IconMail,
   IconShieldLock,
 } from '@tabler/icons-react';
-import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { cn } from '@/lib/utils';
 import cloudflareLogo from '../assets/logos/provider-cloudflare.svg';
 import digitaloceanLogo from '../assets/logos/provider-digitalocean.svg';
 import hetznerLogo from '../assets/logos/provider-hetzner.svg';
@@ -38,12 +38,12 @@ import typescriptLogo from '../assets/logos/tech-typescript.svg';
 import viteLogo from '../assets/logos/tech-vite.svg';
 import wireguardLogo from '../assets/logos/tech-wireguard.svg';
 import zodLogo from '../assets/logos/tech-zod.svg';
-import { FloatingLogoMark } from './FloatingLogoMark';
+import { FadeIn } from './FadeIn';
+import { SectionHeading } from './SectionHeading';
+import { Section } from './ui/section';
 
 /**
- * The stack drawn as a cross-section: six labeled strata whose left-edge
- * accent steps teal→magenta with depth: the "nothing hidden, all the way
- * down" motif shared with the Grounded pillar mark. Each layer card carries
+ * The stack as six outlined rows, from the app down to the servers, each with
  * its technologies as brand-mark chips.
  *
  * Tech names are product nouns and stay untranslated; layer labels come from
@@ -54,18 +54,14 @@ import { FloatingLogoMark } from './FloatingLogoMark';
 
 type LayerKey = 'app' | 'api' | 'integrations' | 'edge' | 'ops' | 'infra';
 
-/** Teal→magenta interpolation by stratum depth (0 = surface, 1 = bedrock). */
-function depthColor(i: number, count: number) {
-  const pct = Math.round(100 - (i / (count - 1)) * 100);
-  return `color-mix(in oklch, var(--primary) ${pct}%, var(--secondary-accent))`;
-}
-
-/** A chip is either an icon-fronted feature name or a brand-marked product
- *  (one or two SVG urls); `badge` renders a muted mono affix (e.g. "add-on").
- *  Brand marks ship at their official colors, unmodified. A mark whose
- *  official color doesn't survive both themes gets a Tabler feature icon
- *  instead, never a recolored logo. */
-type Chip = ({ name: string; icon: IconComponent } | { name: string; imgs: string[] }) & {
+/** A chip is either an icon-fronted feature name or a brand-marked product;
+ *  `badge` renders a muted mono affix (e.g. "add-on"). Brand marks keep their
+ *  official colors. The `white` ones are drawn in white, which the light theme
+ *  turns black. */
+type Chip = (
+  | { name: string; icon: IconComponent }
+  | { name: string; img: string; white?: boolean }
+) & {
   badge?: string;
 };
 
@@ -73,35 +69,35 @@ const LAYERS: Array<{ key: LayerKey; tech: Chip[] }> = [
   {
     key: 'app',
     tech: [
-      { name: 'React 19', imgs: [reactLogo] },
-      { name: 'TypeScript', imgs: [typescriptLogo] },
-      { name: 'React Router 8', imgs: [reactRouterLogo] },
-      { name: 'Tailwind CSS', imgs: [tailwindLogo] },
-      { name: 'Shadcn UI', imgs: [shadcnLogo] },
-      { name: 'TanStack Query', imgs: [reactQueryLogo] },
-      { name: 'Zod', imgs: [zodLogo] },
-      { name: 'Framer Motion', imgs: [framerLogo] },
-      { name: 'MDX', imgs: [mdxLogo] },
-      { name: 'i18next', imgs: [i18nextLogo] },
-      { name: 'Vite 8', imgs: [viteLogo] },
+      { name: 'React 19', img: reactLogo },
+      { name: 'TypeScript', img: typescriptLogo },
+      { name: 'React Router 8', img: reactRouterLogo },
+      { name: 'Tailwind CSS', img: tailwindLogo },
+      { name: 'Shadcn UI', img: shadcnLogo, white: true },
+      { name: 'TanStack Query', img: reactQueryLogo },
+      { name: 'Zod', img: zodLogo },
+      { name: 'Framer Motion', img: framerLogo },
+      { name: 'MDX', img: mdxLogo, white: true },
+      { name: 'i18next', img: i18nextLogo },
+      { name: 'Vite 8', img: viteLogo },
     ],
   },
   {
     key: 'api',
     tech: [
-      { name: 'Hono', imgs: [honoLogo] },
+      { name: 'Hono', img: honoLogo },
       { name: 'Better Auth', icon: IconShieldLock },
-      { name: 'PostgreSQL', imgs: [postgresqlLogo] },
+      { name: 'PostgreSQL', img: postgresqlLogo },
       { name: 'Drizzle ORM', icon: IconDatabase },
       { name: 'Row-level security', icon: IconKey },
-      { name: 'OpenAPI + Swagger docs', imgs: [swaggerLogo] },
-      { name: 'Redis', imgs: [redisLogo], badge: 'add-on' },
+      { name: 'OpenAPI + Swagger docs', img: swaggerLogo },
+      { name: 'Redis', img: redisLogo, badge: 'add-on' },
     ],
   },
   {
     key: 'integrations',
     tech: [
-      { name: 'Stripe billing', imgs: [stripeLogo] },
+      { name: 'Stripe billing', img: stripeLogo },
       { name: 'OAuth sign-in', icon: IconKey },
       { name: 'SMTP email', icon: IconMail },
       { name: 'S3 object storage', icon: IconBucket },
@@ -110,30 +106,30 @@ const LAYERS: Array<{ key: LayerKey; tech: Chip[] }> = [
   {
     key: 'edge',
     tech: [
-      { name: 'Traefik', imgs: [traefikLogo] },
-      { name: "Let's Encrypt TLS", imgs: [letsencryptLogo] },
-      { name: 'Cloudflare DNS', imgs: [cloudflareLogo] },
-      { name: 'WireGuard', imgs: [wireguardLogo] },
+      { name: 'Traefik', img: traefikLogo },
+      { name: "Let's Encrypt TLS", img: letsencryptLogo, white: true },
+      { name: 'Cloudflare DNS', img: cloudflareLogo },
+      { name: 'WireGuard', img: wireguardLogo, white: true },
     ],
   },
   {
     key: 'ops',
     tech: [
-      { name: 'Docker', imgs: [dockerLogo] },
-      { name: 'Kubernetes', imgs: [kubernetesLogo] },
-      { name: 'Pulumi', imgs: [pulumiLogo] },
-      { name: 'Flux GitOps', imgs: [fluxLogo] },
+      { name: 'Docker', img: dockerLogo },
+      { name: 'Kubernetes', img: kubernetesLogo },
+      { name: 'Pulumi', img: pulumiLogo },
+      { name: 'Flux GitOps', img: fluxLogo },
       { name: 'WAL-G backups', icon: IconDeviceSdCard },
     ],
   },
   {
     key: 'infra',
     tech: [
-      { name: 'Hetzner', imgs: [hetznerLogo] },
-      { name: 'DigitalOcean', imgs: [digitaloceanLogo] },
-      { name: 'Linode', imgs: [linodeLogo] },
-      { name: 'Vultr', imgs: [vultrLogo] },
-      { name: 'Scaleway', imgs: [scalewayLogo] },
+      { name: 'Hetzner', img: hetznerLogo },
+      { name: 'DigitalOcean', img: digitaloceanLogo },
+      { name: 'Linode', img: linodeLogo },
+      { name: 'Vultr', img: vultrLogo },
+      { name: 'Scaleway', img: scalewayLogo },
     ],
   },
 ];
@@ -142,81 +138,53 @@ export function StackSection() {
   const { t } = useTranslation();
 
   return (
-    <section className="relative py-24 md:py-36">
-      <div className="mx-auto max-w-6xl px-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-100px' }}
-          transition={{ duration: 0.5 }}
-          className="mb-12 text-center"
+    <Section id="stack" className="py-24 md:py-34.5">
+      <FadeIn className="mb-12">
+        <SectionHeading
+          mark="teal"
+          title={t('landing.stack.headline')}
+          highlight={t('landing.stack.headlineHighlight')}
         >
-          <FloatingLogoMark />
-          <h2 className="mb-4 text-3xl font-black tracking-tight md:text-5xl">
-            {t('landing.stack.headline')}{' '}
-            <span className="text-primary">{t('landing.stack.headlineHighlight')}</span>
-          </h2>
-          <p className="text-muted-foreground mx-auto max-w-2xl text-lg">
-            {t('landing.stack.subheading')}
-          </p>
-        </motion.div>
+          {t('landing.stack.subheading')}
+        </SectionHeading>
+      </FadeIn>
 
-        {/* The cross-section: each stratum's left edge and label step
-            teal→magenta with depth. */}
-        <div className="mx-auto max-w-4xl">
-          <div className="flex flex-col gap-3">
-            {LAYERS.map((layer, i) => (
-              <motion.div
-                key={layer.key}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-50px' }}
-                transition={{ duration: 0.4, delay: i * 0.08 }}
-              >
-                <div
-                  className="rounded-xl border border-l-2 p-4"
-                  style={{ borderLeftColor: depthColor(i, LAYERS.length) }}
+      <div className="mx-auto flex max-w-4xl flex-col gap-3">
+        {LAYERS.map((layer) => (
+          <FadeIn key={layer.key} className="rounded-xl border p-4">
+            <h3 className="font-bold font-mono text-primary text-xs uppercase tracking-[0.15em]">
+              {t(`landing.stack.layers.${layer.key}`)}
+            </h3>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {layer.tech.map((item) => (
+                <li
+                  key={item.name}
+                  className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-medium text-sm"
                 >
-                  <div
-                    className="font-mono text-xs font-semibold tracking-[0.15em] uppercase"
-                    style={{ color: depthColor(i, LAYERS.length) }}
-                  >
-                    {t(`landing.stack.layers.${layer.key}`)}
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {layer.tech.map((item) => (
-                      <span
-                        key={item.name}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-2.5 py-1.5 text-sm font-medium dark:border-white/10"
-                      >
-                        {'imgs' in item ? (
-                          item.imgs.map((img) => (
-                            <img
-                              key={img}
-                              src={img}
-                              alt=""
-                              aria-hidden="true"
-                              className="size-4 shrink-0"
-                            />
-                          ))
-                        ) : (
-                          <item.icon className="text-primary size-4 shrink-0" stroke={1.5} />
-                        )}
-                        {item.name}
-                        {item.badge && (
-                          <span className="text-muted-foreground/70 font-mono text-[10px] tracking-wider uppercase">
-                            {item.badge}
-                          </span>
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
+                  {'img' in item ? (
+                    <img
+                      src={item.img}
+                      alt=""
+                      className={cn(
+                        'size-4 shrink-0',
+                        item.white && 'brightness-0 dark:brightness-100'
+                      )}
+                    />
+                  ) : (
+                    <item.icon className="size-4 shrink-0 text-primary" stroke={1.5} />
+                  )}
+                  {item.name}
+                  {item.badge && (
+                    <span className="font-mono font-normal text-[0.6rem] text-muted-foreground uppercase tracking-wider">
+                      {item.badge}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </FadeIn>
+        ))}
       </div>
-    </section>
+    </Section>
   );
 }

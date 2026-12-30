@@ -8,7 +8,6 @@ import { PasskeyButton } from '../components/auth/PasskeyButton';
 import { Turnstile } from '../components/auth/Turnstile';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
-import { CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { useAuthSettings } from '../hooks/api';
 import { authErrorKey } from '../lib/auth-errors';
@@ -178,196 +177,182 @@ export default function Login() {
   };
 
   return (
-    <AuthCardLayout>
-      <CardHeader className="text-center">
-        <CardTitle className="text-2xl text-primary">
-          {magicLinkSent || verificationSent
-            ? t('auth.checkYourEmail')
+    <AuthCardLayout
+      title={
+        magicLinkSent || verificationSent
+          ? t('auth.checkYourEmail')
+          : signingUp
+            ? t('auth.createAccount')
+            : t('auth.signIn')
+      }
+      description={
+        magicLinkSent
+          ? t('auth.magicLinkSent', { email })
+          : verificationSent
+            ? t('auth.verificationSent', { email })
             : signingUp
-              ? t('auth.createAccount')
-              : t('auth.signIn')}
-        </CardTitle>
-        <CardDescription>
-          {magicLinkSent
-            ? t('auth.magicLinkSent', { email })
-            : verificationSent
-              ? t('auth.verificationSent', { email })
-              : signingUp
-                ? t('auth.signUpDescription')
-                : t('auth.signInDescription')}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {magicLinkSent || verificationSent ? (
-          <div className="text-center space-y-4">
-            <p className="text-sm text-muted-foreground">
-              {magicLinkSent ? t('auth.magicLinkExpiry') : t('auth.verificationHint')}
-            </p>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setMagicLinkSent(false);
-                setVerificationSent(false);
-                setShowMagicLink(false);
-                navigate('/login');
-              }}
-            >
-              {t('auth.backToSignIn')}
+              ? t('auth.signUpDescription')
+              : t('auth.signInDescription')
+      }
+    >
+      {magicLinkSent || verificationSent ? (
+        <>
+          <p className="text-center text-sm text-muted-foreground">
+            {magicLinkSent ? t('auth.magicLinkExpiry') : t('auth.verificationHint')}
+          </p>
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              setMagicLinkSent(false);
+              setVerificationSent(false);
+              setShowMagicLink(false);
+              navigate('/login');
+            }}
+          >
+            {t('auth.backToSignIn')}
+          </Button>
+        </>
+      ) : showMagicLink ? (
+        <>
+          <form onSubmit={handleMagicLink} className="space-y-4">
+            {error && <FormError>{error}</FormError>}
+            <Input
+              type="email"
+              placeholder={t('auth.emailPlaceholder')}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoFocus
+            />
+            {siteKey && (
+              <Turnstile siteKey={siteKey} onToken={setCaptchaToken} resetKey={captchaReset} />
+            )}
+            <Button type="submit" disabled={loading || captchaPending} className="w-full">
+              {loading ? t('auth.sending') : t('auth.sendMagicLink')}
             </Button>
-          </div>
-        ) : showMagicLink ? (
-          <>
-            <form onSubmit={handleMagicLink} className="space-y-4">
-              {error && <FormError>{error}</FormError>}
+          </form>
+          <button
+            type="button"
+            onClick={() => setShowMagicLink(false)}
+            className="relative tap-area w-full cursor-pointer text-center text-sm"
+          >
+            {t('auth.passwordInstead')}
+          </button>
+        </>
+      ) : (
+        <>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {notice && !error && <Alert role="status">{notice}</Alert>}
+            {error && <FormError>{error}</FormError>}
+
+            {signingUp && (
               <Input
-                type="email"
-                placeholder={t('auth.emailPlaceholder')}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
+                type="text"
+                placeholder={t('auth.namePlaceholder')}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
                 autoFocus
               />
-              {siteKey && (
-                <Turnstile siteKey={siteKey} onToken={setCaptchaToken} resetKey={captchaReset} />
-              )}
-              <Button type="submit" disabled={loading || captchaPending} className="w-full">
-                {loading ? t('auth.sending') : t('auth.sendMagicLink')}
-              </Button>
-            </form>
-            <button
-              type="button"
-              onClick={() => setShowMagicLink(false)}
-              className="relative tap-area w-full text-center text-sm text-primary hover:underline"
-            >
-              {t('auth.passwordInstead')}
-            </button>
-          </>
-        ) : (
-          <>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {notice && !error && <Alert role="status">{notice}</Alert>}
-              {error && <FormError>{error}</FormError>}
+            )}
 
-              {signingUp && (
-                <Input
-                  type="text"
-                  placeholder={t('auth.namePlaceholder')}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              )}
+            <Input
+              type="email"
+              placeholder={t('auth.emailPlaceholder')}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoFocus={!signingUp}
+            />
 
-              <Input
-                type="email"
-                placeholder={t('auth.emailPlaceholder')}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoFocus
-              />
+            <Input
+              type="password"
+              placeholder={t('auth.passwordPlaceholder')}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              // The server's rule (auth/password-policy.ts); sign-in takes any length.
+              minLength={signingUp ? MIN_PASSWORD_LENGTH : undefined}
+              maxLength={MAX_PASSWORD_LENGTH}
+              autoComplete={signingUp ? 'new-password' : 'current-password'}
+            />
 
-              <Input
-                type="password"
-                placeholder={t('auth.passwordPlaceholder')}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                // The server's rule (auth/password-policy.ts); sign-in takes any length.
-                minLength={signingUp ? MIN_PASSWORD_LENGTH : undefined}
-                maxLength={MAX_PASSWORD_LENGTH}
-                autoComplete={signingUp ? 'new-password' : 'current-password'}
-              />
-
-              <div className="flex justify-between items-center">
-                {magicLinkEnabled && !signingUp && (
+            {!signingUp && (
+              <div className="flex items-center justify-between gap-4 text-sm">
+                {magicLinkEnabled && (
                   <button
                     type="button"
                     onClick={() => setShowMagicLink(true)}
-                    className="relative tap-area text-sm text-primary hover:underline cursor-pointer"
+                    className="relative tap-area cursor-pointer text-left"
                   >
                     {t('auth.signInWithMagicLink')}
                   </button>
                 )}
-                {!signingUp && (
-                  <Link
-                    to="/forgot-password"
-                    className="relative tap-area text-sm text-primary hover:underline ml-auto"
-                  >
-                    {t('auth.forgotPassword')}
-                  </Link>
-                )}
+                <Link to="/forgot-password" className="relative tap-area ml-auto text-right">
+                  {t('auth.forgotPassword')}
+                </Link>
+              </div>
+            )}
+
+            {siteKey && (
+              <Turnstile siteKey={siteKey} onToken={setCaptchaToken} resetKey={captchaReset} />
+            )}
+
+            <Button type="submit" disabled={loading || captchaPending} className="w-full">
+              {loading
+                ? t('common.loading')
+                : signingUp
+                  ? t('auth.signUp')
+                  : t('auth.signInAction')}
+            </Button>
+          </form>
+
+          {!signingUp && (
+            <PasskeyButton
+              onUse={signIn.passkey}
+              label={t('auth.signInWithPasskey')}
+              disabled={loading}
+            />
+          )}
+
+          {enabledProviders.length > 0 && (
+            <>
+              <div className="flex items-center gap-3 text-muted-foreground text-sm before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+                {t('auth.orContinueWith')}
               </div>
 
-              {siteKey && (
-                <Turnstile siteKey={siteKey} onToken={setCaptchaToken} resetKey={captchaReset} />
-              )}
+              {/* Two in a row, and the last one alone fills its row. */}
+              <div className="flex flex-wrap gap-3 *:min-w-32 *:flex-1">
+                {enabledProviders.map((provider) => (
+                  <Button
+                    key={provider}
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleOAuth(provider)}
+                    disabled={loading}
+                  >
+                    {providerConfig[provider].icon}
+                    {providerConfig[provider].label}
+                  </Button>
+                ))}
+              </div>
+            </>
+          )}
 
-              <Button type="submit" disabled={loading || captchaPending} className="w-full">
-                {loading
-                  ? t('common.loading')
-                  : signingUp
-                    ? t('auth.signUp')
-                    : t('auth.signInAction')}
-              </Button>
-            </form>
-
-            {!signingUp && (
-              <PasskeyButton
-                onUse={signIn.passkey}
-                label={t('auth.signInWithPasskey')}
-                disabled={loading}
-              />
-            )}
-
-            {enabledProviders.length > 0 && (
-              <>
-                <div className="relative">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-border/50" />
-                  </div>
-                  <div className="relative flex justify-center text-sm">
-                    <span className="px-2 bg-transparent text-muted-foreground">
-                      {t('auth.orContinueWith')}
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className={`grid gap-4 ${
-                    enabledProviders.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
-                  }`}
-                >
-                  {enabledProviders.map((provider) => (
-                    <Button
-                      key={provider}
-                      type="button"
-                      variant="outline"
-                      onClick={() => handleOAuth(provider)}
-                      disabled={loading}
-                    >
-                      {providerConfig[provider].icon}
-                      {providerConfig[provider].label}
-                    </Button>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {signUpEnabled && (
-              <p className="text-center text-sm text-muted-foreground">
-                {signingUp ? t('auth.alreadyHaveAccount') : t('auth.dontHaveAccount')}{' '}
-                <button
-                  type="button"
-                  onClick={() => navigate(signingUp ? '/login' : '/signup')}
-                  className="relative tap-area text-primary hover:underline font-medium cursor-pointer"
-                >
-                  {signingUp ? t('auth.signIn') : t('nav.signUp')}
-                </button>
-              </p>
-            )}
-          </>
-        )}
-      </CardContent>
+          {signUpEnabled && (
+            <p className="text-center text-sm text-muted-foreground">
+              {signingUp ? t('auth.alreadyHaveAccount') : t('auth.dontHaveAccount')}{' '}
+              <button
+                type="button"
+                onClick={() => navigate(signingUp ? '/login' : '/signup')}
+                className="relative tap-area font-medium text-foreground cursor-pointer"
+              >
+                {signingUp ? t('auth.signIn') : t('nav.signUp')}
+              </button>
+            </p>
+          )}
+        </>
+      )}
     </AuthCardLayout>
   );
 }

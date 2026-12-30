@@ -7,7 +7,7 @@ import {
 } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
 import { Nav } from '@/components/Nav';
 import { SEO } from '@/components/SEO';
 import FooterSection from '@/components/sections/footer';
@@ -198,6 +198,7 @@ function PackageManagerSwitcher({
 export function DocsPage() {
   const { t } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
+  const { hash } = useLocation();
   const page = slug ? getPage(slug) : undefined;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pm, setPm] = usePackageManager();
@@ -217,6 +218,12 @@ export function DocsPage() {
     }),
     [pm]
   );
+
+  // Opened by its address, this page waits for a setting (App.tsx), so ScrollToTarget looks
+  // for the heading before there is one.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
 
   if (!page) {
     return (

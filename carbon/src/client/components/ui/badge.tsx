@@ -16,6 +16,8 @@ const badgeVariants = cva(
         warning: 'border-current text-warning [a]:hover:bg-accent',
         destructive: 'border-current text-destructive [a]:hover:bg-accent',
         ghost: 'border-transparent hover:bg-accent',
+        // On a panel only: a label there is filled, on the page it is an outline.
+        filled: 'border-transparent bg-(--panel-label) text-foreground',
         link: 'border-transparent text-primary underline-offset-4 hover:underline',
       },
     },

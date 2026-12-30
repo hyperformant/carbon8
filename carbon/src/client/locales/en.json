@@ -34,7 +34,9 @@
     "apiDocs": "API Docs",
     "dashboard": "Dashboard",
     "logIn": "Sign in",
-    "signUp": "Sign up"
+    "signUp": "Sign up",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
   },
   "sidebar": {
     "dashboard": "Dashboard",
@@ -177,7 +179,7 @@
     },
     "mfa": {
       "title": "Two-factor authentication",
-      "description": "Enter the 6-digit code from your authenticator app.",
+      "description": "Enter the code from your authenticator app, or one of your backup codes.",
       "codeLabel": "Authenticator code",
       "codeLength": "Enter the 6-digit code.",
       "backupLabel": "Backup code",
@@ -187,7 +189,6 @@
       "verify": "Verify",
       "verifying": "Verifying...",
       "cancel": "Cancel and sign out",
-      "help": "Open your authenticator app and enter the code shown for this account.",
       "expiredTitle": "Session expired",
       "expiredDescription": "Your sign-in timed out. Sign in again."
     },
@@ -269,7 +270,21 @@
     "quickActions": "Quick actions",
     "members": "Members",
     "docs": "Docs",
-    "userId": "User ID"
+    "userId": "User ID",
+    "sample": {
+      "payment": {
+        "title": "Sunday Bakery's payment failed",
+        "message": "Stripe tries again on Tuesday."
+      },
+      "backup": {
+        "title": "Backup finished",
+        "message": "Nightly backup, 412 MB, stored in your bucket."
+      },
+      "member": {
+        "title": "Joon Park joined Pantrykeep",
+        "message": "Invited by Lena Fischer."
+      }
+    }
   },
   "profile": {
     "title": "Profile",
@@ -787,12 +802,19 @@
         "answer": "The software is MIT licensed, so there is nothing to pay Carbon8. You pay your own cloud bill, which depends on your provider and deploy mode."
       }
     },
+    "performance": {
+      "pair": "Top: {{first}}. Bottom: {{second}}."
+    },
+    "logos": {
+      "label": "AI coding tools"
+    },
     "newsletter": {
       "placeholder": "Enter your email",
       "button": "Get updates",
       "success": "Check your email to confirm your subscription.",
       "errorEmpty": "Please enter your email address",
-      "errorInvalid": "Please enter a valid email address"
+      "errorInvalid": "Please enter a valid email address",
+      "errorFailed": "That did not work. Please try again later."
     },
     "cta": {
       "headline": "Ship the next big thing.",
@@ -815,14 +837,23 @@
       }
     }
   },
+  "pricing": {
+    "title": "Pricing",
+    "seoDescription": "Every price is on this page. Start free, upgrade when you outgrow it, and change or cancel your plan yourself.",
+    "heading": "Every price is on this page.",
+    "subheading": "Start free. Upgrade when you outgrow it. Change or cancel your plan yourself, without talking to anyone.",
+    "popular": "Most popular",
+    "getStarted": "Get started",
+    "choose": "Choose {{name}}",
+    "notIncluded": "Not included:"
+  },
   "home": {
     "hero": {
       "badge": "React · Postgres · Stripe",
       "title": "Your first commit is a feature.",
       "description": "Authentication, billing, and an admin dashboard, wired together and working on the first run. Everything after that is your product.",
       "primaryCta": "Get started",
-      "docsCta": "View docs",
-      "mockup": "Your app preview"
+      "docsCta": "View docs"
     },
     "features": {
       "title": "The parts you'd rather not build twice.",
@@ -846,6 +877,9 @@
     "pricing": {
       "title": "Every price is on this page.",
       "description": "Start free. Upgrade when you outgrow it. Change or cancel your plan yourself, without talking to anyone.",
+      "perMonth": "per month",
+      "billedMonthly": "billed monthly",
+      "free": "free",
       "starter": {
         "name": "Starter",
         "description": "For side projects and early prototypes.",
