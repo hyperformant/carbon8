@@ -45,7 +45,7 @@ export function TopStrip() {
           {t('navigation.skipToContent')}
         </a>
       )}
-      <div ref={strip} className="sticky top-0 z-50">
+      <div ref={strip} data-top-strip className="sticky top-0 z-50">
         <ImpersonationBanner />
         <NotificationBar />
       </div>

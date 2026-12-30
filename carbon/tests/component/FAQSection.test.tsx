@@ -1,29 +1,9 @@
 import { render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
 import '@/lib/i18n';
 import en from '@/locales/en.json';
 import { FAQSection } from '@/components/FAQSection';
-
-// jsdom has no IntersectionObserver; framer-motion's `whileInView` needs one
-// to mount without throwing. A no-op stub is enough for rendering assertions.
-beforeAll(() => {
-  class IntersectionObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-    takeRecords() {
-      return [];
-    }
-  }
-  // @ts-expect-error: minimal test stub, not a spec-complete implementation
-  globalThis.IntersectionObserver = IntersectionObserverStub;
-});
-
-afterEach(() => {
-  // FAQSection uses AccordionItem's `value={faq.question}`: a duplicate
-  // question string across renders would collide, so nothing to clean up
-  // beyond RTL's own auto-cleanup (setup-rtl.ts) between tests.
-});
 
 describe('<FAQSection />', () => {
   it('renders every question in locales/en.json landing.faq, q10 included (I6 regression)', () => {
@@ -48,6 +28,20 @@ describe('<FAQSection />', () => {
 
     const faqKeys = Object.keys(en.landing.faq).filter((k) => k.startsWith('q'));
     expect(screen.getAllByRole('button')).toHaveLength(faqKeys.length);
+  });
+
+  it('opens a question on a click and closes it on the next one', async () => {
+    render(<FAQSection />);
+    const { question, answer } = en.landing.faq.q1;
+    const row = screen.getByRole('button', { name: question });
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(answer)).toBeVisible();
+
+    await userEvent.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('answers what it costs to run and states the license plainly', () => {

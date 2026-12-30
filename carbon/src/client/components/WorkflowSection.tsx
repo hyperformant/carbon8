@@ -8,26 +8,20 @@ import {
   IconFolder as Folder,
   IconFolderOpen as FolderOpen,
   IconWorld as Globe,
+  type TablerIcon as IconComponent,
   IconStack2 as Layers,
   IconServer as Server,
   IconTerminal2 as Terminal,
   IconBolt as Zap,
 } from '@tabler/icons-react';
-import { motion, useInView } from 'framer-motion';
-import { type ReactNode, type Ref, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FloatingLogoMark } from './FloatingLogoMark';
+import { FadeIn } from './FadeIn';
+import { SectionHeading } from './SectionHeading';
+import { Section } from './ui/section';
 
-// Clean command box with prominent copy button
-export function CommandBox({
-  command,
-  description,
-  delay = 0,
-}: {
-  command: string;
-  description?: string;
-  delay?: number;
-}) {
+/** A command in clear glass with a button that copies it. */
+export function CommandBox({ command }: { command: string }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -37,507 +31,256 @@ export function CommandBox({
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.5, delay }}
-      className="group"
-    >
-      {description && <p className="text-sm text-muted-foreground mb-2 ml-1">{description}</p>}
-      <div className="relative flex items-center border border-border rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
-        <div className="flex-1 flex items-center gap-3 px-5 py-4 font-mono text-sm md:text-base">
-          <span className="text-primary font-bold">$</span>
-          <span className="text-foreground">{command}</span>
-        </div>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="flex items-center gap-2 px-5 self-stretch bg-black/[0.03] hover:bg-black/[0.06] dark:bg-white/5 dark:hover:bg-white/10 border-l border-border dark:border-white/10 transition-all cursor-pointer"
-          aria-label="Copy command"
-        >
-          {copied ? (
-            <>
-              <Check className="w-4 h-4 text-primary" />
-              <span className="text-xs text-primary font-medium hidden sm:inline">Copied!</span>
-            </>
-          ) : (
-            <>
-              <Copy className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
-              <span className="text-xs text-muted-foreground group-hover:text-foreground font-medium hidden sm:inline transition-colors">
-                Copy
-              </span>
-            </>
-          )}
-        </button>
+    <div className="glass flex items-center rounded-lg text-left">
+      <div className="flex min-w-0 flex-1 items-center gap-3 px-5 py-4 font-mono text-sm md:text-base">
+        <span className="font-bold text-panel-mark">$</span>
+        <span>{command}</span>
       </div>
-    </motion.div>
-  );
-}
-
-// Step number indicator
-function StepNumber({ number, color }: { number: number; color: 'teal' | 'magenta' }) {
-  return (
-    <div
-      className={`flex items-center justify-center w-12 h-12 rounded-2xl text-2xl font-black ${
-        color === 'teal'
-          ? 'bg-primary/20 text-primary border border-primary/30'
-          : 'bg-secondary-accent/20 text-secondary-accent border border-secondary-accent/30'
-      }`}
-      style={{
-        boxShadow:
-          color === 'teal'
-            ? '0 0 20px oklch(0.82 0.14 192 / 0.25)'
-            : '0 0 20px oklch(0.65 0.26 350 / 0.25)',
-      }}
-    >
-      {number}
+      <button
+        type="button"
+        onClick={handleCopy}
+        className="flex cursor-pointer items-center gap-2 self-stretch rounded-r-lg border-l px-5 font-medium text-muted-foreground text-xs transition-colors hover:bg-accent hover:text-foreground active:border-current"
+        aria-label={copied ? 'Copied!' : 'Copy command'}
+      >
+        {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+        <span className="hidden sm:inline">{copied ? 'Copied!' : 'Copy'}</span>
+      </button>
     </div>
   );
 }
 
-// Card chrome shared by the three step visuals: a blurred glow behind the
-// card, a glowing top edge, a spotlight from above and a particle field.
-// Create and Deploy are teal, Build is magenta.
-const FRAME_TONES = {
-  teal: {
-    glow: 'radial-gradient(ellipse 70% 60% at 50% 60%, rgb(0, 180, 200) 0%, rgb(0, 100, 140) 25%, rgba(0, 130, 160, 0) 65%)',
-    glowOpacity: 0.4,
-    core: 'radial-gradient(ellipse 80% 70% at 50% 55%, rgb(100, 255, 240) 0%, rgba(0, 200, 210, 0) 60%)',
-    coreOpacity: 0.2,
-    edge: 'via-primary/80',
-    spotlight:
-      'radial-gradient(ellipse 80% 60% at 50% 0%, oklch(0.82 0.14 192 / 0.25) 0%, transparent 100%)',
-  },
-  magenta: {
-    glow: 'radial-gradient(ellipse 70% 60% at 50% 60%, rgb(200, 60, 180) 0%, rgb(140, 30, 120) 25%, rgba(160, 40, 140, 0) 65%)',
-    glowOpacity: 0.35,
-    core: 'radial-gradient(ellipse 80% 70% at 50% 55%, rgb(255, 140, 220) 0%, rgba(200, 60, 180, 0) 60%)',
-    coreOpacity: 0.15,
-    edge: 'via-secondary-accent/80',
-    spotlight:
-      'radial-gradient(ellipse 80% 60% at 50% 0%, oklch(0.65 0.26 350 / 0.25) 0%, transparent 100%)',
-  },
-} as const;
-
-function VisualFrame({
-  tone,
-  ref,
-  children,
-}: {
-  tone: keyof typeof FRAME_TONES;
-  ref: Ref<HTMLDivElement>;
-  children: ReactNode;
-}) {
-  const frame = FRAME_TONES[tone];
+/** The three dots of a window's title bar. */
+export function WindowDots() {
   return (
-    <div ref={ref} className="relative h-full">
-      {/* Behind-card glow */}
-      <div className="absolute -inset-[40px] -z-10 pointer-events-none">
-        <div
-          className="absolute inset-0"
-          style={{ background: frame.glow, filter: 'blur(50px)', opacity: frame.glowOpacity }}
-        />
-        <div
-          className="absolute inset-[20%]"
-          style={{ background: frame.core, filter: 'blur(30px)', opacity: frame.coreOpacity }}
-        />
-      </div>
-
-      <div className="relative h-full flex flex-col bg-background dark:bg-black/60 backdrop-blur-xl border border-border dark:border-white/10 rounded-2xl overflow-hidden">
-        {/* Glowing top edge */}
-        <div
-          className={`absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent ${frame.edge} to-transparent`}
-        />
-        {/* Spotlight from above */}
-        <div
-          className="absolute inset-x-0 top-0 h-[250px] pointer-events-none"
-          style={{ background: frame.spotlight }}
-        />
-        {/* Particle dots */}
-        <div className="spotlight-particles absolute inset-0 pointer-events-none opacity-50" />
-        {children}
-      </div>
+    <div className="flex gap-2">
+      {['close', 'minimize', 'maximize'].map((dot) => (
+        <span key={dot} className="size-3 rounded-full bg-foreground/22" />
+      ))}
     </div>
   );
 }
 
-// Create Visual: Project scaffolding animation
+/** A window in clear glass. A child with `mt-auto` stays at the bottom of the tallest one. */
+function GlassWindow({ bar, children }: { bar: ReactNode; children: ReactNode }) {
+  return (
+    <div className="glass flex h-full flex-col rounded-[calc(var(--radius)*1.6)]">
+      <div className="flex items-center gap-2.5 border-b px-4 py-3 text-muted-foreground text-xs [&_svg]:shrink-0">
+        {bar}
+      </div>
+      <div className="flex flex-1 flex-col p-5">{children}</div>
+    </div>
+  );
+}
+
+/** A green dot. The word beside it says the same without the color. */
+function Dot() {
+  return <span className="size-2 shrink-0 rounded-full bg-success" />;
+}
+
+const PROJECT_FILES: { name: string; icon: IconComponent }[] = [
+  { name: 'src/', icon: Folder },
+  { name: 'db/', icon: Folder },
+  { name: 'k8s/', icon: Folder },
+  { name: 'docker-compose.yml', icon: Layers },
+  { name: 'package.json', icon: FileCode },
+];
+
 function CreateVisual() {
-  const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true, margin: '-50px' });
-
-  const structure = [
-    { name: 'my-app/', icon: FolderOpen, level: 0, delay: 0.2 },
-    { name: 'src/', icon: Folder, level: 1, delay: 0.3 },
-    { name: 'db/', icon: Folder, level: 1, delay: 0.4 },
-    { name: 'k8s/', icon: Folder, level: 1, delay: 0.5 },
-    { name: 'docker-compose.yml', icon: Layers, level: 1, delay: 0.6 },
-    { name: 'package.json', icon: FileCode, level: 1, delay: 0.7 },
-  ];
-
   return (
-    <VisualFrame tone="teal" ref={ref}>
-      {/* Terminal header */}
-      <div className="relative flex items-center gap-2 px-4 py-3 border-b border-border dark:border-white/10 bg-black/[0.03] dark:bg-white/5">
-        <div className="flex gap-1.5">
-          <div className="w-3 h-3 rounded-full bg-red-500/70" />
-          <div className="w-3 h-3 rounded-full bg-yellow-500/70" />
-          <div className="w-3 h-3 rounded-full bg-green-500/70" />
-        </div>
-        <span className="text-xs text-muted-foreground ml-2 font-mono">Terminal</span>
+    <GlassWindow
+      bar={
+        <>
+          <WindowDots />
+          <span className="ml-1 font-mono">Terminal</span>
+        </>
+      }
+    >
+      <p className="mb-4 font-mono text-sm">
+        <span className="text-panel-mark">$</span> carbon8 create
+      </p>
+      <ul className="space-y-0.5 font-mono text-muted-foreground text-sm">
+        <li className="flex items-center gap-2">
+          <FolderOpen className="size-4 shrink-0 text-panel-mark" />
+          my-app/
+        </li>
+        {PROJECT_FILES.map(({ name, icon: Icon }) => (
+          <li key={name} className="flex items-center gap-2 pl-4.5">
+            <Icon className="size-4 shrink-0 text-panel-mark" />
+            {name}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto pt-4">
+        <p className="flex items-center gap-2 border-t pt-4 font-medium text-sm text-success">
+          <Dot />
+          Project created successfully
+        </p>
       </div>
+    </GlassWindow>
+  );
+}
 
-      <div className="relative p-5 flex-1 flex flex-col">
-        {/* Command */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={isInView ? { opacity: 1 } : { opacity: 0 }}
-          transition={{ duration: 0.3, delay: 0.1 }}
-          className="font-mono text-sm mb-4 flex items-center gap-2"
-        >
-          <span className="text-primary">$</span>
-          <span className="text-foreground">carbon8 create</span>
-        </motion.div>
+const DEV_SERVICES: { name: string; port: string; icon: IconComponent }[] = [
+  { name: 'Vite', port: '5173', icon: Zap },
+  { name: 'API', port: '3000', icon: Server },
+  { name: 'Postgres', port: '5432', icon: Database },
+  { name: 'Storage', port: '8333', icon: Globe },
+];
 
-        {/* File structure */}
-        <div className="space-y-0.5 font-mono text-sm">
-          {structure.map((item) => (
-            <motion.div
-              key={item.name}
-              initial={{ opacity: 0, x: -20 }}
-              animate={isInView ? { opacity: 1, x: 0 } : { opacity: 0, x: -20 }}
-              transition={{ duration: 0.3, delay: item.delay }}
-              className="flex items-center gap-2"
-              style={{ paddingLeft: `${item.level * 20}px` }}
+function BuildVisual() {
+  return (
+    <GlassWindow
+      bar={
+        <>
+          <Terminal className="size-4 text-panel-mark" />
+          <span className="font-mono">Development Server</span>
+          <span className="ml-auto flex items-center gap-2 text-success">
+            <Activity className="size-3" />
+            Running
+          </span>
+        </>
+      }
+    >
+      <ul className="space-y-3">
+        {DEV_SERVICES.map(({ name, port, icon: Icon }) => (
+          <li
+            key={name}
+            className="flex min-h-12.5 items-center gap-3 rounded-lg bg-muted px-3.5 text-muted-foreground"
+          >
+            <Icon className="size-5 shrink-0 text-panel-mark" />
+            <span className="font-medium text-foreground">{name}</span>
+            <span className="ml-auto flex flex-wrap items-center justify-end gap-x-3">
+              <span className="font-mono text-sm">:{port}</span>
+              <span className="flex items-center gap-1.5 text-success text-xs">
+                <Dot />
+                ready
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto pt-6">
+        <p className="flex items-center justify-center gap-2 border-t pt-3 text-muted-foreground text-sm">
+          <Zap className="size-4 shrink-0 text-panel-mark" />
+          <span>
+            Hot reload active at <span className="font-mono text-panel-mark">localhost:5173</span>
+          </span>
+        </p>
+      </div>
+    </GlassWindow>
+  );
+}
+
+function InfrastructureRow({
+  icon: Icon,
+  name,
+  status,
+}: {
+  icon: IconComponent;
+  name: string;
+  status: string;
+}) {
+  return (
+    <div className="flex w-full max-w-xs items-center gap-2 rounded-lg bg-muted px-3.5 py-3 text-sm">
+      <Icon className="size-5 shrink-0 text-panel-mark" />
+      <span className="font-medium">{name}</span>
+      <span className="ml-auto flex items-center gap-1.5 text-muted-foreground text-xs">
+        <Dot />
+        {status}
+      </span>
+    </div>
+  );
+}
+
+function DeployVisual() {
+  const connection = <div className="h-4 w-px bg-panel-mark/50" />;
+  return (
+    <GlassWindow
+      bar={
+        <>
+          <Cloud className="size-4 text-panel-mark" />
+          <span className="font-mono">Production Infrastructure</span>
+          <span className="ml-auto font-medium text-panel-mark">Kubernetes</span>
+        </>
+      }
+    >
+      <div className="flex flex-col items-center gap-3">
+        <InfrastructureRow icon={Globe} name="Load Balancer" status="Healthy" />
+        {connection}
+        <div className="flex flex-wrap justify-center gap-2">
+          {[1, 2, 3].map((pod) => (
+            <div
+              key={pod}
+              className="flex items-center gap-2 rounded-lg bg-muted p-3 font-mono text-xs"
             >
-              <item.icon
-                className={`w-4 h-4 flex-shrink-0 ${
-                  item.name.endsWith('/') ? 'text-primary' : 'text-secondary-accent'
-                }`}
-              />
-              <span className="text-foreground/80">{item.name}</span>
-            </motion.div>
+              <Server className="size-4 text-panel-mark" />
+              pod-{pod}
+              <Dot />
+            </div>
           ))}
         </div>
-
-        {/* Bottom-pins the success line when the card is stretched to the
-              shared row height (lg subgrid). Collapses to nothing when the
-              card is its natural height (mobile). */}
-        <div className="flex-1" />
-
-        {/* Success */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-          transition={{ duration: 0.4, delay: 0.9 }}
-          className="mt-4 pt-4 border-t border-border dark:border-white/10 flex items-center gap-2"
-        >
-          <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-          <span className="text-green-600 dark:text-green-400 text-sm font-medium">
-            Project created successfully
-          </span>
-        </motion.div>
+        {connection}
+        <InfrastructureRow icon={Database} name="PostgreSQL HA" status="Primary" />
       </div>
-    </VisualFrame>
-  );
-}
-
-// Build Visual: Dev environment running
-function BuildVisual() {
-  const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true, margin: '-50px' });
-
-  const services = [
-    { name: 'Vite', port: '5173', status: 'ready', icon: Zap, color: 'text-secondary-accent' },
-    { name: 'API', port: '3000', status: 'ready', icon: Server, color: 'text-primary' },
-    { name: 'Postgres', port: '5432', status: 'ready', icon: Database, color: 'text-green-400' },
-    { name: 'Storage', port: '8333', status: 'ready', icon: Globe, color: 'text-blue-400' },
-  ];
-
-  return (
-    <VisualFrame tone="magenta" ref={ref}>
-      {/* Header */}
-      <div className="relative flex items-center justify-between px-4 py-3 border-b border-border dark:border-white/10 bg-black/[0.03] dark:bg-white/5">
-        <div className="flex items-center gap-2">
-          <Terminal className="w-4 h-4 text-secondary-accent" />
-          <span className="text-xs text-muted-foreground font-mono">Development Server</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <Activity className="w-3 h-3 text-green-600 dark:text-green-400 animate-pulse" />
-          <span className="text-xs text-green-600 dark:text-green-400">Running</span>
-        </div>
-      </div>
-
-      <div className="relative p-5 space-y-3 flex-1 flex flex-col">
-        {services.map((service, index) => (
-          <motion.div
-            key={service.name}
-            initial={{ opacity: 0, x: -20 }}
-            animate={isInView ? { opacity: 1, x: 0 } : { opacity: 0, x: -20 }}
-            transition={{ duration: 0.4, delay: 0.2 + index * 0.15 }}
-            className="flex items-center justify-between p-3 bg-black/[0.03] dark:bg-white/5 rounded-xl border border-border/50 dark:border-white/5"
-          >
-            <div className="flex items-center gap-3">
-              <service.icon className={`w-5 h-5 ${service.color}`} />
-              <span className="text-foreground font-medium">{service.name}</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-muted-foreground font-mono text-sm">:{service.port}</span>
-              <div className="flex items-center gap-1.5">
-                <div className="w-2 h-2 rounded-full bg-green-500" />
-                <span className="text-xs text-green-600 dark:text-green-400">{service.status}</span>
-              </div>
-            </div>
-          </motion.div>
-        ))}
-
-        {/* Bottom-pins the footer when the card is stretched to the shared
-              row height (lg subgrid); no-op at natural height (mobile). */}
-        <div className="flex-1" />
-
-        {/* Hot reload indicator */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={isInView ? { opacity: 1 } : { opacity: 0 }}
-          transition={{ duration: 0.4, delay: 0.9 }}
-          className="pt-3 border-t border-border dark:border-white/10 flex items-center justify-center gap-2 text-sm text-muted-foreground"
-        >
-          <Zap className="w-4 h-4 text-secondary-accent" />
+      <div className="mt-auto pt-6">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-4 text-muted-foreground text-xs">
           <span>
-            Hot reload active at <span className="text-primary font-mono">localhost:5173</span>
+            Autoscaling: <span className="text-panel-mark">Active</span>
           </span>
-        </motion.div>
-      </div>
-    </VisualFrame>
-  );
-}
-
-// Deploy Visual: Production infrastructure
-function DeployVisual() {
-  const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true, margin: '-50px' });
-
-  return (
-    <VisualFrame tone="teal" ref={ref}>
-      {/* Header */}
-      <div className="relative flex items-center justify-between px-4 py-3 border-b border-border dark:border-white/10 bg-black/[0.03] dark:bg-white/5">
-        <div className="flex items-center gap-2">
-          <Cloud className="w-4 h-4 text-primary" />
-          <span className="text-xs text-muted-foreground font-mono">Production Infrastructure</span>
-        </div>
-        <span className="text-xs text-primary font-medium">Kubernetes</span>
-      </div>
-
-      <div className="relative p-5 flex-1 flex flex-col">
-        {/* Infrastructure diagram */}
-        <div className="flex flex-col items-center gap-3">
-          {/* Load Balancer */}
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: -20 }}
-            transition={{ duration: 0.4, delay: 0.2 }}
-            className="w-full max-w-xs p-3 bg-gradient-to-r from-primary/20 to-primary/10 border border-primary/30 rounded-xl flex items-center justify-between"
-          >
-            <div className="flex items-center gap-2">
-              <Globe className="w-5 h-5 text-primary" />
-              <span className="font-medium text-sm">Load Balancer</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-green-500" />
-              <span className="text-xs text-foreground/70">Healthy</span>
-            </div>
-          </motion.div>
-
-          {/* Connection line */}
-          <motion.div
-            initial={{ scaleY: 0 }}
-            animate={isInView ? { scaleY: 1 } : { scaleY: 0 }}
-            transition={{ duration: 0.2, delay: 0.4 }}
-            className="w-px h-4 bg-gradient-to-b from-primary/50 to-secondary-accent/50 origin-top"
-          />
-
-          {/* App Pods */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={isInView ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.9 }}
-            transition={{ duration: 0.4, delay: 0.5 }}
-            className="flex flex-wrap justify-center gap-2"
-          >
-            {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="p-2.5 bg-black/[0.03] dark:bg-white/5 border border-border/50 dark:border-white/10 rounded-lg flex items-center gap-2"
-              >
-                <Server className="w-4 h-4 text-secondary-accent" />
-                <span className="text-xs font-mono">pod-{i}</span>
-                <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
-              </div>
-            ))}
-          </motion.div>
-
-          {/* Connection line */}
-          <motion.div
-            initial={{ scaleY: 0 }}
-            animate={isInView ? { scaleY: 1 } : { scaleY: 0 }}
-            transition={{ duration: 0.2, delay: 0.7 }}
-            className="w-px h-4 bg-gradient-to-b from-secondary-accent/50 to-primary/50 origin-top"
-          />
-
-          {/* Database */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
-            transition={{ duration: 0.4, delay: 0.8 }}
-            className="w-full max-w-xs p-3 bg-gradient-to-r from-secondary-accent/20 to-secondary-accent/10 border border-secondary-accent/30 rounded-xl flex items-center justify-between"
-          >
-            <div className="flex items-center gap-2">
-              <Database className="w-5 h-5 text-secondary-accent" />
-              <span className="font-medium text-sm">PostgreSQL HA</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-green-500" />
-              <span className="text-xs text-foreground/70">Primary</span>
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Bottom-pins the status bar when the card is stretched to the
-              shared row height (lg subgrid); no-op at natural height (mobile). */}
-        <div className="flex-1" />
-
-        {/* Status bar */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={isInView ? { opacity: 1 } : { opacity: 0 }}
-          transition={{ duration: 0.4, delay: 1.0 }}
-          className="mt-4 pt-4 border-t border-border dark:border-white/10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs"
-        >
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="text-muted-foreground">
-              Autoscaling: <span className="text-primary">Active</span>
-            </span>
-            <span className="text-muted-foreground">
-              High availability: <span className="text-primary">Ready</span>
-            </span>
-          </div>
-          <span className="text-foreground/70 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+          <span>
+            High availability: <span className="text-panel-mark">Ready</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Dot />
             All systems operational
           </span>
-        </motion.div>
+        </div>
       </div>
-    </VisualFrame>
+    </GlassWindow>
   );
 }
 
-// Workflow step column
-function WorkflowStep({
-  step,
-  title,
-  subtitle,
-  command,
-  visual,
-  color,
-}: {
-  step: number;
-  title: string;
-  subtitle: string;
-  command: string;
-  visual: React.ReactNode;
-  color: 'teal' | 'magenta';
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true, margin: '-100px' });
-  const delay = (step - 1) * 0.12;
-
-  return (
-    <div ref={ref} className="grid gap-6 lg:row-span-4 lg:grid-rows-subgrid">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
-        transition={{ duration: 0.5, delay }}
-        className="flex items-center gap-4"
-      >
-        <StepNumber number={step} color={color} />
-        <h2
-          className={`text-3xl md:text-4xl font-black tracking-tight ${
-            color === 'teal' ? 'text-primary' : 'text-secondary-accent'
-          }`}
-        >
-          {title}
-        </h2>
-      </motion.div>
-
-      <motion.p
-        initial={{ opacity: 0 }}
-        animate={isInView ? { opacity: 1 } : { opacity: 0 }}
-        transition={{ duration: 0.5, delay: delay + 0.1 }}
-        className="text-base text-muted-foreground"
-      >
-        {subtitle}
-      </motion.p>
-
-      <CommandBox command={command} delay={delay + 0.2} />
-
-      <div className="w-full">{visual}</div>
-    </div>
-  );
-}
+const STEPS = [
+  { key: 'create', command: 'carbon8 create', Visual: CreateVisual },
+  { key: 'develop', command: 'carbon8 up', Visual: BuildVisual },
+  { key: 'deploy', command: 'carbon8 deploy', Visual: DeployVisual },
+] as const;
 
 export function WorkflowSection() {
   const { t } = useTranslation();
   return (
-    <section className="relative py-24 md:py-36 overflow-hidden">
-      <div className="mx-auto max-w-7xl px-6">
-        {/* Section header */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
-          className="text-center mb-10"
-        >
-          <FloatingLogoMark />
-          <h2 className="text-3xl md:text-5xl font-black tracking-tight mb-4">
-            {t('landing.workflow.headline')}
-          </h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+    <Section id="workflow" tone="deep" className="py-23 md:py-34.5">
+      <div className="mx-auto max-w-7xl">
+        <FadeIn className="mb-10">
+          <SectionHeading mark="teal" title={t('landing.workflow.headline')}>
             {t('landing.workflow.subheading')}
-          </p>
-        </motion.div>
+          </SectionHeading>
+        </FadeIn>
 
-        {/* Steps: 3 columns on desktop (subgrid rows keep title/copy/command/visual
-            aligned across columns), stacked on mobile */}
-        <div className="grid gap-14 lg:grid-cols-3 lg:gap-x-8 lg:gap-y-6">
-          <WorkflowStep
-            step={1}
-            title={t('landing.workflow.create.label')}
-            subtitle={t('landing.workflow.create.description')}
-            command="carbon8 create"
-            visual={<CreateVisual />}
-            color="teal"
-          />
-
-          <WorkflowStep
-            step={2}
-            title={t('landing.workflow.develop.label')}
-            subtitle={t('landing.workflow.develop.description')}
-            command="carbon8 up"
-            visual={<BuildVisual />}
-            color="magenta"
-          />
-
-          <WorkflowStep
-            step={3}
-            title={t('landing.workflow.deploy.label')}
-            subtitle={t('landing.workflow.deploy.description')}
-            command="carbon8 deploy"
-            visual={<DeployVisual />}
-            color="teal"
-          />
+        {/* The four parts of a step are rows of the outer grid, so they line up across the
+            three columns. */}
+        <div className="mx-auto grid max-w-2xl grid-cols-1 gap-14 xl:max-w-none xl:grid-cols-3 xl:gap-x-8 xl:gap-y-6">
+          {STEPS.map(({ key, command, Visual }, i) => (
+            <FadeIn
+              key={key}
+              delay={i * 120}
+              className="grid grid-cols-1 gap-6 xl:row-span-4 xl:grid-rows-subgrid"
+            >
+              <div className="flex items-center gap-4">
+                <span className="flex size-10 items-center justify-center rounded-[calc(var(--radius)*1.2)] bg-button font-semibold text-button-foreground text-xl">
+                  {i + 1}
+                </span>
+                <h3 className="text-3xl tracking-[-0.035em]">
+                  {t(`landing.workflow.${key}.label`)}
+                </h3>
+              </div>
+              <p className="text-muted-foreground">{t(`landing.workflow.${key}.description`)}</p>
+              <CommandBox command={command} />
+              <Visual />
+            </FadeIn>
+          ))}
         </div>
       </div>
-    </section>
+    </Section>
   );
 }

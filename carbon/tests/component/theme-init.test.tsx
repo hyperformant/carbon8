@@ -110,8 +110,8 @@ describe('theme-init.js', () => {
     expect(document.head.hasAttribute('data-app')).toBe(app);
   });
 
-  it('App.tsx takes the mark off before the next page is painted', () => {
-    expect(client('App.tsx')).toMatch(
+  it('ScrollToTarget takes the mark off before the next page is painted', () => {
+    expect(client('components/ScrollToTarget.tsx')).toMatch(
       /useLayoutEffect\(\(\) => \{\s*if \(key !== opened\) document\.head\.removeAttribute\('data-app'\);\s*\}, \[key, opened\]\);/
     );
   });

@@ -93,7 +93,7 @@ function paint(value: string, vars: Vars, under?: string): string {
   const [, own, otherwise] = /^var\((--[a-z0-9-]+), (.+)\)$/.exec(value) ?? [];
   if (own) return paint(vars[own] ?? otherwise, vars, under);
   const known = value.replace(
-    /var\((--[a-z0-9-]+)(?:, ([^()]+))?\)/g,
+    new RegExp(`var\\((--[a-z0-9-]+)(?:, ((?:[^()]|${BRACKETS})+))?\\)`, 'g'),
     (_, name, fallback) => vars[name] ?? fallback
   );
   if (known !== value) return paint(known, vars, under);
@@ -157,7 +157,11 @@ function declarations(css: string): Vars {
 
 /** The variables one rule of index.css sets. */
 function rule(selectors: string): Vars {
-  const start = indexCss.indexOf(`\n${selectors} {`);
+  // `.app-window`, the picture of the app, takes the same values and is named before the page.
+  const start = Math.max(
+    indexCss.indexOf(`\n${selectors} {`),
+    indexCss.indexOf(`.app-window, ${selectors} {`)
+  );
   if (start < 0) throw new Error(`index.css has no rule for ${selectors}`);
   return declarations(indexCss.slice(start, indexCss.indexOf('\n}', start)));
 }
@@ -205,7 +209,7 @@ const NAMES = rule('@theme inline');
 const PANELS: [string, ('light' | 'dark')[], Vars][] = [
   ['panel-brand', ['light', 'dark'], { ...rule('.panel-brand'), ...OWNER }],
   ['panel-accent', ['light', 'dark'], { ...rule('.panel-accent'), ...OWNER }],
-  ['panel-pale', ['light', 'dark'], neutral.light],
+  ['panel-pale', ['light', 'dark'], { ...neutral.light, ...rule('.panel-pale') }],
   ['panel-contrast (white)', ['dark'], { ...neutral.light, ...rule('.dark .panel-contrast') }],
   ['panel-contrast (near-black)', ['light'], neutral.dark],
   ['panel-deep', ['light', 'dark'], { ...neutral.dark, ...rule('.panel-deep') }],
@@ -215,6 +219,16 @@ const BAR = rule('@utility filled-bar');
 const EVERY_PANEL = rule(
   '.panel-brand, .panel-accent, .panel-contrast, .panel-pale, .panel-deep'
 );
+
+/** Contrast at the worse end of a panel, on the panel itself or on a sheet that lies on it. */
+function leastOn(vars: Vars, name: string, sheet = 'transparent'): number {
+  return Math.min(
+    ...['--panel-from', '--panel-to'].map((end) => {
+      const surface = paint(sheet, vars, paint(vars[end], vars));
+      return contrast(paint(vars[name], vars, surface), surface);
+    })
+  );
+}
 
 /** What a text or a mark can lie on. A page to read has see-through cards, so there a card is the page. */
 function surfaces(vars: Vars): Record<string, string> {
@@ -282,11 +296,11 @@ describe('THEME_DEFAULTS are what index.css paints', () => {
     expect(paint(NAMES['--color-card-line'], vars, card) === card).toBe(line === 'no line and');
   });
 
-  it.each(PANELS)('%s: a field and a card on it are clear, and the card has a line', (_name, themes, own) => {
+  it.each(PANELS)('%s: on it a field is glass, and a card is clear with a line', (_name, themes, own) => {
     for (const theme of themes) {
       const vars = { ...page({})[`${theme} app`], ...EVERY_PANEL, ...own };
       const panel = paint(vars['--panel-from'], vars);
-      expect(paint(NAMES['--color-field'], vars, panel)).toBe(panel);
+      expect(paint(NAMES['--color-field'], vars, panel)).toBe(paint(vars['--glass'], vars, panel));
       expect(paint(NAMES['--color-card'], vars, panel)).toBe(panel);
       expect(paint(NAMES['--color-card-line'], vars, panel)).not.toBe(panel);
     }
@@ -434,14 +448,7 @@ describe('every color the picker offers can be read', () => {
       themes.flatMap((theme) => {
         const vars = { ...saved[theme], ...EVERY_PANEL, ...own };
         const get = (name: string) => paint(vars[name], vars);
-        /** At the worse end of the panel, on the panel itself or on a sheet that lies on it. */
-        const least = (name: string, sheet = 'transparent') =>
-          Math.min(
-            ...['--panel-from', '--panel-to'].map((end) => {
-              const surface = paint(sheet, vars, get(end));
-              return contrast(paint(vars[name], vars, surface), surface);
-            })
-          );
+        const least = (name: string, sheet?: string) => leastOn(vars, name, sheet);
         const { '--accent': hover, '--glass': glass } = vars;
         return (
           [
@@ -450,6 +457,8 @@ describe('every color the picker offers can be read', () => {
             ['text on glass', least('--foreground', glass), 4.5],
             ['second text', least('--muted-foreground'), 4.5],
             ['second text on glass', least('--muted-foreground', glass), 4.5],
+            ['what a plan leaves out', least('--panel-faint'), 4.5],
+            ['text on a label', least('--foreground', vars['--panel-label']), 4.5],
             ['icons', least('--panel-mark'), 3],
             ['icons on glass', least('--panel-mark', glass), 3],
             ['field line', least('--input'), 3],
@@ -467,13 +476,89 @@ describe('every color the picker offers can be read', () => {
   });
 });
 
+describe('what only the marketing and sign-in pages put on a panel', () => {
+  const DEEP = PANELS.find(([name]) => name === 'panel-deep')?.[2];
+
+  it.each([
+    // Icons of the features.
+    ['--secondary-accent', 'transparent', 3],
+    // Small words in a terminal, on the panel and on its glass.
+    ['--panel-mark', 'transparent', 4.5],
+    ['--panel-mark', 'var(--glass)', 4.5],
+    ['--success', 'transparent', 4.5],
+    ['--success', 'var(--glass)', 4.5],
+  ])('panel-deep: %s on %s', (name, sheet, need) => {
+    const faults = PAGES.flatMap((saved) =>
+      (['light', 'dark'] as const).flatMap((theme) => {
+        const reached = leastOn({ ...saved[theme], ...EVERY_PANEL, ...DEEP }, name, sheet);
+        return reached < need ? [`${saved.color}, ${theme}: ${reached.toFixed(2)}`] : [];
+      })
+    );
+    expect(faults).toEqual([]);
+  });
+
+  it('an error in its pale box', () => {
+    const selector = `\n:is(.panel-brand, .panel-accent, .panel-contrast, .panel-pale, .panel-deep)
+  [data-slot="alert"][data-variant="destructive"] {`;
+    const [, css = ''] = indexCss.split(selector);
+    const own = declarations(css.split('\n}')[0]);
+    const box = /\n {2}background: ([^;]+);/.exec(css)?.[1] as string;
+    const faults = PAGES.flatMap((saved) =>
+      (['light', 'dark'] as const).flatMap((theme) => {
+        const vars = { ...saved[theme], ...own };
+        const reached = contrast(paint(vars['--foreground'], vars), paint(box, vars));
+        return reached < 4.5 ? [`${saved.color}, ${theme}: ${reached.toFixed(2)}`] : [];
+      })
+    );
+    expect(faults).toEqual([]);
+  });
+});
+
+// The dashboard on the public pages lies on a panel, which changes about 40 variables.
+describe('the picture of the app on a public page takes every value back', () => {
+  /** How much a selector weighs: its classes with :root and :has(), then its elements. */
+  const weight = (selector: string) => {
+    const counted = selector.replace(/:where\([^)]*\)/g, '').replace(/:has\(\[data-app\]\)/, '.app');
+    return [counted.match(/\.|:root/g)?.length ?? 0, counted.match(/(^| )html/g)?.length ?? 0];
+  };
+
+  it('in index.css, where every rule for the page names it too', () => {
+    const rules = [...indexCss.matchAll(/^([^\s@/*][^{}\n]*) \{\n([^{}]*)\}/gm)]
+      .filter(([, , body]) => Object.keys(declarations(body)).length > 0)
+      .map(([, selectors]) => selectors.split(', '))
+      .filter((selectors) => selectors.some((name) => /^(:root|\.dark|html\S*data-app\]\))$/.test(name)));
+    expect(rules).toHaveLength(4);
+    for (const [picture, page, ...more] of rules) {
+      expect(picture).toMatch(/(^| )\.app-window$/);
+      expect(more).toEqual([]);
+      // With another weight the light theme's value could win in the dark one.
+      expect(weight(picture), picture).toEqual(weight(page));
+    }
+  });
+
+  it('and in the colors an owner saves', () => {
+    const css = themeCss({ ...everywhere('#1e3a8a'), radius: '16px' });
+    const selectors = [...css.matchAll(/(?:^|\})\s*([^{}]+)\{/g)].map(([, found]) => found.split(','));
+    expect(selectors.map(([, page]) => page)).toEqual(['html:root', 'html.dark']);
+    for (const [picture, page] of selectors) {
+      expect(picture).toMatch(/ \.app-window$/);
+      expect(weight(picture), picture).toEqual(weight(page));
+    }
+  });
+});
+
+it('sign-in keeps the plain white page, whatever color the app pages have', () => {
+  const signIn = rule('html:not(.dark):has([data-app="sign-in"])');
+  expect(signIn).toEqual({ '--background': rule(':root')['--background'] });
+});
+
 describe('themeCss: what it writes', () => {
   it('writes a color for both themes, as picked where it already reads', () => {
     // Orange reads on a dark card, not on white, where it gets darker and stays orange.
     expect(themeCss({ destructive: '#fb923c' })).toBe(
-      'html:root{--destructive:#9d5100;--destructive-foreground:#ffffff;' +
+      'html .app-window,html:root{--destructive:#9d5100;--destructive-foreground:#ffffff;--destructive-on-pale:#9d5100;' +
         '--destructive-fill:#fb923c;--destructive-fill-foreground:#1b0b02;}\n' +
-        'html.dark{--destructive:#fb923c;--destructive-foreground:#1b0b02;}\n'
+        'html:where(.dark) .app-window,html.dark{--destructive:#fb923c;--destructive-foreground:#1b0b02;}\n'
     );
   });
 
@@ -529,6 +614,15 @@ describe('themeCss: what it writes', () => {
     }
   });
 
+  it('gives the icons on the deep panel the hue of the picked Accent', () => {
+    for (const color of ['#7c3aed', '#ea580c', '#0f766e']) {
+      const { light, dark } = page({ accent: color });
+      expect(dark['--secondary-accent-on-dark']).toBe(light['--secondary-accent-on-dark']);
+      const apart = Math.abs(toLch(light['--secondary-accent-on-dark'])[2] - toLch(color)[2]) % 360;
+      expect(Math.min(apart, 360 - apart), color).toBeLessThan(12);
+    }
+  });
+
   it('makes the neutral panels, the gray page and the gray cards a pure gray for a gray Primary', () => {
     const { light, 'light app': lightApp, 'dark app': darkApp } = page({ primary: '#737373' });
     expect(paint(lightApp['--background'], lightApp)).toMatch(/^#(..)\1\1$/);
@@ -560,7 +654,7 @@ describe('themeCss: what it writes', () => {
   });
 
   it('writes a radius once, for both themes', () => {
-    expect(themeCss({ radius: '16px' })).toBe('html:root{--radius:16px;}\n');
+    expect(themeCss({ radius: '16px' })).toBe('html .app-window,html:root{--radius:16px;}\n');
   });
 
   it('writes nothing for an empty theme, a default, or a setting that is not CSS', () => {

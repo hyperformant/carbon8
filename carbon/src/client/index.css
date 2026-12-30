@@ -8,7 +8,6 @@
 @plugin "@tailwindcss/typography";
 @import "tw-animate-css";
 @import "./shadcn-tailwind.css";
-@import "./launch-ui.css";
 
 /* Every size follows this one: 18px, or more where a person set larger text in the browser. */
 html {
@@ -21,10 +20,10 @@ html {
   /* The side of a phone on its side where the camera is: index.html lets the page use
      the whole screen. What is at the bottom adds env(safe-area-inset-bottom) itself. */
   --safe-x: max(env(safe-area-inset-left), env(safe-area-inset-right));
-  /* Guard against horizontal overflow from full-bleed decorative glows/orbs.
-     `clip` (not `hidden`) avoids creating a scroll container, so sticky/fixed
-     positioning and 100vh keep working. Body uses `clip` too: `hidden` there
-     forces overflow-y to `auto`, adding a second vertical scrollbar. */
+  /* Guard against horizontal overflow. `clip` (not `hidden`) avoids creating a
+     scroll container, so sticky/fixed positioning and 100vh keep working. Body
+     uses `clip` too: `hidden` there forces overflow-y to `auto`, adding a second
+     vertical scrollbar. */
   overflow-x: clip;
 }
 
@@ -35,6 +34,13 @@ body {
    * vertical scroll container on top of <html> (→ two scrollbars). */
   overflow-x: clip;
   padding-inline: var(--safe-x);
+}
+
+/* The bars at the top lie in that scroll padding, so the browser takes their buttons for hidden.
+   Counted as this much lower they are not, and the page does not jump up when the keyboard
+   reaches one. */
+[data-top-strip] :is(a, button) {
+  scroll-margin-block: calc(-5rem - var(--top-strip-h)) calc(5rem + var(--top-strip-h));
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -48,6 +54,9 @@ body {
    src/shared/theme.ts then writes the same variables over these. */
 /* Typography: Noto Sans (body + display), JetBrains Mono (code/data) */
 
+/* `.app-window` is the picture of the app on a public page (DashboardPreview). It lies on a
+   panel, so every rule that sets the page's own values names it too, with the same weight. */
+.app-window,
 :root {
   /* ============================================
      CUSTOMIZE YOUR BRAND - Edit these values
@@ -59,6 +68,7 @@ body {
   --button-foreground: #041012;
   --button-hover: var(--panel-brand-to);
   --button-line: var(--panel-brand-line);    /* Only on a color close to the page's */
+  --button-outline: var(--border-strong);    /* Buttons without a fill. Stronger on a panel */
   --secondary-accent: #ad1276;               /* Second brand color: small marks, chart lines */
   --secondary-accent-foreground: #fff;
   --destructive: oklch(0.55 0.21 30);
@@ -91,9 +101,12 @@ body {
   --panel-accent-text: oklch(0.17 0.05 352);
   --panel-accent-muted: oklch(0.27 0.072 352);
   --panel-accent-mark: oklch(0.4 0.12 352);
-  /* Primary on the panels that are dark in both themes. */
+  /* Primary and Accent (icons only) on the panels that are dark in both themes, and
+     Destructive in the pale box of an error on a panel. */
   --primary-on-dark: oklch(0.82 0.14 192);
   --primary-on-dark-foreground: #041012;
+  --secondary-accent-on-dark: #f237b1;
+  --destructive-on-pale: oklch(0.55 0.21 30);
 
   /* ============================================
      SURFACES AND LINES - Rarely need customization
@@ -125,6 +138,7 @@ body {
 
   /* Clear glass (.glass) is only the line here. A panel makes it a light sheet. */
   --glass: transparent;
+  --glass-line: var(--border);
   --glass-top: var(--border);
   --glass-edge: var(--border);
   --panel-mark: var(--primary);
@@ -147,6 +161,7 @@ body {
   --sidebar-ring: var(--ring);
 }
 
+:where(.dark) .app-window,
 .dark {
   --primary: oklch(0.82 0.14 192);
   --primary-foreground: #041012;
@@ -183,6 +198,9 @@ body {
 html:has([data-app]) {
   font-size: 100%;
   scroll-padding-top: 0;
+}
+html .app-window,
+html:has([data-app]) {
   --page: oklch(0.9453 calc(0.0053 * var(--tint, 1)) var(--hue, 197));
   --background: var(--page);
   --card: #fff;
@@ -214,6 +232,7 @@ html:has([data-bottom-bar]) {
   --bottom-bar-h: 5.125rem;
 }
 
+html.dark .app-window,
 html.dark:has([data-app]) {
   --page: #000;
   --card: oklch(0.2777 calc(0.0114 * var(--tint, 1)) var(--hue, 206));
@@ -221,6 +240,11 @@ html.dark:has([data-app]) {
   --muted-foreground: #b4c0c2;
   --border: oklch(0.936 calc(0.045 * var(--tint, 1)) var(--hue, 196) / 0.24);
   --input: oklch(0.936 calc(0.045 * var(--tint, 1)) var(--hue, 196) / 0.5);
+}
+
+/* Sign-in is one panel on a white page. */
+html:not(.dark):has([data-app="sign-in"]) {
+  --background: #fff;
 }
 
 @theme inline {
@@ -244,6 +268,7 @@ html.dark:has([data-app]) {
   --color-button-foreground: var(--button-foreground);
   --color-button-hover: var(--button-hover);
   --color-button-line: var(--button-line);
+  --color-button-outline: var(--button-outline);
   --color-secondary-accent: var(--secondary-accent);
   --color-secondary-accent-foreground: var(--secondary-accent-foreground);
   --color-secondary: var(--secondary);
@@ -271,6 +296,7 @@ html.dark:has([data-app]) {
   --color-field: var(--field, transparent);
   --color-ring: var(--ring);
   --color-panel-mark: var(--panel-mark);
+  --color-panel-faint: var(--panel-faint);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -294,6 +320,9 @@ html.dark:has([data-app]) {
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.8);
+
+  /* The widest content on a marketing page: 1280px at their 18px text. */
+  --container-page: 71rem;
 }
 
 @layer base {
@@ -342,13 +371,13 @@ html:root body {
 /* ============================================
    PANELS
    A panel class gives an element a flat color, and gives everything on it the
-   text, line, focus ring, button and chart color that reads there. So a label,
-   field or button on a panel needs no classes of its own.
+   text, line, focus ring, button and chart color that reads there. So a field, button
+   or error on a panel needs no classes of its own. A label is `<Badge variant="filled">`.
      panel-brand, panel-accent   the owner's two colors
      panel-contrast              white in the dark theme, near-black in the light
      panel-pale, panel-deep      marketing pages only
-   `text-panel-mark` is a third color for icons and for text from 24px up. It is
-   too weak for small text, which is why --primary is the text color here.
+   `text-panel-mark` is a third color for icons and for text from 24px up. It is too
+   weak for small text except on panel-deep, which is why --primary is the text color here.
    Outside every layer, so a panel also wins over the fill of a Card.
    ============================================ */
 .panel-brand,
@@ -372,14 +401,20 @@ html:root body {
   --info: var(--foreground);
   --button-hover: color-mix(in oklab, var(--button) 92%, var(--button-foreground));
   --button-line: transparent;
+  --button-outline: color-mix(in oklab, var(--foreground) 45%, transparent);
   --panel-line: transparent;
+  /* What a plan leaves out. Still readable, contrast 4.5. */
+  --panel-faint: var(--muted-foreground);
+  /* The fill of a label. An owner's color can need another one to read there. */
+  --panel-label-default: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --panel-label: var(--panel-label-default);
   --accent: color-mix(in oklab, var(--foreground) 8%, transparent);
   --accent-foreground: var(--foreground);
   --border: color-mix(in oklab, var(--foreground) 22%, transparent);
   --border-strong: color-mix(in oklab, var(--foreground) 28%, transparent);
   --input: color-mix(in oklab, var(--foreground) 65%, transparent);
-  /* What lies on it is clear, with a line: a field, a card, a notice. */
-  --field: transparent;
+  /* On it a field is glass. A card or a notice is clear, with a line. */
+  --field: var(--glass);
   --card: transparent;
   --card-line: var(--border);
   --ring: var(--foreground);
@@ -391,10 +426,13 @@ html:root body {
   /* Glass is white, and less of it under light text: 34% on teal and pink, 9% on a
      dark panel. `l` is the lightness of the panel's text. --muted is a box in it. */
   --glass: oklch(from var(--foreground) 1 0 0 / calc(0.393 - 0.3125 * l));
+  --glass-line: color-mix(in oklab, var(--foreground) 15%, transparent);
   --glass-top: oklch(from var(--foreground) 1 0 0 / calc(0.854 - 0.6125 * l));
   --glass-edge: oklch(from var(--foreground) 1 0 0 / calc(0.318 - 0.225 * l));
   --muted: oklch(from var(--foreground) 1 0 0 / calc(0.276 - 0.2125 * l));
 
+  /* What the browser paints itself, such as a field it filled in: light, with dark text. */
+  color-scheme: light;
   border-color: var(--panel-line);
   background: linear-gradient(168deg in oklab, var(--panel-from), var(--panel-to)) border-box;
   color: var(--foreground);
@@ -407,7 +445,8 @@ html:root body {
   --panel-line: var(--panel-brand-line);
   --foreground: var(--panel-brand-text);
   --muted-foreground: var(--panel-brand-muted);
-  --button: var(--panel-brand-button, #0a0d0e);
+  --panel-label: var(--panel-brand-label, var(--panel-label-default));
+  --button: var(--panel-brand-button, var(--foreground));
   --button-foreground: var(--panel-brand-button-foreground, #f3f6f6);
 }
 
@@ -418,7 +457,8 @@ html:root body {
   --panel-line: var(--panel-accent-line);
   --foreground: var(--panel-accent-text);
   --muted-foreground: var(--panel-accent-muted);
-  --button: var(--panel-accent-button, #0a0d0e);
+  --panel-label: var(--panel-accent-label, var(--panel-label-default));
+  --button: var(--panel-accent-button, var(--foreground));
   --button-foreground: var(--panel-accent-button-foreground, #f3f6f6);
 }
 
@@ -450,6 +490,12 @@ html:root body {
   --button-foreground: #f3f6f6;
 }
 
+/* White items on pale, such as a list of questions. */
+.panel-pale {
+  --glass: rgb(255 255 255 / 0.62);
+  --panel-faint: oklch(0.505 calc(0.04 * var(--tint, 1)) var(--hue, 198));
+}
+
 .dark .panel-contrast {
   --panel-from: oklch(0.975 calc(0.014 * var(--tint, 1)) var(--hue, 195));
   --panel-to: oklch(0.945 calc(0.03 * var(--tint, 1)) var(--hue, 195));
@@ -466,23 +512,34 @@ html:not(.dark) .panel-contrast,
   --button-foreground: var(--primary-on-dark-foreground);
   /* This button is bright with dark text, so it gets lighter, away from that text. */
   --button-hover: color-mix(in oklab, var(--button) 80%, #fff);
+  color-scheme: dark;
 }
 
 .panel-deep {
   --panel-from: oklch(0.315 calc(0.053 * var(--tint, 1)) var(--hue, 195));
   --panel-to: oklch(0.25 calc(0.045 * var(--tint, 1)) var(--hue, 199));
   --panel-mark: var(--primary-on-dark);
+  --secondary-accent: var(--secondary-accent-on-dark);
+  --success: oklch(0.8 0.17 152);
   --muted-foreground: oklch(0.84 calc(0.028 * var(--tint, 1)) var(--hue, 195));
   --glass: oklch(0.921 calc(0.051 * var(--tint, 1)) var(--hue, 196) / 0.09);
+  --glass-line: rgb(255 255 255 / 0.12);
 }
 
-.panel-deep .glass {
-  --border: rgb(255 255 255 / 0.12);
+/* Red does not read on teal or pink, so an error on a panel lies in a flat pale box. */
+:is(.panel-brand, .panel-accent, .panel-contrast, .panel-pale, .panel-deep)
+  [data-slot="alert"][data-variant="destructive"] {
+  --destructive: var(--destructive-on-pale);
+  --foreground: var(--destructive);
+  --ring: var(--destructive);
+  border-color: transparent;
+  background: oklch(0.965 calc(0.022 * var(--tint, 1)) var(--hue, 195));
 }
 
 /* Clear glass, no blur: a light sheet on a panel with one bright edge, strongest
    along the top. On the plain page it is an outline without a fill. */
 .glass {
+  --border: var(--glass-line);
   border: 0;
   background: var(--glass);
 }
@@ -525,44 +582,28 @@ html:not(.dark) .panel-contrast,
 }
 
 /* ============================================
-   EFFECTS ON /carbon8
+   LOGO STRIP ON /carbon8: runs in a loop, and stops while a logo is hovered or has
+   the keyboard on it. With less motion the logos stand still on as many rows as they need.
    ============================================ */
 
-/* Sparkle shimmer for premium badges */
-@keyframes shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
-}
-
-.badge-shimmer {
-  background-size: 200% 100%;
-  animation: shimmer 3s ease-in-out infinite;
-}
-
-/* Marquee for LogoStrip */
 @keyframes marquee-scroll {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
+  to {
+    transform: translateX(-50%);
+  }
 }
+
 .marquee-track {
   animation: marquee-scroll 30s linear infinite;
-  will-change: transform;
 }
-.marquee-track:hover { animation-play-state: paused; }
 
-/* Ambient orb pulse for Hero */
-@keyframes orb-pulse {
-  0%, 100% { opacity: 0.6; transform: scale(1); }
-  50%       { opacity: 0.8; transform: scale(1.04); }
+.marquee-track:hover {
+  animation-play-state: paused;
 }
-.hero-orb { animation: orb-pulse 6s ease-in-out infinite; }
 
-/* Spotlight particle dots for glass containers (dark mode only: white dots
-   read as noise on light surfaces) */
-.dark .spotlight-particles {
-  background-image: radial-gradient(circle, oklch(1 0 0 / 0.5) 1px, transparent 1px);
-  background-size: 24px 24px;
-  mask-image: radial-gradient(ellipse 80% 50% at 50% 0%, black 0%, transparent 80%);
+/* A running strip has carried some logos out on the left, where no scrolling reaches them. For the
+   keyboard it stands at its start, and LogoStrip scrolls to the logo that has the focus. */
+.marquee-track:has(:focus-visible) {
+  animation: none;
 }
 
 /* ============================================

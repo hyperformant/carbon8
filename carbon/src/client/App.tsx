@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AppTheme } from './components/AppTheme';
 import { HostMaintenanceNotice } from './components/admin/HostMaintenanceNotice';
 import { useAuth } from './components/auth/AuthProvider';
 import { AppLayout } from './components/layouts/AppLayout';
 import { PageSpinner } from './components/PageSpinner';
+import { ScrollToTarget } from './components/ScrollToTarget';
 import { useDocsVisibility } from './hooks/api';
 
 // Eagerly loaded (landing page critical path)
@@ -55,20 +56,6 @@ const AdminCrawlers = lazy(() => import('./pages/admin/Crawlers'));
 const AdminContactSubmissions = lazy(() => import('./pages/admin/ContactSubmissions'));
 const AdminNewsletter = lazy(() => import('./pages/admin/Newsletter'));
 const Contact = lazy(() => import('./pages/Contact'));
-
-function ScrollToTop() {
-  const { pathname, key } = useLocation();
-  const [opened] = useState(key);
-  // public/theme-init.js marks the page the browser opened. The next ones mark themselves.
-  useLayoutEffect(() => {
-    if (key !== opened) document.head.removeAttribute('data-app');
-  }, [key, opened]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional trigger on route change
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
-  return null;
-}
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -149,7 +136,7 @@ export default function App() {
 function AppRoutes() {
   return (
     <Suspense fallback={<PageSpinner />}>
-      <ScrollToTop />
+      <ScrollToTarget />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/carbon8" element={<Carbon8Home />} />

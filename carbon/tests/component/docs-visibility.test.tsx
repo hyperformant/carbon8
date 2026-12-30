@@ -25,6 +25,9 @@ vi.mock('@/hooks/api', () => ({
   useGitHubStars: () => ({ data: undefined }),
 }));
 
+// The hero's picture of the app. Its links are not links of this page.
+vi.mock('@/components/DashboardPreview', () => ({ DashboardPreview: () => null }));
+
 import { Nav } from '@/components/Nav';
 import Footer from '@/components/sections/footer';
 import Hero from '@/components/sections/hero';
@@ -130,7 +133,11 @@ describe('Footer docs column', () => {
 describe('Hero docs CTA', () => {
   it('renders the docs CTA alongside the primary button when docs are on', () => {
     setVisibility(true, true);
-    const { container } = render(<Hero />);
+    const { container } = render(
+      <MemoryRouter>
+        <Hero />
+      </MemoryRouter>
+    );
     const hrefs = renderedHrefs(container);
     expect(hrefs).toContain('/docs');
     expect(hrefs).toContain('/signup');
@@ -138,7 +145,11 @@ describe('Hero docs CTA', () => {
 
   it('drops the docs CTA but keeps the primary button when docs are off', () => {
     setVisibility(false, true);
-    const { container } = render(<Hero />);
+    const { container } = render(
+      <MemoryRouter>
+        <Hero />
+      </MemoryRouter>
+    );
     const hrefs = renderedHrefs(container);
     expect(hrefs).not.toContain('/docs');
     expect(hrefs).toContain('/signup');

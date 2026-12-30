@@ -62,6 +62,9 @@ const VISIBLE = 3;
  */
 const HOVERED = 1.28;
 
+/** Text on a panel needs this to still reach 4.5 on a label there (`--panel-label`). */
+const READABLE_ON_LABEL = 6;
+
 /**
  * A button or panel with less than this against a card would be lost on it. On the gray
  * page a color that shows on a card still shows by its hue. A gray has none.
@@ -182,6 +185,11 @@ function panel(name: 'brand' | 'accent', color: string): string {
     mark: shade(darkText ? 0.4 : 0.82, 0.64, VISIBLE),
     // A near-black button would vanish on a dark panel, so there it is light.
     ...(darkText ? {} : { button: text, 'button-foreground': end }),
+    // A label is filled with a little of the text color. Where the text would not read on
+    // that, the fill goes the other way.
+    ...(contrast(text, color) < READABLE_ON_LABEL && {
+      label: darkText ? 'rgb(255 255 255 / 0.3)' : 'rgb(0 0 0 / 0.12)',
+    }),
   };
   return Object.entries(colors)
     .map(([part, value]) => `--panel-${name}-${part}:${value};`)
@@ -196,7 +204,8 @@ function panel(name: 'brand' | 'accent', color: string): string {
  *
  * `html:root` outweighs `:root` and `.dark` in index.css, which loads later.
  * It would therefore also win in the dark theme, so a color that differs there
- * always gets its `html.dark` value too.
+ * always gets its `html.dark` value too. `.app-window`, the picture of the app on
+ * a panel, takes the same values as the page.
  */
 export function themeCss(theme: Theme): string {
   const light: string[] = [];
@@ -232,11 +241,18 @@ export function themeCss(theme: Theme): string {
         }
       }
     }
-    if (key === 'accent') light.push(panel('accent', color));
+    if (key === 'destructive') light.push(`--destructive-on-pale:${onSurface(color, WHITE, READABLE * HOVERED)};`);
+    if (key === 'accent') {
+      light.push(
+        `--secondary-accent-on-dark:${onSurface(color, DEEP, VISIBLE)};`,
+        panel('accent', color)
+      );
+    }
     if (key === 'primary') {
       const [, chroma, hue] = toOklch(color);
-      // A little over VISIBLE: the owner's hue also moves the panel's own lightness a bit.
-      const onDark = onSurface(color, DEEP, 3.1);
+      // Small words on the deep panel have this color too. A little over READABLE: the
+      // owner's hue also moves the panel's own lightness a bit.
+      const onDark = onSurface(color, DEEP, READABLE + 0.1);
       light.push(
         `--button:${color};--button-foreground:${textOn(color)};`,
         `--primary-on-dark:${onDark};--primary-on-dark-foreground:${textOn(onDark)};`,
@@ -255,5 +271,8 @@ export function themeCss(theme: Theme): string {
   }
   const block = (selector: string, rules: string[]) =>
     rules.length > 0 ? `${selector}{${rules.join('')}}\n` : '';
-  return block('html:root', light) + block('html.dark', dark);
+  return (
+    block('html .app-window,html:root', light) +
+    block('html:where(.dark) .app-window,html.dark', dark)
+  );
 }

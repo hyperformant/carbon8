@@ -7,6 +7,8 @@ type TurnstileApi = {
     el: HTMLElement,
     opts: {
       sitekey: string;
+      theme: 'light' | 'dark' | 'auto';
+      size: 'normal' | 'compact';
       callback: (token: string) => void;
       'expired-callback': () => void;
       'error-callback': () => void;
@@ -74,6 +76,10 @@ export function Turnstile({
         if (cancelled || !el.current) return;
         widget.current = api.render(el.current, {
           sitekey: siteKey,
+          // It stands on the brand panel, which looks the same in both themes.
+          theme: 'light',
+          // Cloudflare's normal box is always 300px wide, the compact one 150px.
+          size: el.current.clientWidth < 300 ? 'compact' : 'normal',
           callback: (token) => onTokenRef.current(token),
           'expired-callback': () => onTokenRef.current(null),
           'error-callback': () => onTokenRef.current(null),

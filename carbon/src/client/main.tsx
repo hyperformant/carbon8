@@ -37,7 +37,7 @@ createRoot(rootElement).render(
               <OrganizationsProvider>
                 <NotificationProvider>
                   <SmoothScroll>
-                    <div className="flex min-h-screen flex-col">
+                    <div className="flex min-h-svh flex-col">
                       <TopStrip />
                       <div className="flex-1">
                         <App />
