@@ -4,10 +4,10 @@
  * because the page behind it can be the one that is already open.
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: null }) }));
@@ -70,5 +70,26 @@ describe('Nav: the phone menu', () => {
     const link = menu()?.querySelector(`a[href="${href}"]`);
     await userEvent.click(link as Element);
     expect(menu()).toBeNull();
+  });
+});
+
+describe('Nav: its background', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // A background that comes with the scrolling comes too late: the page shows through first.
+  it('is there before the page scrolls, and scrolling only adds the line', () => {
+    render(
+      <MemoryRouter>
+        <Nav />
+      </MemoryRouter>
+    );
+    const layer = screen.getByRole('navigation').firstElementChild;
+    expect(layer).toHaveClass('bg-background', 'border-transparent');
+    expect(layer?.className).not.toContain('opacity');
+
+    vi.stubGlobal('scrollY', 1);
+    fireEvent.scroll(window);
+    expect(layer).toHaveClass('bg-background', 'border-border');
+    expect(layer).not.toHaveClass('border-transparent');
   });
 });
