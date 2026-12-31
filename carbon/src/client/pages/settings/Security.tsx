@@ -6,12 +6,13 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { FormError } from '@/components/auth/FormError';
 import { PasskeySettings } from '@/components/auth/PasskeySettings';
 import { TwoFactorCodeForm } from '@/components/auth/TwoFactorCodeForm';
 import { PageHeader } from '@/components/PageHeader';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -26,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { authErrorKey } from '@/lib/auth-errors';
+import { getSafeRedirect, performRedirect } from '@/lib/safe-redirect';
 import { ContentPanel } from '../../components/ContentPanel';
 
 /** The base32 secret inside an otpauth:// URI, for typing in by hand. */
@@ -44,10 +46,12 @@ type Setup = { totpURI: string; backupCodes: string[] };
  * scan the QR code and keep the backup codes → confirm with a code from the
  * app. Turning it off needs a session that passed a code (the provider asks
  * for one when the server says so) and, for a password account, the password.
+ * `?redirect=` is the page that needed a second factor: it opens once there is one.
  */
 export default function Security() {
   const { t } = useTranslation();
   const { mfa, hasMfaEnabled, mfaRequired, isSuperAdmin } = useAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
@@ -59,6 +63,10 @@ export default function Security() {
   const [setup, setSetup] = useState<Setup | null>(null);
 
   const setupRequired = searchParams.get('setup') === 'required';
+  const returnTo = searchParams.get('redirect');
+  const goBack = () => {
+    if (returnTo) performRedirect(getSafeRedirect(returnTo), navigate);
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: load once; mfa is rebuilt each render
   useEffect(() => {
@@ -118,6 +126,7 @@ export default function Security() {
   const confirmEnrollment = async (code: string) => {
     await mfa.confirmEnrollment(code);
     setSetup(null);
+    goBack();
   };
 
   return (
@@ -126,31 +135,25 @@ export default function Security() {
 
       <ContentPanel variant="narrow">
         {setupRequired && !hasMfaEnabled && (
-          <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg">
-            <div className="flex items-start gap-3">
-              <ShieldOff className="size-5 text-amber-600 dark:text-amber-500 mt-0.5" />
-              <div>
-                <p className="font-medium text-amber-800 dark:text-amber-200">
-                  {t('security.mfaRequired')}
-                </p>
-                <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
-                  {t(
-                    isSuperAdmin
-                      ? 'security.mfaRequiredAdminDescription'
-                      : 'security.mfaRequiredDescription'
-                  )}
-                </p>
-              </div>
-            </div>
-          </div>
+          <Alert variant="warning" role="status">
+            <ShieldOff />
+            <AlertTitle>{t('security.mfaRequired')}</AlertTitle>
+            <AlertDescription>
+              {t(
+                isSuperAdmin
+                  ? 'security.mfaRequiredAdminDescription'
+                  : 'security.mfaRequiredDescription'
+              )}
+            </AlertDescription>
+          </Alert>
         )}
 
         {error && !confirming && !setup && <FormError>{error}</FormError>}
 
         <Card>
           <CardHeader>
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 flex-1 basis-48 space-y-1">
                 <CardTitle className="flex items-center gap-2">
                   <Smartphone className="size-5" />
                   {t('security.twoFactor')}
@@ -170,12 +173,10 @@ export default function Security() {
           {(hasMfaEnabled || mfaRequired) && (
             <CardContent className="space-y-4">
               {hasMfaEnabled && (
-                <div className="flex items-center gap-3 p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg">
-                  <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-500 shrink-0" />
-                  <p className="text-sm text-emerald-700 dark:text-emerald-300">
-                    {t('security.mfaEnabledDescription')}
-                  </p>
-                </div>
+                <Alert variant="success" role="status">
+                  <ShieldCheck />
+                  <AlertTitle>{t('security.mfaEnabledDescription')}</AlertTitle>
+                </Alert>
               )}
               {mfaRequired && (
                 <p className="text-sm text-muted-foreground">{t('security.mfaRequiredByOrg')}</p>
@@ -184,7 +185,7 @@ export default function Security() {
           )}
         </Card>
 
-        <PasskeySettings />
+        <PasskeySettings onAdded={goBack} />
       </ContentPanel>
 
       {/* Password (and, for turning it off, the warning) before enable/disable */}
@@ -202,9 +203,7 @@ export default function Security() {
           </DialogHeader>
 
           {confirming === 'disable' && mfaRequired && (
-            <div className="p-3 text-sm text-amber-700 bg-amber-50 dark:bg-amber-950/30 dark:text-amber-300 rounded-lg">
-              {t('security.disableMfaWarning')}
-            </div>
+            <Alert variant="warning">{t('security.disableMfaWarning')}</Alert>
           )}
 
           <form
@@ -274,7 +273,7 @@ export default function Security() {
                 <p className="text-sm text-muted-foreground text-center">
                   {t('security.cantScan')}
                 </p>
-                <code className="block text-center text-sm bg-muted p-2 rounded font-mono break-all">
+                <code className="block rounded-md border p-2 text-center font-mono text-sm break-all">
                   {totpSecret(setup.totpURI)}
                 </code>
               </div>
@@ -287,7 +286,7 @@ export default function Security() {
                   </p>
                   <ul
                     aria-label={t('security.backupCodes')}
-                    className="grid grid-cols-2 gap-1 bg-muted p-3 rounded font-mono text-sm"
+                    className="grid grid-cols-2 gap-1 rounded-md border p-3 font-mono text-sm"
                   >
                     {setup.backupCodes.map((code) => (
                       <li key={code}>{code}</li>

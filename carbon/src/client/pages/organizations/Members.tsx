@@ -8,6 +8,7 @@ import {
   IconUserPlus as UserPlus,
 } from '@tabler/icons-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { OrganizationNotFound } from '@/components/OrganizationNotFound';
@@ -73,6 +74,7 @@ function getRoleBadgeVariant(role: MemberRole) {
 }
 
 export default function Members() {
+  const { t } = useTranslation();
   const { orgId } = useParams<{ orgId: string }>();
   const { user } = useAuth();
   const { organizations } = useOrganizations();
@@ -143,30 +145,28 @@ export default function Members() {
   };
 
   if (!organization) {
-    return <OrganizationNotFound />;
+    return <OrganizationNotFound title={t('orgSettings.membersTitle')} />;
   }
 
   return (
     <>
-      <PageHeader title="Organization Settings" />
-
-      <ContentPanel variant="default">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight">Team Members</h2>
-            <p className="text-muted-foreground">Manage who has access to {organization.name}</p>
-          </div>
-          {isAdmin && (
+      <PageHeader
+        title={t('orgSettings.membersTitle')}
+        description={`Manage who has access to ${organization.name}`}
+        actions={
+          isAdmin && (
             <Button onClick={() => setIsAddMemberOpen(true)}>
               <UserPlus className="mr-2 size-4" />
               Add Member
             </Button>
-          )}
-        </div>
+          )
+        }
+      />
 
+      <ContentPanel variant="default">
         <Card>
           <CardHeader>
-            <CardTitle>Members ({members.length})</CardTitle>
+            <CardTitle>Members{!isLoading && !error && ` (${members.length})`}</CardTitle>
             <CardDescription>People with access to this organization.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -183,13 +183,13 @@ export default function Members() {
                 {members.map((member) => (
                   <div
                     key={member.id}
-                    className="flex items-center justify-between rounded-lg border p-3"
+                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border p-3"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 flex-1 basis-44 items-center gap-3">
                       <Avatar>
                         <AvatarFallback>{getUserInitials(member.user)}</AvatarFallback>
                       </Avatar>
-                      <div>
+                      <div className="min-w-0">
                         <p className="font-medium">
                           {member.user?.name || member.user?.email || 'Unknown'}
                           {member.user?.id === user?.id && (
@@ -201,14 +201,19 @@ export default function Members() {
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="ml-auto flex items-center gap-2">
                       <Badge variant={getRoleBadgeVariant(member.role)}>
                         <span className="mr-1">{getRoleIcon(member.role)}</span>
                         {member.role}
                       </Badge>
                       {isAdmin && member.user?.id !== user?.id && (
                         <DropdownMenu>
-                          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" />}>
+                          <DropdownMenuTrigger
+                            aria-label={t('common.actionsFor', {
+                              name: member.user?.name || member.user?.email,
+                            })}
+                            render={<Button variant="ghost" size="icon-sm" />}
+                          >
                             <MoreHorizontal className="size-4" />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
@@ -258,7 +263,7 @@ export default function Members() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-destructive hover:text-destructive"
+                          className="text-destructive hover:bg-destructive hover:text-destructive-foreground"
                           onClick={() => setMemberToRemove(member)}
                         >
                           Leave
@@ -282,15 +287,15 @@ export default function Members() {
               {invitations.map((invitation) => (
                 <div
                   key={invitation.id}
-                  className="flex items-center justify-between rounded-lg border p-3"
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border p-3"
                 >
-                  <div>
+                  <div className="min-w-0 flex-1 basis-52">
                     <p className="font-medium">{invitation.email}</p>
                     <p className="text-sm text-muted-foreground">
                       Expires {new Date(invitation.expiresAt).toLocaleDateString()}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="ml-auto flex flex-wrap items-center gap-2">
                     <Badge variant={getRoleBadgeVariant(invitation.role)}>
                       <span className="mr-1">{getRoleIcon(invitation.role)}</span>
                       {invitation.role}
@@ -298,7 +303,7 @@ export default function Members() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-destructive hover:text-destructive"
+                      className="text-destructive hover:bg-destructive hover:text-destructive-foreground"
                       onClick={() => setInvitationToCancel(invitation)}
                     >
                       Cancel

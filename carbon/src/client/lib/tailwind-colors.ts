@@ -355,3 +355,20 @@ export const TAILWIND_COLORS: ColorFamily[] = [
     ],
   },
 ];
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+
+/** The family with the shade that is closest to a color: the color's own one when it is a shade. */
+export function nearestFamily(hex: string): ColorFamily {
+  const [r, g, b] = rgb(hex);
+  const distance = (family: ColorFamily) =>
+    Math.min(
+      ...family.shades.map((shade) => {
+        const [r2, g2, b2] = rgb(shade.hex);
+        return (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2;
+      })
+    );
+  return TAILWIND_COLORS.reduce((best, family) =>
+    distance(family) < distance(best) ? family : best
+  );
+}

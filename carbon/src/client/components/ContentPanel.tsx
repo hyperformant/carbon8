@@ -59,8 +59,10 @@ export function ContentPanel({
   const resolvedWidth = maxWidth ?? variantToWidth[variant];
 
   return (
-    <div className="flex-1 pr-8 py-6">
-      <div className={cn(maxWidthClasses[resolvedWidth], 'space-y-6', className)}>{children}</div>
+    <div className="flex-1 px-4 py-6 md:px-8">
+      <div className={cn('mx-auto', maxWidthClasses[resolvedWidth], 'space-y-6', className)}>
+        {children}
+      </div>
     </div>
   );
 }

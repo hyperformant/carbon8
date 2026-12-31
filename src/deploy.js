@@ -38,11 +38,13 @@ const SPEC = {
   name: 'deploy',
   summary: 'Deploy an environment (interactive picker for mode and region)',
   description: [
-    'Most settings (server type, S3, DNS, backup schedule, worker bounds)',
-    "come from the interactive prompt or the environment's entry in",
-    '`.carbon8/state.json`. Power users who want one-shot scripted deploys',
-    'set that entry once and re-run with `-y` to skip confirmations. The file',
-    'is git-ignored, so an entry you set by hand stays on this machine.',
+    'The first deploy of an environment asks for the provider, its token, the',
+    'mode, the region, the storage keys, DNS and the domain. It saves the',
+    'answers in `.carbon8/state.json`, so the next deploy uses them again.',
+    '',
+    'With `-y` it asks nothing. A new environment then needs `-provider`, the',
+    'token and storage keys in `.env.local` or your shell, and its domain in',
+    '`.carbon8/state.json`.',
   ].join('\n'),
   positional: [
     {
@@ -114,12 +116,12 @@ const SPEC = {
   examples: [
     { command: 'carbon8 deploy', description: 'prompts for env (defaults to prod)' },
     {
-      command: 'carbon8 deploy prod -region fsn1 -server-type cpx22 -y',
+      command: 'carbon8 deploy prod -provider hetzner -region fsn1 -server-type cpx22 -y',
       description: 'scripted compose deploy at an explicit placement',
     },
     { command: 'carbon8 deploy prod', description: 'env seeded; prompts for the rest' },
     {
-      command: 'carbon8 deploy prod -mode k8s-ha -region hel1 -y',
+      command: 'carbon8 deploy prod -provider hetzner -mode k8s-ha -region hel1 -y',
       description: 'scripted HA k8s deploy to Helsinki',
     },
     {

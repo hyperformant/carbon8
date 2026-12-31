@@ -137,18 +137,22 @@ export default function Charts() {
     <>
       <PageHeader title={t('charts.title')} />
 
-      <ContentPanel variant="full">
-        {/* Sparkline summary cards */}
-        <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <ContentPanel variant="full" className="@container">
+        {/* Small cards on a panel. The bars keep the card's padding, a line runs from side to side. */}
+        <div className="mb-6 grid grid-cols-1 gap-4 @xs:grid-cols-2 @3xl:grid-cols-4">
           {/* Revenue Sparkline */}
-          <Card className="pb-0">
+          <Card className="panel-contrast pb-0">
             <CardHeader className="pb-2">
               <CardDescription>{t('charts.revenue')}</CardDescription>
               <CardTitle className="text-2xl font-bold">{t('charts.revenueSparkline')}</CardTitle>
             </CardHeader>
-            <CardContent className="px-0 pb-0">
-              <ChartContainer config={sparkRevenueConfig} className="h-[80px] w-full">
-                <BarChart data={revenueData} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+            <CardContent>
+              <ChartContainer config={sparkRevenueConfig} className="h-20 w-full">
+                <BarChart
+                  data={revenueData}
+                  margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+                  accessibilityLayer={false}
+                >
                   <Bar dataKey="revenue" fill="var(--color-revenue)" radius={2} />
                 </BarChart>
               </ChartContainer>
@@ -156,14 +160,18 @@ export default function Charts() {
           </Card>
 
           {/* New Users Sparkline */}
-          <Card className="pb-0">
+          <Card className="panel-accent pb-0">
             <CardHeader className="pb-2">
               <CardDescription>{t('charts.newUsers')}</CardDescription>
               <CardTitle className="text-2xl font-bold">1,110</CardTitle>
             </CardHeader>
-            <CardContent className="px-0 pb-0">
-              <ChartContainer config={sparkUsersConfig} className="h-[80px] w-full">
-                <LineChart data={usersData} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+            <CardContent className="px-0">
+              <ChartContainer config={sparkUsersConfig} className="h-20 w-full">
+                <LineChart
+                  data={usersData}
+                  margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+                  accessibilityLayer={false}
+                >
                   <Line dataKey="new" stroke="var(--color-new)" strokeWidth={2} dot={false} />
                 </LineChart>
               </ChartContainer>
@@ -171,37 +179,39 @@ export default function Charts() {
           </Card>
 
           {/* MRR Sparkline */}
-          <Card className="pb-0">
+          <Card className="panel-brand pb-0">
             <CardHeader className="pb-2">
               <CardDescription>{t('charts.mrr')}</CardDescription>
               <CardTitle className="text-2xl font-bold">{t('charts.mrrSparkline')}</CardTitle>
             </CardHeader>
-            <CardContent className="px-0 pb-0">
-              <ChartContainer config={sparkMrrConfig} className="h-[80px] w-full">
-                <AreaChart data={mrrData} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-                  <Area
-                    dataKey="mrr"
-                    stroke="var(--color-mrr)"
-                    fill="var(--color-mrr)"
-                    fillOpacity={0.15}
-                    strokeWidth={2}
-                  />
-                </AreaChart>
+            <CardContent className="px-0">
+              <ChartContainer config={sparkMrrConfig} className="h-20 w-full">
+                <LineChart
+                  data={mrrData}
+                  margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+                  accessibilityLayer={false}
+                >
+                  <Line dataKey="mrr" stroke="var(--color-mrr)" strokeWidth={2} dot={false} />
+                </LineChart>
               </ChartContainer>
             </CardContent>
           </Card>
 
           {/* Gross Margin Sparkline */}
-          <Card className="pb-0">
+          <Card className="panel-contrast pb-0">
             <CardHeader className="pb-2">
               <CardDescription>{t('charts.grossMargin')}</CardDescription>
               <CardTitle className="text-2xl font-bold">
                 {t('charts.grossMarginSparkline')}
               </CardTitle>
             </CardHeader>
-            <CardContent className="px-0 pb-0">
-              <ChartContainer config={sparkMarginConfig} className="h-[80px] w-full">
-                <LineChart data={composedData} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+            <CardContent className="px-0">
+              <ChartContainer config={sparkMarginConfig} className="h-20 w-full">
+                <LineChart
+                  data={composedData}
+                  margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+                  accessibilityLayer={false}
+                >
                   <Line dataKey="margin" stroke="var(--color-margin)" strokeWidth={2} dot={false} />
                 </LineChart>
               </ChartContainer>
@@ -209,7 +219,7 @@ export default function Charts() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
           {/* 1. Revenue (BarChart) */}
           <Card>
             <CardHeader>
@@ -217,11 +227,12 @@ export default function Charts() {
               <CardDescription>{t('charts.revenueDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="px-2 pb-2">
-              <ChartContainer config={revenueConfig}>
-                <BarChart data={revenueData} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
+              <ChartContainer config={revenueConfig} className="min-h-40 w-full">
+                <BarChart data={revenueData} margin={{ top: 8, right: 8, bottom: 0, left: 12 }}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="month" tickLine={false} axisLine={false} />
                   <YAxis
+                    width="auto"
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
@@ -240,7 +251,7 @@ export default function Charts() {
               <CardDescription>{t('charts.activeUsersDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="px-2 pb-2">
-              <ChartContainer config={usersConfig}>
+              <ChartContainer config={usersConfig} className="min-h-40 w-full">
                 <LineChart data={usersData} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="week" tickLine={false} axisLine={false} />
@@ -266,11 +277,12 @@ export default function Charts() {
               <CardDescription>{t('charts.mrrGrowthDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="px-2 pb-2">
-              <ChartContainer config={mrrConfig}>
-                <AreaChart data={mrrData} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
+              <ChartContainer config={mrrConfig} className="min-h-40 w-full">
+                <AreaChart data={mrrData} margin={{ top: 8, right: 8, bottom: 0, left: 12 }}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="month" tickLine={false} axisLine={false} />
                   <YAxis
+                    width="auto"
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
@@ -280,7 +292,7 @@ export default function Charts() {
                     dataKey="mrr"
                     stroke="var(--color-mrr)"
                     fill="var(--color-mrr)"
-                    fillOpacity={0.15}
+                    fillOpacity={1}
                     strokeWidth={2}
                   />
                 </AreaChart>
@@ -295,18 +307,11 @@ export default function Charts() {
               <CardDescription>{t('charts.planDistributionDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="flex items-center justify-center px-2 pb-2">
-              <ChartContainer config={planConfig} className="aspect-square max-h-[240px] w-full">
+              <ChartContainer config={planConfig} className="aspect-square max-h-60 w-full">
                 <PieChart>
                   <ChartTooltip content={<ChartTooltipContent nameKey="name" hideLabel />} />
                   <Legend content={<ChartLegendContent nameKey="name" />} />
-                  <Pie
-                    data={planData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={80}
-                  >
+                  <Pie data={planData} dataKey="value" nameKey="name" cx="50%" cy="50%">
                     {planData.map((entry) => (
                       <Cell key={entry.name} fill={`var(--color-${entry.name})`} />
                     ))}
@@ -323,18 +328,12 @@ export default function Charts() {
               <CardDescription>{t('charts.featureUsageDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="px-2 pb-2">
-              <ChartContainer config={featureConfig}>
+              <ChartContainer config={featureConfig} className="min-h-40 w-full">
                 <RadarChart data={featureData} cx="50%" cy="50%" outerRadius="70%">
                   <PolarGrid />
                   <PolarAngleAxis dataKey="feature" tick={{ fontSize: 12 }} />
                   <ChartTooltip content={<ChartTooltipContent />} />
-                  <Radar
-                    dataKey="usage"
-                    stroke="var(--color-usage)"
-                    fill="var(--color-usage)"
-                    fillOpacity={0.25}
-                    strokeWidth={2}
-                  />
+                  <Radar dataKey="usage" stroke="var(--color-usage)" fill="none" strokeWidth={2} />
                 </RadarChart>
               </ChartContainer>
             </CardContent>
@@ -347,15 +346,16 @@ export default function Charts() {
               <CardDescription>{t('charts.revenueAndMarginDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="px-2 pb-2">
-              <ChartContainer config={composedConfig}>
+              <ChartContainer config={composedConfig} className="min-h-40 w-full">
                 <ComposedChart
                   data={composedData}
-                  margin={{ top: 8, right: -12, bottom: 0, left: -12 }}
+                  margin={{ top: 8, right: 16, bottom: 0, left: 12 }}
                 >
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="month" tickLine={false} axisLine={false} />
                   <YAxis
                     yAxisId="left"
+                    width="auto"
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
@@ -363,6 +363,7 @@ export default function Charts() {
                   <YAxis
                     yAxisId="right"
                     orientation="right"
+                    width="auto"
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(v) => `${v}%`}

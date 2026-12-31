@@ -39,6 +39,18 @@ describe('git hooks', () => {
     }
     expect(body.slice(guardAt), `${hook}: guard does not exit`).toMatch(/exit 0/);
   });
+
+  it('the push hook tests the template when carbon/ changed', () => {
+    const body = readFileSync(join(HOOKS, 'pre-push'), 'utf-8');
+    expect(body).toMatch(/git diff --quiet origin\/main\.\.\.HEAD -- carbon;/);
+    for (const gate of [
+      'npm run -s lint',
+      'npm run -s typecheck',
+      '--project unit --project component',
+    ]) {
+      expect(body).toContain(gate);
+    }
+  });
 });
 
 /**

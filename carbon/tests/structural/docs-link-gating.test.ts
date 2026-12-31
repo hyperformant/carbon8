@@ -22,8 +22,8 @@ import { describe, expect, it } from 'vitest';
 
 const CLIENT_ROOT = join(import.meta.dirname, '../../src/client');
 
-/** Matches '/docs', '/docs/anything', and '/api/docs' inside quotes or JSX props. */
-const DOCS_REFERENCE = /["'`](?:\/api)?\/docs(?:\/[\w-]*)?["'`]/;
+/** Matches '/docs', '/docs/anything', '/docs/anything#heading' and '/api/docs' in quotes or JSX props. */
+const DOCS_REFERENCE = /["'`](?:\/api)?\/docs(?:\/[\w-]*)?(?:#[\w-]*)?["'`]/;
 
 /** Any of these in a file means it can make a visibility decision. */
 const GATING_IMPORTS = [
@@ -96,7 +96,7 @@ describe('docs link gating', () => {
       `<Link to="/docs">`,
       `href="/docs/getting-started"`,
       `to='/api/docs'`,
-      `url: '/docs/email',`,
+      `url: '/docs/deployment#smtp-configuration',`,
       "ctaHref: '/docs/getting-started',",
     ]) {
       expect(DOCS_REFERENCE.test(sample), `should match: ${sample}`).toBe(true);

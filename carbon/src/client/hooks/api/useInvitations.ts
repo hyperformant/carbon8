@@ -46,6 +46,7 @@ export function useInvitations() {
   return {
     invitations: query.data?.invitations ?? [],
     verifyEmail: query.data?.verifyEmail ?? false,
+    isLoadingError: query.isLoadingError,
     respond,
   };
 }

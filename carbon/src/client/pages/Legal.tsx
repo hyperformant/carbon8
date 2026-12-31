@@ -70,11 +70,11 @@ export default function LegalRoute() {
 
       <div className="mx-auto max-w-3xl px-6 pt-28 pb-24">
         <header className="mb-10">
-          <h1 className="mb-3 text-4xl font-black tracking-tight">{page.title}</h1>
+          <h1 className="mb-3 text-4xl">{page.title}</h1>
           <p className="text-lg text-muted-foreground">{page.description}</p>
         </header>
 
-        <article className="prose dark:prose-invert max-w-none">
+        <article className="prose max-w-none">
           <page.Component projectName={PROJECT_DISPLAY_NAME} adminEmail={ADMIN_EMAIL} />
         </article>
       </div>

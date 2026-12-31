@@ -2,35 +2,35 @@
   "providers": {
     "hetzner": {
       "run": {
-        "id": "20e286a",
-        "date": "2026-11-27",
+        "id": "4b5f90d",
+        "date": "2026-12-30",
         "origin": "GitHub-hosted runner"
       },
       "scenarios": {
         "compose": {
-          "deploy": 103822,
-          "warm-deploy": 14793,
-          "scale": 198390,
-          "backup": 5498,
-          "destroy": 14432,
-          "restore": 148156
+          "deploy": 151084,
+          "warm-deploy": 29047,
+          "scale": 133721,
+          "backup": 4629,
+          "destroy": 14945,
+          "restore": 158792
         },
         "k8s": {
-          "deploy": 204579,
-          "warm-deploy": 12074,
-          "scale": 117803,
-          "backup": 25529,
-          "destroy": 76935,
-          "restore": 91074
+          "deploy": 199217,
+          "warm-deploy": 13785,
+          "scale": 138431,
+          "backup": 24119,
+          "destroy": 91955,
+          "restore": 94852
         },
         "k8s-ha": {
-          "deploy": 215183,
-          "warm-deploy": 28584,
-          "scale": 243547,
-          "backup": 23099,
-          "destroy": 78874,
-          "restore": 126793,
-          "failover": 195784
+          "deploy": 302599,
+          "warm-deploy": 28285,
+          "scale": 305389,
+          "backup": 28604,
+          "destroy": 98595,
+          "restore": 138011,
+          "failover": 183033
         }
       }
     },

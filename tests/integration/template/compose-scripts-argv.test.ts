@@ -119,7 +119,36 @@ describe('docker-up.js', () => {
     });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('Database credentials mismatch detected');
-    expect(p.calls().at(-1)?.argv).toEqual(['compose', 'logs', '--tail', '20', 'app', 'db']);
+    expect(p.calls().at(-1)?.argv).toEqual([
+      ...['compose', 'logs', '--tail', '20'],
+      ...['app', 'app-migrate', 'db'],
+    ]);
+  });
+
+  it('a failed migration prints its reason, and the reset only for a database that has the tables', () => {
+    const failWith = (message: string, files?: Record<string, string>) => {
+      const line = JSON.stringify({
+        level: 50,
+        err: { message },
+        msg: 'Database migrations failed',
+      });
+      return project(files).run('docker-up.js', [], {
+        DOCKER_STUB_FAIL_UP: '1',
+        DOCKER_STUB_LOGS: `app-migrate-1  | Starting app...\napp-migrate-1  | ${line}\n`,
+      }).stderr;
+    };
+    const exists = 'relation "account" already exists';
+    const inProject = failWith(exists, { '.carbon8.json': '{}' });
+    expect(inProject).toContain(`Database migrations failed: ${exists}\n`);
+    expect(inProject).toContain('`carbon8 reset`');
+    // The template's own source folder has no .carbon8.json.
+    expect(failWith(exists)).toContain('`pnpm dev:reset`');
+    expect(failWith('migration 0001_x is not in the ledger (skipped)')).toContain(
+      '`pnpm dev:reset`',
+    );
+    const typo = failWith('syntax error at or near "CRATE"');
+    expect(typo).toContain('Database migrations failed: syntax error at or near "CRATE"');
+    expect(typo).not.toContain('reset');
   });
 
   it('--dry-run prints a command that pastes into a shell as the same arguments', () => {

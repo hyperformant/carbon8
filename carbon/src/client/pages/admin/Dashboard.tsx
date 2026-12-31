@@ -8,100 +8,114 @@ import {
   IconUserPlus as UserPlus,
   IconUsers as Users,
 } from '@tabler/icons-react';
-import { KpiCard } from '@/components/admin/KpiCard';
+import { useTranslation } from 'react-i18next';
 import { PerformanceMetrics } from '@/components/admin/PerformanceMetrics';
 import { ServicesStatus } from '@/components/admin/ServicesStatus';
 import { SetupProgress } from '@/components/admin/SetupProgress';
+import { KpiCard } from '@/components/KpiCard';
 import { PageHeader } from '@/components/PageHeader';
 import { useSecurityEvents } from '@/hooks/api';
 import { useAdminStats } from '@/hooks/api/useAdminStats';
 import { ContentPanel } from '../../components/ContentPanel';
 
-function pctChange(now: number, prev: number): string {
-  const pct = ((now - prev) / Math.max(prev, 1)) * 100;
-  return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
-}
-
-const SECURITY_CARDS = [
-  { kind: 'failed_login', label: 'Wrong passwords', icon: Key },
-  { kind: 'rate_limited', label: 'Rate limited (429)', icon: HandStop },
-  { kind: 'unauthorized', label: 'Unauthorized (401)', icon: Lock },
-  { kind: 'forbidden', label: 'Forbidden (403)', icon: Ban },
+const SECURITY_FIGURES = [
+  { kind: 'failed_login', label: 'admin.overview.wrongPasswords', icon: Key },
+  { kind: 'rate_limited', label: 'admin.overview.rateLimited', icon: HandStop },
+  { kind: 'unauthorized', label: 'admin.overview.unauthorized', icon: Lock },
+  { kind: 'forbidden', label: 'admin.overview.forbidden', icon: Ban },
 ] as const;
 
+const FIGURES_GRID = 'grid grid-cols-1 gap-4 @xs:grid-cols-2 @4xl:grid-cols-4';
+
 export default function AdminDashboard() {
+  const { t, i18n } = useTranslation();
   const { data: stats, isLoading: statsLoading } = useAdminStats();
   const { data: events, isLoading: eventsLoading } = useSecurityEvents();
+  const users = stats?.users;
+  const orgs = stats?.orgs;
 
-  const dash = '–';
+  const number = (n: number, options?: Intl.NumberFormatOptions) =>
+    n.toLocaleString(i18n.resolvedLanguage, options);
+  const vsLastMonth = (diff: number) =>
+    t('admin.overview.vsLastMonth', { change: number(diff, { signDisplay: 'exceptZero' }) });
+  const direction = (diff: number) => (diff === 0 ? undefined : diff > 0);
+  const signupsDiff = users ? users.newThisMonth - users.newLastMonth : 0;
+  const activeDiff = users ? users.activeThisMonth - users.activeLastMonth : 0;
 
   return (
     <>
-      <PageHeader title="Overview" description="Platform metrics and infrastructure status" />
+      <PageHeader title={t('admin.overview.title')} description={t('admin.overview.description')} />
 
-      <ContentPanel variant="full" className="space-y-8">
+      <ContentPanel variant="full" className="@container space-y-8">
         {/* Setup progress: configure/deploy checklist */}
         <SetupProgress />
 
         {/* Platform KPIs */}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className={FIGURES_GRID}>
           <KpiCard
-            label="Total users"
-            value={stats ? stats.users.total.toLocaleString() : dash}
-            change={stats ? pctChange(stats.users.newThisMonth, stats.users.newLastMonth) : dash}
-            positive={stats ? stats.users.newThisMonth >= stats.users.newLastMonth : true}
+            size="lg"
+            tone="contrast"
+            label={t('admin.overview.totalUsers')}
+            value={users && number(users.total)}
+            hint={number(signupsDiff / Math.max(users?.newLastMonth ?? 0, 1), {
+              style: 'percent',
+              signDisplay: 'exceptZero',
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            })}
+            positive={direction(signupsDiff)}
             icon={Users}
-            sparklineData={stats?.users.weeklySignups}
+            trend={users?.weeklySignups.map((week) => week.count)}
             loading={statsLoading}
           />
           <KpiCard
-            label="New signups"
-            value={stats ? stats.users.newThisMonth.toLocaleString() : dash}
-            change={
-              stats
-                ? `${stats.users.newThisMonth - stats.users.newLastMonth >= 0 ? '+' : ''}${stats.users.newThisMonth - stats.users.newLastMonth} vs last month`
-                : dash
-            }
-            positive={stats ? stats.users.newThisMonth >= stats.users.newLastMonth : true}
+            size="lg"
+            tone="accent"
+            label={t('admin.overview.newSignups')}
+            value={users && number(users.newThisMonth)}
+            hint={vsLastMonth(signupsDiff)}
+            positive={direction(signupsDiff)}
             icon={UserPlus}
-            sparklineData={stats?.users.weeklySignups}
+            trend={users?.weeklySignups.map((week) => week.count)}
             loading={statsLoading}
           />
           <KpiCard
-            label="Active users"
-            value={stats ? stats.users.activeThisMonth.toLocaleString() : dash}
-            change={
-              stats
-                ? `${stats.users.activeThisMonth - stats.users.activeLastMonth >= 0 ? '+' : ''}${stats.users.activeThisMonth - stats.users.activeLastMonth} vs last month`
-                : dash
-            }
-            positive={stats ? stats.users.activeThisMonth >= stats.users.activeLastMonth : true}
+            size="lg"
+            tone="brand"
+            label={t('admin.overview.activeUsers')}
+            value={users && number(users.activeThisMonth)}
+            hint={vsLastMonth(activeDiff)}
+            positive={direction(activeDiff)}
             icon={Activity}
             loading={statsLoading}
           />
           <KpiCard
-            label="Organizations"
-            value={stats ? stats.orgs.total.toLocaleString() : dash}
-            change={stats ? `${stats.orgs.newThisMonth} new this month` : dash}
-            positive={true}
+            size="lg"
+            tone="contrast"
+            label={t('admin.overview.organizations')}
+            value={orgs && number(orgs.total)}
+            hint={t('admin.overview.newThisMonth', { number: number(orgs?.newThisMonth ?? 0) })}
+            positive={direction(orgs?.newThisMonth ?? 0)}
             icon={Globe}
             loading={statsLoading}
           />
         </div>
 
         {/* Security signals, last hour (lib/security-events.ts) */}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {SECURITY_CARDS.map(({ kind, label, icon }) => {
-            const counts = events?.counts[kind] ?? [];
-            const total = counts.reduce((sum, n) => sum + n, 0);
+        <div className={FIGURES_GRID}>
+          {SECURITY_FIGURES.map(({ kind, label, icon }) => {
+            const counts = events?.counts[kind];
             return (
               <KpiCard
                 key={kind}
-                label={label}
-                value={events ? total.toLocaleString() : dash}
-                hint={events ? `last hour, peak ${Math.max(0, ...counts)} a minute` : dash}
+                size="lg"
+                label={t(label)}
+                value={counts && number(counts.reduce((sum, n) => sum + n, 0))}
+                hint={
+                  counts && t('admin.overview.lastHour', { number: number(Math.max(0, ...counts)) })
+                }
                 icon={icon}
-                sparklineData={events?.minutes.map((week, i) => ({ week, count: counts[i] ?? 0 }))}
+                trend={counts}
                 loading={eventsLoading}
               />
             );
@@ -109,7 +123,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Infrastructure */}
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-6 @4xl:grid-cols-2">
           <ServicesStatus />
           <PerformanceMetrics />
         </div>

@@ -45,6 +45,18 @@ describe('FileUpload', () => {
 
   const file = new File(['hello world'], 'doc.pdf', { type: 'application/pdf' });
 
+  it('opens the file dialog from its button', () => {
+    const { container } = render(
+      <FileUpload kind="private" onUpload={vi.fn()}>
+        Upload
+      </FileUpload>
+    );
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const open = vi.spyOn(input, 'click');
+    fireEvent.click(screen.getByRole('button'));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it('presigns, PUTs with returned headers, then calls onUpload with fileUrl', async () => {
     fetchMock.mockResolvedValueOnce(json(200, presignOk)).mockResolvedValueOnce(new Response(null));
     const onUpload = vi.fn();
@@ -142,6 +154,16 @@ describe('FileUpload', () => {
     pick(container, file);
     await waitFor(() => expect(onError).toHaveBeenCalledWith('upload.tooLarge'));
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('with a text of its own is one small button with that text', () => {
+    render(
+      <FileUpload kind="avatar" onUpload={vi.fn()}>
+        Change avatar
+      </FileUpload>
+    );
+    // A single one: a button inside a button is not valid HTML.
+    expect(screen.getByRole('button')).toHaveTextContent('Change avatar');
   });
 
   it('renders the browse prompt', () => {

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import {
   Accordion,
@@ -8,7 +9,9 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { useDocsVisibility } from '@/hooks/api';
+import { cn } from '@/lib/utils';
 
+import { SectionHeading } from '../SectionHeading';
 import { Section } from '../ui/section';
 
 /*
@@ -70,10 +73,7 @@ export default function FAQ({ title: titleProp, items: itemsProp, className }: F
       requiresUserDocs: true,
       answer: (
         <p className={ANSWER_CLASS}>
-          {t('home.faq.docs.answer')}{' '}
-          <a href="/docs" className="text-foreground underline">
-            {t('home.faq.docs.link')}
-          </a>
+          {t('home.faq.docs.answer')} <Link to="/docs">{t('home.faq.docs.link')}</Link>
         </p>
       ),
     },
@@ -84,23 +84,21 @@ export default function FAQ({ title: titleProp, items: itemsProp, className }: F
     items === false ? false : items.filter((item) => userDocsEnabled || !item.requiresUserDocs);
 
   return (
-    <Section className={className}>
-      <div className="max-w-container mx-auto flex flex-col items-center gap-8">
-        <h2 className="text-center text-3xl font-semibold sm:text-5xl">{title}</h2>
-        {visibleItems !== false && visibleItems.length > 0 && (
-          <Accordion className="w-full max-w-[800px]">
-            {visibleItems.map((item, index) => (
-              <AccordionItem
-                key={item.value ?? item.question}
-                value={item.value || `item-${index + 1}`}
-              >
-                <AccordionTrigger>{item.question}</AccordionTrigger>
-                <AccordionContent>{item.answer}</AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        )}
-      </div>
+    <Section tone="pale" className={cn('px-4.25 py-13 lg:pt-17.75 lg:pb-19', className)}>
+      <SectionHeading size="home" title={title} className="mb-7.5 lg:mb-6.5" />
+      {visibleItems !== false && visibleItems.length > 0 && (
+        <Accordion className="glass mx-auto max-w-[44.5rem]">
+          {visibleItems.map((item, index) => (
+            <AccordionItem
+              key={item.value ?? item.question}
+              value={item.value || `item-${index + 1}`}
+            >
+              <AccordionTrigger className="py-4.25">{item.question}</AccordionTrigger>
+              <AccordionContent>{item.answer}</AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      )}
     </Section>
   );
 }

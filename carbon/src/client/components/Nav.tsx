@@ -1,5 +1,5 @@
 import { IconArrowRight as ArrowRight, IconMenu2 as Menu, IconX as X } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useDocsVisibility } from '@/hooks/api';
@@ -8,7 +8,7 @@ import { useAuth } from './auth/AuthProvider';
 import { GitHubStarsButton } from './GitHubStarsButton';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { Wordmark } from './Logo';
-import { Button } from './ui/button';
+import { buttonVariants } from './ui/button';
 
 export function Nav() {
   const { t } = useTranslation();
@@ -17,143 +17,139 @@ export function Nav() {
 
   const { userDocsEnabled, apiDocsEnabled } = useDocsVisibility();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      setIsScrolled(window.scrollY > 0);
     };
+    // A page can open scrolled, after a reload or from a link to one of its sections.
+    handleScroll();
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Close mobile menu on resize to desktop
   useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth >= 768) setMobileOpen(false);
+    if (!mobileOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMobileOpen(false);
+      menuButtonRef.current?.focus();
     };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [mobileOpen]);
+
+  const docsLinks = [
+    ...(userDocsEnabled ? [{ to: '/docs', label: t('nav.docs') }] : []),
+    ...(apiDocsEnabled ? [{ to: '/api/docs', label: t('nav.apiDocs') }] : []),
+  ];
 
   return (
-    <nav className="fixed inset-x-0 z-50 h-20" style={{ top: 'var(--notification-bar-h, 0px)' }}>
-      {/* Background layer that fades in/out smoothly */}
+    <nav className="fixed inset-x-0 top-(--top-strip-h) z-50 h-20 px-(--safe-x)">
+      {/* Always in the page's color, so the page never shows through it. Only the line fades in. */}
       <div
         className={cn(
-          'absolute inset-0 bg-background/80 backdrop-blur-xl border-b border-border/50 shadow-sm transition-opacity duration-500 ease-out',
-          isScrolled || mobileOpen ? 'opacity-100' : 'opacity-0'
+          'absolute inset-0 border-b border-transparent bg-background transition-[border-color]',
+          mobileOpen && 'max-lg:border-border',
+          isScrolled && 'border-border'
         )}
       />
       <div className="relative mx-auto max-w-7xl h-full px-6 flex items-center justify-between">
         {/* Logo & Brand */}
-        <Link to="/" className="group">
+        <Link to="/" className="tap-area relative">
           <Wordmark />
         </Link>
 
         {/* Desktop nav */}
-        <div className="hidden md:flex items-center gap-2">
+        <div className="hidden lg:flex items-center gap-2">
           <GitHubStarsButton />
           <LanguageSwitcher />
-          {userDocsEnabled && (
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/docs">{t('nav.docs')}</Link>
-            </Button>
-          )}
-          {apiDocsEnabled && (
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/api/docs">{t('nav.apiDocs')}</Link>
-            </Button>
-          )}
+          {docsLinks.map(({ to, label }) => (
+            <Link key={to} to={to} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+              {label}
+            </Link>
+          ))}
           {user ? (
-            <Button variant="exciting" size="sm" asChild className="font-semibold gap-2">
-              <Link to="/dashboard">
-                {t('nav.dashboard')}
-                <ArrowRight className="size-4 shrink-0" />
-              </Link>
-            </Button>
+            <Link to="/dashboard" className={cn(buttonVariants({ size: 'sm' }), 'gap-2')}>
+              {t('nav.dashboard')}
+              <ArrowRight />
+            </Link>
           ) : (
             <>
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/login">{t('nav.logIn')}</Link>
-              </Button>
-              <Button size="sm" asChild>
-                <Link to="/signup">{t('nav.signUp')}</Link>
-              </Button>
+              <Link to="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                {t('nav.logIn')}
+              </Link>
+              <Link to="/signup" className={buttonVariants({ size: 'sm' })}>
+                {t('nav.signUp')}
+              </Link>
             </>
           )}
         </div>
 
         {/* Mobile hamburger */}
         <button
+          ref={menuButtonRef}
           type="button"
-          className="relative md:hidden p-2 text-muted-foreground hover:text-foreground transition-colors"
+          className="relative lg:hidden cursor-pointer rounded-md p-2 text-muted-foreground hover:text-foreground transition-colors"
           onClick={() => setMobileOpen(!mobileOpen)}
-          aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={mobileOpen}
+          aria-controls="nav-menu"
+          aria-label={mobileOpen ? t('nav.closeMenu') : t('nav.openMenu')}
         >
           {mobileOpen ? <X className="size-6" /> : <Menu className="size-6" />}
         </button>
       </div>
 
-      {/* Mobile menu */}
+      {/* Mobile menu. A tap on any link in it closes it. */}
       {mobileOpen && (
-        <div className="relative md:hidden bg-background/95 backdrop-blur-xl border-b border-border">
-          <div className="mx-auto max-w-7xl px-6 py-6 flex flex-col gap-4">
-            <div className="flex items-center gap-3">
-              <LanguageSwitcher />
-              <GitHubStarsButton />
-            </div>
-            {userDocsEnabled && (
+        <div
+          id="nav-menu"
+          className="relative lg:hidden max-h-[calc(100dvh-5rem-var(--top-strip-h))] overflow-y-auto border-b bg-background px-6 py-4"
+        >
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <GitHubStarsButton />
+          </div>
+          {docsLinks.map(({ to, label }) => (
+            <Link
+              key={to}
+              to={to}
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-11 items-center font-medium"
+            >
+              {label}
+            </Link>
+          ))}
+          <div className="flex flex-col gap-3 pt-3 sm:max-w-sm">
+            {user ? (
               <Link
-                to="/docs"
+                to="/dashboard"
                 onClick={() => setMobileOpen(false)}
-                className="text-foreground font-medium transition-colors text-base"
+                className={cn(buttonVariants({ size: 'lg' }), 'gap-2 text-base')}
               >
-                {t('nav.docs')}
+                {t('nav.dashboard')}
+                <ArrowRight />
               </Link>
-            )}
-            {apiDocsEnabled && (
-              <Link
-                to="/api/docs"
-                onClick={() => setMobileOpen(false)}
-                className="text-foreground font-medium transition-colors text-base"
-              >
-                {t('nav.apiDocs')}
-              </Link>
-            )}
-            <div className="flex flex-col gap-3 pt-2">
-              {user ? (
-                <Button
-                  variant="exciting"
-                  size="lg"
-                  asChild
-                  className="w-full text-base font-semibold justify-center gap-2"
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'text-base')}
                 >
-                  <Link to="/dashboard" onClick={() => setMobileOpen(false)}>
-                    {t('nav.dashboard')}
-                    <ArrowRight className="size-4 shrink-0" />
-                  </Link>
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="lg"
-                    asChild
-                    className="w-full text-base justify-center"
-                  >
-                    <Link to="/login" onClick={() => setMobileOpen(false)}>
-                      {t('nav.logIn')}
-                    </Link>
-                  </Button>
-                  <Button size="lg" asChild className="w-full text-base justify-center">
-                    <Link to="/signup" onClick={() => setMobileOpen(false)}>
-                      {t('nav.signUp')}
-                    </Link>
-                  </Button>
-                </>
-              )}
-            </div>
+                  {t('nav.logIn')}
+                </Link>
+                <Link
+                  to="/signup"
+                  onClick={() => setMobileOpen(false)}
+                  className={cn(buttonVariants({ size: 'lg' }), 'text-base')}
+                >
+                  {t('nav.signUp')}
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

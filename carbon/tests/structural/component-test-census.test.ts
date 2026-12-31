@@ -22,22 +22,12 @@ const PREDATES = 'predates the census (2026-12-23)';
 
 /** Logic files with no component test yet, relative to src/client. */
 const UNTESTED: Record<string, string> = {
-  'components/AppSidebar.tsx': PREDATES,
-  'components/Carbon8Footer.tsx': PREDATES,
   'components/GitHubStarsButton.tsx': PREDATES,
-  'components/NewsletterSignup.tsx': PREDATES,
-  'components/NotificationDrawer.tsx': PREDATES,
   'components/admin/DockerLogs.tsx': PREDATES,
-  'components/sections/faq.tsx': PREDATES,
   'hooks/api/useAdminStats.ts': PREDATES,
   'hooks/api/useHostMaintenance.ts': PREDATES,
   'hooks/api/useSetupStatus.ts': PREDATES,
-  'pages/admin/Dashboard.tsx': PREDATES,
-  'pages/admin/Infrastructure.tsx': PREDATES,
   'pages/admin/Logs.tsx': PREDATES,
-  'pages/admin/Organizations.tsx': PREDATES,
-  'pages/admin/Settings.tsx': PREDATES,
-  'pages/admin/Theme.tsx': PREDATES,
 };
 
 function walk(dir: string): string[] {

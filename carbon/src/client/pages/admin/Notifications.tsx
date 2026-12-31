@@ -11,17 +11,11 @@ import {
 } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/components/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -145,13 +139,13 @@ async function deleteNotification(id: string): Promise<void> {
 function getTypeIcon(type: NotificationType) {
   switch (type) {
     case 'error':
-      return <AlertCircle className="size-4 text-destructive" />;
+      return <AlertCircle className="mt-1 size-4 shrink-0 text-destructive" />;
     case 'warning':
-      return <AlertTriangle className="size-4 text-warning" />;
+      return <AlertTriangle className="mt-1 size-4 shrink-0 text-warning" />;
     case 'success':
-      return <CheckCircle2 className="size-4 text-success" />;
+      return <CheckCircle2 className="mt-1 size-4 shrink-0 text-success" />;
     default:
-      return <Info className="size-4 text-info" />;
+      return <Info className="mt-1 size-4 shrink-0 text-info" />;
   }
 }
 
@@ -160,15 +154,16 @@ function getTypeBadgeVariant(type: NotificationType) {
     case 'error':
       return 'destructive';
     case 'warning':
-      return 'outline';
+      return 'warning';
     case 'success':
-      return 'default';
+      return 'success';
     default:
       return 'secondary';
   }
 }
 
 export default function AdminNotifications() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingNotification, setEditingNotification] = useState<AdminNotification | null>(null);
@@ -178,6 +173,7 @@ export default function AdminNotifications() {
   const {
     data: notifications = [],
     isLoading,
+    isLoadingError,
     error,
   } = useQuery({
     queryKey: ['admin-notifications'],
@@ -254,23 +250,28 @@ export default function AdminNotifications() {
       <ContentPanel variant="full">
         <Card>
           <CardHeader>
-            <CardTitle>All Notifications</CardTitle>
-            <CardDescription>
-              Active notifications are shown to users. Inactive notifications are hidden.
-            </CardDescription>
-            <CardAction>
-              <Button onClick={() => setIsCreateOpen(true)}>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="min-w-0 flex-1 basis-60">
+                <CardTitle>All Notifications</CardTitle>
+                <CardDescription>
+                  Active notifications are shown to users. Inactive notifications are hidden.
+                </CardDescription>
+              </div>
+              <Button
+                className="h-auto min-h-9 max-w-full py-2 whitespace-normal"
+                onClick={() => setIsCreateOpen(true)}
+              >
                 <Plus className="mr-2 size-4" />
                 Create Notification
               </Button>
-            </CardAction>
+            </div>
           </CardHeader>
           <CardContent>
             {isLoading ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="size-6 animate-spin text-muted-foreground" />
               </div>
-            ) : error ? (
+            ) : isLoadingError ? (
               <div className="py-8 text-center text-destructive">
                 {error instanceof Error ? error.message : 'Failed to load notifications'}
               </div>
@@ -283,12 +284,12 @@ export default function AdminNotifications() {
                 {notifications.map((notification) => (
                   <div
                     key={notification.id}
-                    className="flex items-center justify-between rounded-lg border p-4"
+                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border p-4"
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex min-w-0 flex-1 basis-40 items-start gap-3">
                       {getTypeIcon(notification.type)}
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <p className="font-medium">{notification.title}</p>
                           <Badge variant={getTypeBadgeVariant(notification.type)}>
                             {notification.type}
@@ -308,14 +309,18 @@ export default function AdminNotifications() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="ml-auto flex items-center gap-2 pointer-coarse:gap-3">
                       <Switch
+                        aria-label={t('admin.showToUsers', { name: notification.title })}
                         checked={notification.isActive}
                         onCheckedChange={() => handleToggleActive(notification)}
                         disabled={updateMutation.isPending}
                       />
                       <DropdownMenu>
-                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" />}>
+                        <DropdownMenuTrigger
+                          aria-label={t('common.actionsFor', { name: notification.title })}
+                          render={<Button variant="ghost" size="icon-sm" />}
+                        >
                           <MoreHorizontal className="size-4" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">

@@ -13,8 +13,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { load as loadYaml } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
+import { sourceFiles } from '../../_shared/source-files.js';
 
-type Step = { uses?: string; with?: Record<string, unknown> };
+type Step = {
+  uses?: string;
+  with?: Record<string, unknown>;
+  run?: string;
+  'working-directory'?: string;
+};
 type Job = {
   uses?: string;
   needs?: string | string[];
@@ -238,6 +244,24 @@ describe('workflow hardening census', () => {
       }
     });
   }
+
+  // A checkout that keeps no credentials leaves a plain `git push` without a login.
+  it('every push has a login: a checkout that keeps one, or gh for the push alone', () => {
+    const steps = FILES.flatMap((file) =>
+      Object.entries(read(file).jobs).flatMap(([job, j]) =>
+        (j.steps ?? [])
+          .filter((s) => /\bgit push\b/.test(s.run ?? ''))
+          .map((s) => `${file} ${job} ${s['working-directory'] ?? '.'}`),
+      ),
+    );
+    expect(steps.filter((key) => !(key in KEEPS_CREDENTIALS))).toEqual([]);
+
+    const pushing = sourceFiles(['scripts', 'tests/e2e'], { exts: ['.js', '.mjs', '.ts'] }).filter(
+      (f) => /'git',\s*\[[^\]]*'push'/.test(text(f)),
+    );
+    expect(pushing).toContain('tests/e2e/metrics/publish-perf-pr.ts');
+    for (const f of pushing) expect(text(f), f).toContain('gh auth git-credential');
+  });
 
   it('only the listed jobs may ask GitHub who they are, and no workflow lets every job', () => {
     const asking = FILES.flatMap((file) => {

@@ -97,14 +97,13 @@ export default function AdminUsers() {
     }
   };
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isLoadingError, error } = useQuery({
     queryKey: ['admin-users', search, sortBy, sortOrder, page],
     queryFn: () => fetchUsers({ search, sortBy, sortOrder, page, limit }),
   });
 
   const users = data?.users || [];
   const totalPages = data?.pagination.totalPages || 1;
-  const total = data?.pagination.total || 0;
 
   const sortOptions: Record<string, string> = {
     'created_at-desc': 'Newest first',
@@ -122,23 +121,23 @@ export default function AdminUsers() {
       <ContentPanel variant="full">
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <CardTitle>Users ({total})</CardTitle>
+                <CardTitle>Users{data && ` (${data.pagination.total})`}</CardTitle>
                 <CardDescription>A list of all registered users in the system.</CardDescription>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                <div className="relative w-full sm:w-64">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                   <Input
                     placeholder="Search by name or email..."
                     value={search}
                     onChange={(e) => handleSearch(e.target.value)}
-                    className="pl-8 w-64"
+                    className="pl-8"
                   />
                 </div>
                 <Select defaultValue="created_at-desc" value={sortValue} onValueChange={selectSort}>
-                  <SelectTrigger className="w-44">
+                  <SelectTrigger className="w-full sm:w-44">
                     <span>{sortOptions[sortValue]}</span>
                   </SelectTrigger>
                   <SelectContent>
@@ -158,7 +157,7 @@ export default function AdminUsers() {
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="size-6 animate-spin text-muted-foreground" />
               </div>
-            ) : error ? (
+            ) : isLoadingError ? (
               <div className="py-8 text-center text-destructive">
                 {error instanceof Error ? error.message : 'Failed to load users'}
               </div>

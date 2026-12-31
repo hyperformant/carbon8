@@ -63,21 +63,27 @@ afterEach(() => {
 });
 
 describe('StripeProvider.cancelActiveSubscriptions', () => {
-  it("lists the customer's active subscriptions and cancels each one", async () => {
-    stripeMock.subscriptions.list.mockResolvedValue({ data: [{ id: 'sub_a' }, { id: 'sub_b' }] });
+  it('cancels every subscription that can still charge, also one with a failed payment', async () => {
+    stripeMock.subscriptions.list.mockResolvedValue({
+      data: [
+        { id: 'sub_a', status: 'active' },
+        { id: 'sub_b', status: 'past_due' },
+        { id: 'sub_c', status: 'incomplete_expired' },
+      ],
+    });
 
     await new StripeProvider().cancelActiveSubscriptions('cus_1');
 
     expect(stripeMock.subscriptions.list).toHaveBeenCalledWith({
       customer: 'cus_1',
-      status: 'active',
+      limit: 100,
     });
     expect(stripeMock.subscriptions.cancel.mock.calls).toEqual([['sub_a'], ['sub_b']]);
   });
 });
 
 describe('PaddleProvider.cancelActiveSubscriptions', () => {
-  it('lists active subscriptions for the customer and cancels each immediately', async () => {
+  it('lists what can still charge the customer and cancels each immediately', async () => {
     fetchMock
       .mockResolvedValueOnce(json({ data: [{ id: 'sub_01a' }, { id: 'sub_01b' }], meta: {} }))
       .mockResolvedValueOnce(json({ data: { id: 'sub_01a', status: 'canceled' } }))
@@ -88,7 +94,7 @@ describe('PaddleProvider.cancelActiveSubscriptions', () => {
     expect(calls()).toEqual([
       {
         request:
-          'GET https://sandbox-api.paddle.com/subscriptions?customer_id=ctm_01&status=active&per_page=200',
+          'GET https://sandbox-api.paddle.com/subscriptions?customer_id=ctm_01&status=active%2Ctrialing%2Cpast_due%2Cpaused&per_page=200',
         body: undefined,
       },
       {
@@ -120,7 +126,7 @@ describe('PaddleProvider.cancelActiveSubscriptions', () => {
 });
 
 describe('PolarProvider.cancelActiveSubscriptions', () => {
-  it('lists active subscriptions for the customer and revokes each one', async () => {
+  it('lists what can still charge the customer and revokes each one', async () => {
     fetchMock
       .mockResolvedValueOnce(
         json({ items: [{ id: 'a1' }, { id: 'b2' }], pagination: { total_count: 2, max_page: 1 } }),
@@ -132,7 +138,7 @@ describe('PolarProvider.cancelActiveSubscriptions', () => {
 
     expect(calls()).toEqual([
       {
-        request: 'GET https://api.polar.sh/v1/subscriptions/?customer_id=cust-1&status=active&limit=100',
+        request: 'GET https://api.polar.sh/v1/subscriptions/?customer_id=cust-1&limit=100&status=active&status=trialing&status=past_due&status=unpaid&status=paused',
         body: undefined,
       },
       { request: 'DELETE https://api.polar.sh/v1/subscriptions/a1', body: undefined },

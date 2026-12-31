@@ -11,6 +11,12 @@
  */
 
 export {
+  appThemeQueryKey,
+  useAppTheme,
+  useChangeAppTheme,
+  useNavigation,
+} from './useAppTheme';
+export {
   authSettingsQueryKey,
   useAuthSettings,
   useDocsVisibility,

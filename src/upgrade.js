@@ -115,8 +115,8 @@ const SPEC = {
   summary: 'Upgrade infrastructure files to the latest template',
   description: [
     "Compares your project's infrastructure files against the latest template",
-    'and applies updates. User source code (src/**, content/**, migrations/**)',
-    'is never touched.',
+    'and applies updates. User source code (src/**, content/**,',
+    'db/migrations/**) is never touched.',
     '',
     'Files are classified into three categories:',
     "  Safe    Auto-replaced if you haven't modified them",

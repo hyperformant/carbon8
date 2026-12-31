@@ -48,6 +48,28 @@ describe('TwoFactorCodeForm', () => {
     expect(field).toHaveValue('');
   });
 
+  it.each([
+    ['a code of the authenticator', 'auth.mfa.codeLabel', '999999'],
+    ['a backup code', 'auth.mfa.backupLabel', 'aaaaa-bbbbb{Enter}'],
+  ])('keeps the focus on the field while it checks %s', async (_kind, label, code) => {
+    let refuse: (reason: Error) => void = () => {};
+    setup(() => new Promise((_, reject) => (refuse = reject)));
+    if (label === 'auth.mfa.backupLabel') {
+      await userEvent.click(screen.getByRole('button', { name: 'auth.mfa.useBackupCode' }));
+    }
+    const field = screen.getByLabelText(label);
+    await userEvent.type(field, code);
+    // A browser takes the focus from a field that gets disabled. This one only stops taking text.
+    expect(screen.getByRole('button', { name: 'auth.mfa.verifying' })).toBeDisabled();
+    expect(field).toBeEnabled();
+    expect(field).toHaveAttribute('readonly');
+
+    refuse(new Error('INVALID_CODE'));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(field).toHaveFocus();
+    expect(field).not.toHaveAttribute('readonly');
+  });
+
   it('submits a trimmed backup code as kind backup', async () => {
     const onSubmit = setup();
     await userEvent.click(screen.getByRole('button', { name: 'auth.mfa.useBackupCode' }));

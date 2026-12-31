@@ -109,7 +109,8 @@ describe('the fixture-secret check itself', () => {
   });
 
   it('refuses a value with only a short made-up run in it: chance puts those in real ones', () => {
-    const random = issued(fakeCloudflareToken).slice(0, 36);
+    // The cut can take the only digit away, and without one it is no token: hence the 7.
+    const random = `7${issued(fakeCloudflareToken).slice(1, 36)}`;
     for (const tail of ['qRsT', '0000', 'xxxx']) {
       expect(rulesIn(`CLOUDFLARE_API_TOKEN="${random}${tail}"`)).toEqual(['cloudflare-api-token']);
     }

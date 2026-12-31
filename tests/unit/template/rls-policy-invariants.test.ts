@@ -28,12 +28,14 @@ const sql = allMigrationsSql();
 describe('RLS: every public table is protected', () => {
   it('every CREATE TABLE has a matching ENABLE ROW LEVEL SECURITY', () => {
     const created = new Set<string>();
-    for (const m of sql.matchAll(/CREATE TABLE(?:\s+IF NOT EXISTS)?\s+(?:public\.)?"?(\w+)"?/gi)) {
+    for (const m of sql.matchAll(
+      /CREATE TABLE(?:\s+IF NOT EXISTS)?\s+(?:"?public"?\.)?"?(\w+)"?/gi,
+    )) {
       created.add(m[1].toLowerCase());
     }
     const rlsEnabled = new Set<string>();
     for (const m of sql.matchAll(
-      /ALTER TABLE\s+(?:public\.)?"?(\w+)"?\s+ENABLE ROW LEVEL SECURITY/gi,
+      /ALTER TABLE\s+(?:"?public"?\.)?"?(\w+)"?\s+ENABLE ROW LEVEL SECURITY/gi,
     )) {
       rlsEnabled.add(m[1].toLowerCase());
     }

@@ -7,6 +7,7 @@
 
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import '@/lib/i18n';
 import { PlanGate } from '@/components/PlanGate';
 
 const useSubscriptionMock = vi.hoisted(() => vi.fn());
@@ -17,6 +18,19 @@ function stubPlan(planId: 'free' | 'starter' | 'pro', isActive: boolean) {
 }
 
 describe('PlanGate', () => {
+  it.each([
+    ['loads', { isPending: true }, ''],
+    ['could not be loaded', { isLoadingError: true }, 'Your plan could not be loaded.'],
+  ])('asks nobody to upgrade while the plan %s', (_name, state, text) => {
+    useSubscriptionMock.mockReturnValue({ planId: 'free', isActive: false, ...state });
+    const { container } = render(
+      <PlanGate plan="pro" fallback={<span>upgrade prompt</span>}>
+        <span>secret feature</span>
+      </PlanGate>
+    );
+    expect(container.textContent).toBe(text);
+  });
+
   it('renders children when the active plan meets the requirement', () => {
     stubPlan('pro', true);
     render(

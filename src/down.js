@@ -13,7 +13,7 @@ import { parseFlagsOrExit } from './lib/cli/parse-flags.js';
 import { requireTTYOrFlags } from './lib/cli/tty-guard.js';
 import { localComposeEnv } from './lib/images.js';
 import { findOrphanStacks, formatStackPath, listCarbon8Stacks } from './lib/local-stacks.js';
-import { assertInProjectDir } from './lib/project-guard.js';
+import { assertInLocalDevDir } from './lib/project-guard.js';
 
 /** @type {import('./lib/cli/parse-flags.js').CommandSpec & { summary?: string, description?: string }} */
 export const SPEC = {
@@ -166,7 +166,7 @@ export async function run(args = []) {
   // Project guard runs first so an accidental `carbon8 down` from a
   // parent directory emits the canonical "not in a Carbon8 project"
   // message instead of a confusing package.json error.
-  assertInProjectDir();
+  assertInLocalDevDir();
 
   introCommand('down');
 

@@ -8,7 +8,8 @@ import {
   IconX as X,
 } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { PageHeader } from '@/components/PageHeader';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -27,9 +28,6 @@ interface BillingStatus {
    */
   envVars: readonly [apiKey: string, webhookSecret: string];
 }
-
-/** Stripe's variables, for when the status read fails: the server defaults to Stripe. */
-const DEFAULT_ENV_VARS = ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'] as const;
 
 interface PricesResponse {
   configured: boolean;
@@ -70,45 +68,33 @@ async function createPortalSession(): Promise<{ url: string }> {
   );
 }
 
-function formatCurrency(amount: number, currency: string): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency.toUpperCase(),
-  }).format(amount / 100);
-}
-
-function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-}
-
 export default function Billing() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
 
-  const { data: billingStatus, isLoading: isLoadingStatus } = useQuery({
+  const { data: billingStatus } = useQuery({
     queryKey: ['billing-status'],
     queryFn: fetchBillingStatus,
     enabled: !!user,
   });
 
-  const { data: pricesData } = useQuery({
+  const { data: pricesData, isLoadingError: pricesFailed } = useQuery({
     queryKey: ['billing-prices'],
     queryFn: fetchPrices,
     enabled: !!user,
   });
 
-  // The same cache entry the Dashboard and PlanGate read. It starts alongside
-  // the status request and stops once billing is known to be unconfigured.
+  // The same cache entry the Dashboard and PlanGate read.
   const {
     subscription,
-    planId: currentPlanId,
+    plan: currentPlan,
+    planName,
+    priceLabel,
     isActive,
-    isLoading: isLoadingSubscription,
-  } = useSubscription({ enabled: !!user && billingStatus?.configured !== false });
+    isPending,
+    isLoadingError,
+    refetch,
+  } = useSubscription();
 
   const checkoutMutation = useMutation({
     mutationFn: createCheckout,
@@ -122,6 +108,9 @@ export default function Billing() {
     onSuccess: (data) => {
       window.location.href = data.url;
     },
+    onError: (err) => {
+      toast.error(err.message);
+    },
   });
 
   const setupMutation = useMutation({
@@ -129,11 +118,21 @@ export default function Billing() {
     onSuccess: (data) => {
       window.location.href = data.url;
     },
+    onError: (err) => {
+      toast.error(err.message);
+    },
   });
 
-  const isLoading = isLoadingStatus || isLoadingSubscription;
   const hasActiveSubscription = subscription && isActive;
-  const [apiKeyVar, webhookSecretVar] = billingStatus?.envVars ?? DEFAULT_ENV_VARS;
+  // While the status is not known, only the notice is missing.
+  const notConfigured = billingStatus?.configured === false;
+  const periodEnd =
+    subscription?.currentPeriodEnd &&
+    new Date(subscription.currentPeriodEnd).toLocaleDateString(i18n.resolvedLanguage, {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
 
   type DisplayPlan = Plan & { stripePriceIds?: { monthly?: string } | null };
   const displayPlans: DisplayPlan[] = pricesData?.plans ?? plans;
@@ -142,19 +141,49 @@ export default function Billing() {
     return plan.stripePriceIds?.monthly;
   }
 
+  // Until the subscription is here nothing below is known, and a paying customer must not
+  // read that their plan is the free one or that they have no card.
+  if (isPending || isLoadingError) {
+    return (
+      <>
+        <PageHeader title={t('billing.title')} description={t('billing.description')} />
+        <ContentPanel variant="narrow">
+          <Card>
+            <CardContent className="flex flex-col items-center gap-4 py-8">
+              {isLoadingError ? (
+                <>
+                  <p className="text-center text-destructive">{t('billing.planFailed')}</p>
+                  <Button variant="outline" size="sm" onClick={() => refetch()}>
+                    {t('common.retry')}
+                  </Button>
+                </>
+              ) : (
+                <Loader2 className="size-6 animate-spin text-muted-foreground" />
+              )}
+            </CardContent>
+          </Card>
+        </ContentPanel>
+      </>
+    );
+  }
+
   return (
     <>
       <PageHeader title={t('billing.title')} description={t('billing.description')} />
 
       <ContentPanel variant="narrow">
-        {!billingStatus?.configured && !isLoadingStatus && (
+        {notConfigured && (
           <Alert>
             <AlertCircle className="size-4" />
             <AlertDescription>
-              Billing is not configured. Set{' '}
-              <code className="bg-muted px-1 rounded">{apiKeyVar}</code> and{' '}
-              <code className="bg-muted px-1 rounded">{webhookSecretVar}</code> in your environment
-              to enable billing.
+              <Trans
+                i18nKey="billing.notConfigured"
+                values={{
+                  apiKey: billingStatus.envVars[0],
+                  webhookSecret: billingStatus.envVars[1],
+                }}
+                components={{ code: <code className="bg-muted px-1 rounded-sm" /> }}
+              />
             </AlertDescription>
           </Alert>
         )}
@@ -164,35 +193,35 @@ export default function Billing() {
           <Card>
             <CardHeader>
               <CardTitle>{t('billing.currentPlan')}</CardTitle>
-              <CardDescription>
-                You are on the{' '}
-                <span className="font-semibold text-foreground">{subscription.product.name}</span>{' '}
-                plan.
-              </CardDescription>
+              {currentPlan && (
+                <CardDescription>
+                  <Trans
+                    i18nKey="billing.onPlan"
+                    values={{ plan: currentPlan.name }}
+                    components={{ strong: <strong className="font-semibold text-foreground" /> }}
+                  />
+                </CardDescription>
+              )}
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-semibold">{subscription.product.name}</p>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border p-4">
+                <div className="min-w-0 flex-1 basis-32">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-semibold">{planName}</p>
                     {subscription.status === 'trialing' && (
                       <Badge variant="secondary">{t('billing.trial')}</Badge>
                     )}
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    {formatCurrency(subscription.price.unitAmount, subscription.price.currency)}/
-                    {subscription.price.interval}
-                  </p>
-                  {subscription.cancelAtPeriodEnd && (
+                  {priceLabel && <p className="text-sm text-muted-foreground">{priceLabel}</p>}
+                  {subscription.cancelAtPeriodEnd && periodEnd && (
                     <p className="text-sm text-warning mt-1">
-                      {t('billing.cancelsOn', {
-                        date: formatDate(subscription.currentPeriodEnd),
-                      })}
+                      {t('billing.cancelsOn', { date: periodEnd })}
                     </p>
                   )}
                 </div>
                 <Button
                   variant="outline"
+                  className="ml-auto"
                   onClick={() => portalMutation.mutate()}
                   disabled={portalMutation.isPending}
                 >
@@ -204,12 +233,16 @@ export default function Billing() {
                   {t('common.manage')}
                 </Button>
               </div>
-              <p className="text-sm text-muted-foreground">
-                {subscription.cancelAtPeriodEnd
-                  ? 'Your subscription will end on '
-                  : 'Next billing date: '}
-                {formatDate(subscription.currentPeriodEnd)}
-              </p>
+              {periodEnd && (
+                <p className="text-sm text-muted-foreground">
+                  {t(
+                    subscription.cancelAtPeriodEnd
+                      ? 'billing.subscriptionEndsOn'
+                      : 'billing.nextBillingDate',
+                    { date: periodEnd }
+                  )}
+                </p>
+              )}
             </CardContent>
           </Card>
         )}
@@ -226,98 +259,91 @@ export default function Billing() {
                 : t('billing.choosePlanDescription')}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-            {isLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="size-6 animate-spin text-muted-foreground" />
-              </div>
-            ) : (
-              <>
-                {/* Plan cards */}
-                <div className="grid gap-4 md:grid-cols-3">
-                  {displayPlans.map((plan) => {
-                    const isCurrentPlan = plan.id === currentPlanId;
-                    const priceId = getPriceId(plan);
+          <CardContent className="@container space-y-6">
+            {pricesFailed && !hasActiveSubscription && (
+              <p className="text-sm text-destructive">{t('billing.pricesFailed')}</p>
+            )}
+            {/* Plan cards */}
+            <div className="grid grid-cols-1 gap-4 @xl:grid-cols-3">
+              {displayPlans.map((plan) => {
+                const isCurrentPlan = plan.id === currentPlan?.id;
+                const priceId = getPriceId(plan);
 
-                    return (
-                      <div
-                        key={plan.id}
-                        className={`relative rounded-lg border p-5 flex flex-col ${
-                          plan.popular ? 'border-primary shadow-sm' : ''
-                        } ${isCurrentPlan ? 'bg-muted/50' : ''}`}
-                      >
-                        {plan.popular && (
-                          <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                            <Badge>{t('common.popular')}</Badge>
-                          </div>
-                        )}
-                        <div className="mb-4">
-                          <h3 className="font-semibold text-lg">{plan.name}</h3>
-                          <p className="text-sm text-muted-foreground mt-1">{plan.description}</p>
-                        </div>
-                        <div className="mb-4">
-                          <span className="text-3xl font-bold">{formatPlanPrice(plan)}</span>
-                        </div>
-                        <ul className="space-y-2 mb-6 flex-1">
-                          {plan.features.map((feature) => (
-                            <li key={feature.text} className="flex items-center gap-2 text-sm">
-                              {feature.included ? (
-                                <Check className="size-4 text-primary shrink-0" />
-                              ) : (
-                                <X className="size-4 text-muted-foreground/50 shrink-0" />
-                              )}
-                              <span className={feature.included ? '' : 'text-muted-foreground/50'}>
-                                {feature.text}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                        {isCurrentPlan ? (
-                          <Button variant="outline" disabled className="w-full">
-                            {t('billing.currentPlanButton')}
-                          </Button>
-                        ) : hasActiveSubscription ? (
-                          <Button
-                            variant={plan.popular ? 'default' : 'outline'}
-                            className="w-full"
-                            onClick={() => portalMutation.mutate()}
-                            disabled={portalMutation.isPending}
-                          >
-                            {portalMutation.isPending && (
-                              <Loader2 className="mr-2 size-4 animate-spin" />
-                            )}
-                            {t('billing.switchPlan')}
-                          </Button>
-                        ) : plan.id === 'free' ? (
-                          <Button variant="outline" disabled className="w-full">
-                            {t('billing.currentPlanButton')}
-                          </Button>
-                        ) : (
-                          <Button
-                            variant={plan.popular ? 'default' : 'outline'}
-                            className="w-full"
-                            onClick={() => priceId && checkoutMutation.mutate(priceId)}
-                            disabled={
-                              checkoutMutation.isPending || !billingStatus?.configured || !priceId
-                            }
-                          >
-                            {checkoutMutation.isPending && (
-                              <Loader2 className="mr-2 size-4 animate-spin" />
-                            )}
-                            {t('billing.upgrade')}
-                          </Button>
-                        )}
+                return (
+                  <div
+                    key={plan.id}
+                    className={`relative rounded-lg border p-5 flex flex-col ${
+                      plan.popular ? 'border-primary' : ''
+                    } ${isCurrentPlan ? 'border-primary ring-1 ring-primary' : ''}`}
+                  >
+                    {plan.popular && (
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                        <Badge className="bg-background">{t('common.popular')}</Badge>
                       </div>
-                    );
-                  })}
-                </div>
+                    )}
+                    <div className="mb-4">
+                      <h3 className="font-semibold text-lg">{plan.name}</h3>
+                      <p className="text-sm text-muted-foreground mt-1">{plan.description}</p>
+                    </div>
+                    <div className="mb-4">
+                      <span className="text-3xl font-bold">{formatPlanPrice(plan)}</span>
+                    </div>
+                    <ul className="space-y-2 mb-6 flex-1">
+                      {plan.features.map((feature) => (
+                        <li key={feature.text} className="flex items-center gap-2 text-sm">
+                          {feature.included ? (
+                            <Check className="size-4 text-primary shrink-0" />
+                          ) : (
+                            <X className="size-4 text-muted-foreground shrink-0" />
+                          )}
+                          <span className={feature.included ? '' : 'text-muted-foreground'}>
+                            {feature.text}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    {isCurrentPlan ? (
+                      <Button variant="outline" disabled className="w-full">
+                        {t('billing.currentPlanButton')}
+                      </Button>
+                    ) : hasActiveSubscription ? (
+                      <Button
+                        variant={plan.popular ? 'default' : 'outline'}
+                        className="w-full"
+                        onClick={() => portalMutation.mutate()}
+                        disabled={portalMutation.isPending}
+                      >
+                        {portalMutation.isPending && (
+                          <Loader2 className="mr-2 size-4 animate-spin" />
+                        )}
+                        {t('billing.switchPlan')}
+                      </Button>
+                    ) : plan.id === 'free' ? (
+                      <Button variant="outline" disabled className="w-full">
+                        {t('billing.currentPlanButton')}
+                      </Button>
+                    ) : (
+                      <Button
+                        variant={plan.popular ? 'default' : 'outline'}
+                        className="w-full"
+                        onClick={() => priceId && checkoutMutation.mutate(priceId)}
+                        disabled={checkoutMutation.isPending || notConfigured || !priceId}
+                      >
+                        {checkoutMutation.isPending && (
+                          <Loader2 className="mr-2 size-4 animate-spin" />
+                        )}
+                        {t('billing.upgrade')}
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
 
-                {checkoutMutation.error && (
-                  <p className="text-sm text-destructive text-center">
-                    {checkoutMutation.error.message}
-                  </p>
-                )}
-              </>
+            {checkoutMutation.error && (
+              <p className="text-sm text-destructive text-center">
+                {checkoutMutation.error.message}
+              </p>
             )}
           </CardContent>
         </Card>
@@ -330,9 +356,9 @@ export default function Billing() {
           </CardHeader>
           <CardContent>
             {hasActiveSubscription ? (
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border p-4">
+                <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border-strong">
                     <CreditCard className="size-5 text-muted-foreground" />
                   </div>
                   <div>
@@ -342,6 +368,7 @@ export default function Billing() {
                 </div>
                 <Button
                   variant="outline"
+                  className="ml-auto"
                   onClick={() => portalMutation.mutate()}
                   disabled={portalMutation.isPending}
                 >
@@ -354,9 +381,9 @@ export default function Billing() {
                 </Button>
               </div>
             ) : (
-              <div className="flex items-center justify-between rounded-lg border border-dashed p-6">
-                <div className="flex items-center gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-dashed p-6">
+                <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border-strong">
                     <CreditCard className="size-5 text-muted-foreground" />
                   </div>
                   <div>
@@ -368,8 +395,9 @@ export default function Billing() {
                 </div>
                 <Button
                   variant="outline"
+                  className="ml-auto"
                   onClick={() => setupMutation.mutate()}
-                  disabled={setupMutation.isPending || !billingStatus?.configured}
+                  disabled={setupMutation.isPending || notConfigured}
                 >
                   {setupMutation.isPending ? (
                     <Loader2 className="mr-2 size-4 animate-spin" />

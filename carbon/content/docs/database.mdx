@@ -10,21 +10,25 @@ Your application runs on PostgreSQL. The browser never talks to the database: it
 
 ## Schema Overview
 
-The initial migration (`db/migrations/00001_init.sql`) creates the following tables:
+Tables are defined in `src/server/db/schema.ts`. The baseline migrations (`0000_baseline_pre.sql` to `0002_baseline_post.sql` in `db/migrations/`) create the following ones:
 
 | Table | Purpose |
 |-------|---------|
+| `user`, `session`, `account`, `verification`, `two_factor`, `passkey` | Accounts, sessions and sign-in methods (Better Auth). Server only: they hold password hashes and tokens, so no user request can read them |
 | `organizations` | Multi-tenant orgs with name, slug, and plan (FREE, STARTER, PRO, ENTERPRISE) |
 | `memberships` | User-org relationships with role (OWNER, ADMIN, MEMBER) |
+| `organization_invitations` | Pending invitations to an org, by email |
 | `customers` | Billing customer records, linked to a user or organization (any provider) |
 | `subscriptions` | Billing subscription data (status, period, cancellation) |
 | `notifications` | System-wide or org-specific notifications with scheduling |
 | `notification_dismissals` | Tracks which notifications each user has dismissed |
 | `failed_login_attempts` | Brute force protection (email, IP, timestamp) |
+| `security_events` | Audit log of sign-ins and account changes (see [Security Events](/docs/authentication#security-events-and-alerts)) |
 | `app_settings` | Key-value store for global config (e.g., MFA enforcement) |
 | `cron_job_history` | Background job execution tracking (pg_cron, see [Background Jobs](/docs/background-jobs)) |
 | `contact_submissions` | Contact form submissions (name, email, subject, message, status) |
 | `newsletter_subscribers` | Newsletter subscribers with double opt-in (email, status, confirmation token) |
+| `crawler_hits`, `crawler_hits_daily` | Visits by AI and search crawlers, and their daily totals (see [AI Visibility](/docs/seo#ai-visibility-dashboard)) |
 
 ## Migrations
 
@@ -36,53 +40,72 @@ npm run db:migrate
 
 ### Conventions
 
-- **Naming**: Use zero-padded sequential numbering: `00001_init.sql`, `00002_my_feature.sql`
+- **Naming**: `drizzle-kit` numbers the files for you: `0003_my_feature.sql`. You choose the part after the number
 - **RLS**: Always enable RLS on new tables and add policies
-- **Timestamps**: Include `created_at` and `updated_at` columns with `TIMESTAMPTZ DEFAULT NOW()`
+- **Timestamps**: Include `created_at` and `updated_at` with the `createdAt()` and `updatedAt()` helpers in `schema.ts`
 - **Triggers**: Always add the `update_updated_at()` trigger for auto-updating `updated_at`
 - **Indexes**: Add indexes for foreign keys and frequently queried columns
 
 ### Creating a New Table
 
-Create a migration file with the table, index, RLS policies, and trigger:
+`src/server/db/schema.ts` is the source of truth, and `drizzle-kit` writes the SQL from it. So a new table starts there, with its index and its RLS policies:
+
+```typescript
+// src/server/db/schema.ts
+
+export const myTable = pgTable(
+  'my_table',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').notNull(),
+    name: text('name').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'my_table_user_id_fkey',
+      columns: [t.userId],
+      foreignColumns: [user.id],
+    }).onDelete('cascade'),
+    index('idx_my_table_user_id').on(t.userId),
+
+    // CRUD policies. appUser: the role every user request runs as.
+    // The first policy also turns RLS on for the table.
+    pgPolicy('Users can view their own items', {
+      for: 'select',
+      to: appUser,
+      using: sql`user_id = (SELECT app.user_id())`,
+    }),
+    pgPolicy('Users can create their own items', {
+      for: 'insert',
+      to: appUser,
+      withCheck: sql`user_id = (SELECT app.user_id())`,
+    }),
+    pgPolicy('Users can update their own items', {
+      for: 'update',
+      to: appUser,
+      using: sql`user_id = (SELECT app.user_id())`,
+      withCheck: sql`user_id = (SELECT app.user_id())`,
+    }),
+    pgPolicy('Users can delete their own items', {
+      for: 'delete',
+      to: appUser,
+      using: sql`user_id = (SELECT app.user_id())`,
+    }),
+  ]
+);
+```
+
+Then generate two migrations. The first is complete. The second is an empty file for what `drizzle-kit` cannot write: triggers, functions, grants, cron schedules and seed rows.
+
+```bash
+npx drizzle-kit generate --name add_my_table
+npx drizzle-kit generate --custom --name my_table_trigger
+```
 
 ```sql
--- db/migrations/00002_my_table.sql
-
-CREATE TABLE IF NOT EXISTS my_table (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_my_table_user_id ON my_table(user_id);
-
--- Enable RLS
-ALTER TABLE my_table ENABLE ROW LEVEL SECURITY;
-
--- CRUD policies. TO app_user: the role every user request runs as.
-CREATE POLICY "Users can view their own items"
-  ON my_table FOR SELECT
-  TO app_user
-  USING (user_id = (SELECT app.user_id()));
-
-CREATE POLICY "Users can create their own items"
-  ON my_table FOR INSERT
-  TO app_user
-  WITH CHECK (user_id = (SELECT app.user_id()));
-
-CREATE POLICY "Users can update their own items"
-  ON my_table FOR UPDATE
-  TO app_user
-  USING (user_id = (SELECT app.user_id()))
-  WITH CHECK (user_id = (SELECT app.user_id()));
-
-CREATE POLICY "Users can delete their own items"
-  ON my_table FOR DELETE
-  TO app_user
-  USING (user_id = (SELECT app.user_id()));
+-- db/migrations/0004_my_table_trigger.sql
 
 -- Auto-update updated_at
 CREATE TRIGGER my_table_updated_at
@@ -91,13 +114,24 @@ CREATE TRIGGER my_table_updated_at
   EXECUTE FUNCTION update_updated_at();
 ```
 
+Put `--> statement-breakpoint` on a line between two statements in one file. Then apply both with `npm run db:migrate`.
+
+Four rules keep your data safe and every database on the same history:
+
+- **Always create the file with `drizzle-kit generate`.** The list in `db/migrations/meta/` says what to run, and a `.sql` file you add by hand is not on it, so it never runs.
+- **Never edit a migration that has already run.** The file then no longer matches what the database recorded, and the next `npm run db:migrate` or deploy stops with an error. Write a new migration instead.
+- **All pending migrations run in one transaction**, so either all of them apply or none do. Statements that Postgres refuses inside a transaction, such as `CREATE INDEX CONCURRENTLY`, do not work in a migration.
+- **Say so when you rename.** After you rename a column or table in `schema.ts`, `drizzle-kit generate` asks whether it is new or renamed. Choose renamed, or the old one is dropped with its data.
+
 ### Migrating a live app
 
-Your app applies pending migrations itself when it starts, while the previous version may still be serving traffic. Three habits keep that safe:
+Every deploy applies pending migrations just before it starts the new version of your app, while the previous version may still be serving traffic. The app itself only checks that they ran, and answers 503 until they have. Three habits keep that safe:
 
 - **Set a lock timeout on busy tables.** Changing a table locks it. If a long query is already using the table, your migration waits for it, and every new query on that table waits behind your migration, so the app stalls. Start a migration that touches a busy table with `SET LOCAL lock_timeout = '5s';`. If the lock does not come in time, the migration fails cleanly, nothing is applied, and you can deploy again at a quieter moment.
 - **Expand, then contract.** During a rollout, old and new versions of your app run side by side against the new schema. So never drop or rename a column the old version still reads in the same deploy. Add the new column first and ship code that handles both, then remove the old column in a later deploy.
-- **Keep each migration short.** A deploy waits about 10 minutes on Kubernetes, and about 2.5 minutes on Docker Compose, for migrations to finish. A longer migration is still running when the deploy reports failure. Backfill big tables in batches (a script or a [background job](/docs/background-jobs)) rather than in one migration.
+- **Keep each migration short.** A deploy waits about 10 minutes on Kubernetes, and up to 30 minutes on Docker Compose, for migrations to finish. A longer migration is still running when the deploy reports failure. Backfill big tables in batches (a script or a [background job](/docs/background-jobs)) rather than in one migration.
+
+Before a migration that deletes or rewrites data, take a backup with `carbon8 backup` (see [Backup & Restore](/docs/deployment#backup--restore)). A migration has no undo.
 
 ## Row-Level Security
 
@@ -109,7 +143,7 @@ A few rules keep policies correct:
 - Give every `UPDATE` policy a `WITH CHECK` that mirrors its `USING`. `USING` decides which rows you may change, `WITH CHECK` decides what they may become, and Postgres checks them separately.
 - Target policies `TO app_user`, the role user requests run as.
 
-Policies also use helper functions defined in the initial migration:
+Policies also use helper functions defined in the first baseline migration (`0000_baseline_pre.sql`):
 
 ### RLS Helper Functions
 
@@ -121,9 +155,11 @@ Policies also use helper functions defined in the initial migration:
 | `get_user_customer_ids()` | `SETOF UUID` | Customer IDs for the user or their orgs |
 | `is_super_admin()` | `BOOLEAN` | `true` if the user's `"user".role` is `super_admin` |
 
-All helper functions use `SECURITY DEFINER` so they can read the `memberships` table regardless of the calling user's permissions.
+All helper functions use `SECURITY DEFINER` so they can read `memberships`, `customers` and `user` regardless of the calling user's permissions.
 
 ### Common Policy Patterns
+
+These are written as SQL. In `schema.ts`, the same conditions go into `using` and `withCheck` of a `pgPolicy`, as in [Creating a New Table](#creating-a-new-table).
 
 **User-owned data**: rows belong to a specific user:
 
@@ -163,12 +199,30 @@ CREATE POLICY "Super admins can do anything"
   WITH CHECK (is_super_admin());
 ```
 
+## Connecting to the Database
+
+On your machine, connect any Postgres client to the local database (see [Debugging](/docs/development#debugging)).
+
+A deployed database is not open to the internet. `carbon8 shell` opens a terminal that can reach the environment's servers, and from there you get a SQL prompt:
+
+```bash
+carbon8 shell prod
+
+# Kubernetes
+kubectl exec -it -n carbon8 db-0 -c db -- psql -U postgres
+
+# Docker Compose (`carbon8 status` lists the server's IP)
+ssh -t root@<server-ip> 'cd /opt/<project-name> && sh vc-compose exec db psql -U postgres'
+```
+
+`postgres` owns the database, so RLS does not apply to it: you see every row, and a wrong `DELETE` takes effect at once. Change tables with a migration, never by hand here, or your migrations stop describing the database.
+
 ## Server-Side Queries
 
-The API server talks to Postgres directly with [Drizzle](https://orm.drizzle.team). Tables are defined in `src/server/db/schema.ts` (add yours there after its migration), and every query goes through `src/server/db/client.ts`, which gives you two ways in:
+The API server talks to Postgres directly with [Drizzle](https://orm.drizzle.team). Tables are defined in `src/server/db/schema.ts`, and every query goes through `src/server/db/client.ts`, which gives you two ways in:
 
 - **`withUserDb(userId, fn)`** runs `fn` as the signed-in user (pass `null` for an anonymous visitor). RLS applies to every statement inside, so a forgotten `where` still cannot leak another user's rows. Use this by default.
-- **`adminDb`** runs as the server itself and bypasses RLS. Use it only for work no user is behind (webhooks, admin tools, background jobs), and check yourself that the caller may touch the rows first.
+- **`adminDb`** runs as the server itself and bypasses RLS. Use it only for work no user is behind (webhooks, admin tools, background jobs), and check yourself that the caller may touch the rows first. A test (`tests/structural/db-access-census.test.ts`) lists the files that may use it and fails for any other, so add yours there with the reason.
 
 ```typescript
 import { eq } from 'drizzle-orm';
@@ -177,7 +231,7 @@ import { myTable } from '../../db/schema';
 
 // As the signed-in user (row-level security applies). Use this by default.
 const rows = await withUserDb(user.id, (tx) =>
-  tx.select().from(myTable).where(eq(myTable.organizationId, orgId))
+  tx.select().from(myTable).where(eq(myTable.name, 'First item'))
 );
 
 // As the server itself (bypasses RLS): webhooks, admin tools, jobs only,
@@ -236,11 +290,11 @@ itemRoutes.post('/', async (c) => {
 });
 ```
 
-Mount it in `src/server/index.ts` with `app.route('/api/v1/items', itemRoutes)`.
+Mount it in `src/server/index.ts` with `app.route('/api/v1/items', itemRoutes)`. Then describe both routes in `src/server/openapi.ts`, which is what the API docs show. A test (`tests/unit/server/openapi.test.ts`) fails while a route is missing there.
 
 ## TanStack Query
 
-Use TanStack Query for client-side data fetching with caching, deduplication, and automatic refetching. `apiJson` from `src/client/lib/api.ts` calls your API with the user's session token attached, and throws on an error response so TanStack Query sees it.
+Use TanStack Query for client-side data fetching with caching, deduplication, and automatic refetching. `apiJson` from `src/client/lib/api.ts` calls your API and throws on an error response so TanStack Query sees it. The browser sends the session cookie by itself, so there is no token to attach.
 
 ### Fetching Data
 

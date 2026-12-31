@@ -1,5 +1,4 @@
 import {
-  createContext,
   type ReactNode,
   useCallback,
   useContext,
@@ -14,6 +13,7 @@ import { useMfaRequired } from '../../hooks/api';
 import { apiFetch, type StepUpReason, setStepUpHandler } from '../../lib/api';
 import { type AuthSession, type AuthUser, authClient } from '../../lib/auth-client';
 import { AuthRequestError, unwrap } from '../../lib/auth-errors';
+import { AuthContext } from '../../lib/contexts';
 import { passkeysSupported } from '../../lib/passkeys';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { PasskeyButton } from './PasskeyButton';
@@ -93,7 +93,7 @@ type ImpersonationInfo = {
 
 type ProfileFields = { name?: string; image?: string; onboardingCompleted?: boolean };
 
-type AuthContextType = {
+export type AuthContextType = {
   user: AuthUser | null;
   /** The current session (no token: the cookie is HttpOnly). */
   session: AuthSession | null;
@@ -167,8 +167,6 @@ type AuthContextType = {
 };
 
 export type PasskeyInfo = { id: string; name?: string | null; createdAt?: Date | string | null };
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 async function listPasskeys(): Promise<PasskeyInfo[]> {
   return unwrap(await authClient.passkey.listUserPasskeys()) ?? [];

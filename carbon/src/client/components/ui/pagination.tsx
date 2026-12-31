@@ -22,7 +22,7 @@ function PaginationContent({ className, ...props }: React.ComponentProps<'ul'>) 
   return (
     <ul
       data-slot="pagination-content"
-      className={cn('gap-1 flex items-center', className)}
+      className={cn('gap-1 pointer-coarse:gap-2 flex items-center', className)}
       {...props}
     />
   );

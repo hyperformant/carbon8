@@ -94,15 +94,21 @@ describe('carbon8: a directory without .carbon8.json is not a project', () => {
   beforeEach(() => {
     tmp = createTempDir('vc-nomanifest-');
     writeFileSync(join(tmp, 'docker-compose.yml'), 'services: {}\n');
-    writeFileSync(join(tmp, 'package.json'), JSON.stringify({ name: 'some-app' }));
     writeFileSync(join(tmp, '.env.local'), 'PROJECT_NAME=some-app\n');
   });
 
-  for (const { name, argv } of [
-    { name: 'access', argv: ['access', 'list'] },
-    { name: 'destroy', argv: ['destroy', 'prod', '-y'] },
+  for (const { pkg, argv } of [
+    { pkg: 'some-app', argv: ['up'] },
+    { pkg: 'some-app', argv: ['access', 'list'] },
+    { pkg: 'some-app', argv: ['destroy', 'prod', '-y'] },
+    // The template's own source folder: only up, down and reset run there
+    // (template-source.test.ts).
+    { pkg: 'carbon8-template', argv: ['access', 'list'] },
+    { pkg: 'carbon8-template', argv: ['deploy', 'prod', '-y'] },
+    { pkg: 'carbon8-template', argv: ['destroy', 'prod', '-y'] },
   ]) {
-    it(`${name} refuses and exits 1`, () => {
+    it(`${argv[0]} refuses in ${pkg} and exits 1`, () => {
+      writeFileSync(join(tmp, 'package.json'), JSON.stringify({ name: pkg }));
       const result = runCli(argv[0], argv.slice(1), { cwd: tmp, timeoutMs: 15_000 });
       const combined = `${result.stdout}\n${result.stderr}`;
       expect(result.exitCode, combined).toBe(1);

@@ -48,12 +48,12 @@ describe('RLS: every public table is protected', () => {
   // writable by every signed-in user.
   it('every CREATE TABLE has a matching ENABLE ROW LEVEL SECURITY', () => {
     const created = new Set<string>();
-    for (const m of sql.matchAll(/CREATE TABLE(?:\s+IF NOT EXISTS)?\s+(?:public\.)?"?(\w+)"?/gi)) {
+    for (const m of sql.matchAll(/CREATE TABLE(?:\s+IF NOT EXISTS)?\s+(?:"?public"?\.)?"?(\w+)"?/gi)) {
       created.add(m[1].toLowerCase());
     }
     const rlsEnabled = new Set<string>();
     for (const m of sql.matchAll(
-      /ALTER TABLE\s+(?:public\.)?"?(\w+)"?\s+ENABLE ROW LEVEL SECURITY/gi
+      /ALTER TABLE\s+(?:"?public"?\.)?"?(\w+)"?\s+ENABLE ROW LEVEL SECURITY/gi
     )) {
       rlsEnabled.add(m[1].toLowerCase());
     }
@@ -446,6 +446,18 @@ describe('Rate limiting: abuse-prone routes are protected', () => {
     expect(index).toContain("app.use('/api/health/*'");
   });
 
+  it.runIf(index)('the public theme stylesheet has its own limit, ahead of the session', () => {
+    // The first paint of every page waits for it. Behind the session middleware
+    // it would also wait for a database lookup, up to 35 s on a hung database.
+    const route = index.search(
+      /app\.get\('\/api\/theme', createRateLimiter\(\{ windowMs: 60 \* 1000, max: 100 \}\)/
+    );
+    expect(route).toBeGreaterThan(-1);
+    for (const later of ['apiCors()', 'csrfProtection()', "'/api/*', sessionMiddleware"]) {
+      expect(index.indexOf(later), later).toBeGreaterThan(route);
+    }
+  });
+
   it('password sign-in has a dedicated strict limiter (10 per 15 min per IP)', () => {
     const caps = srv('middleware/auth-rate-limits.ts');
     expect(caps).toMatch(
@@ -482,17 +494,6 @@ describe('Session cookies: the split-cookie contract holds', () => {
       return /\.(ts|tsx)$/.test(e.name) ? [[rel, read(rel)] as [string, string]] : [];
     });
   })('src/client');
-
-  it('the OpenAPI spec documents the session cookie, not a Bearer token', () => {
-    // The API reads only the session cookie; a spec promising Bearer auth
-    // sends integrators (and agents) after a header the server ignores.
-    const index = read('src/server/index.ts');
-    expect(index).not.toMatch(/bearerAuth|scheme:\s*'bearer'/);
-    expect(index).toMatch(/sessionCookie:\s*\{\s*type:\s*'apiKey',\s*in:\s*'cookie'/);
-    const uses = index.match(/security:\s*\[\{\s*(\w+):/g) ?? [];
-    expect(uses.length).toBeGreaterThan(0);
-    for (const u of uses) expect(u).toMatch(/sessionCookie/);
-  });
 
   it('the SPA keeps no session of its own: no client code handles a session token', () => {
     for (const [rel, src] of clientSources) {

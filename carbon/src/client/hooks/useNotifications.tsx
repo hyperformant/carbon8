@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
+import { type ReactNode, useCallback, useContext, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { ApiError, apiJson } from '@/lib/api';
+import { NotificationContext } from '@/lib/contexts';
 
 export type NotificationType = 'info' | 'warning' | 'error' | 'success';
 export type NotificationVisibility = 'all' | 'authenticated' | 'public';
@@ -20,19 +23,30 @@ export type Notification = {
   createdAt: string;
 };
 
-type NotificationContextValue = {
+export type NotificationContextValue = {
   notifications: Notification[];
   hasNotifications: boolean;
   isLoading: boolean;
+  /** Failed, with none loaded before. */
+  isLoadingError: boolean;
   isDrawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
   toggleDrawer: () => void;
-  dismissNotification: (id: string) => Promise<void>;
+  dismissNotification: (id: string) => void;
   refetch: () => void;
 };
 
-const NotificationContext = createContext<NotificationContextValue | null>(null);
+/** What was closed in this browser. A visitor has no account that could remember it. */
+const CLOSED_KEY = 'closed-notifications';
+function closedHere(): string[] {
+  try {
+    return (localStorage.getItem(CLOSED_KEY) ?? '').split(' ');
+  } catch {
+    // Storage is blocked, so nothing was closed.
+    return [];
+  }
+}
 
 async function fetchNotifications(): Promise<Notification[]> {
   try {
@@ -41,7 +55,8 @@ async function fetchNotifications(): Promise<Notification[]> {
       {},
       'Failed to fetch notifications'
     );
-    return data.notifications;
+    const closed = closedHere();
+    return data.notifications.filter(({ id }) => !closed.includes(id));
   } catch (err) {
     // Signed out: no notifications, not an error.
     if (err instanceof ApiError && err.status === 401) return [];
@@ -58,6 +73,7 @@ async function dismissNotificationApi(notificationId: string): Promise<void> {
 }
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -65,6 +81,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const {
     data: notifications = [],
     isLoading,
+    isLoadingError,
     refetch,
   } = useQuery({
     queryKey: ['notifications', !!user],
@@ -76,22 +93,19 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   });
 
   const dismissMutation = useMutation({
-    mutationFn: dismissNotificationApi,
+    mutationFn: async (id: string) => {
+      if (user) await dismissNotificationApi(id);
+      else localStorage.setItem(CLOSED_KEY, [...closedHere(), id].join(' '));
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
+    onError: () => toast.error(t('notificationBar.dismissFailed')),
   });
 
   const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
   const toggleDrawer = useCallback(() => setIsDrawerOpen((prev) => !prev), []);
-
-  const dismissNotification = useCallback(
-    async (id: string) => {
-      await dismissMutation.mutateAsync(id);
-    },
-    [dismissMutation]
-  );
 
   return (
     <NotificationContext.Provider
@@ -99,11 +113,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         notifications,
         hasNotifications: notifications.length > 0,
         isLoading,
+        isLoadingError,
         isDrawerOpen,
         openDrawer,
         closeDrawer,
         toggleDrawer,
-        dismissNotification,
+        dismissNotification: dismissMutation.mutate,
         refetch,
       }}
     >

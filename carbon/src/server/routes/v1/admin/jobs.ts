@@ -118,6 +118,16 @@ jobsRoutes.get('/history', async (c) => {
   }
 });
 
+/** The jobs an admin can run by hand: only known safe ones. */
+export const TRIGGERABLE_JOBS = [
+  'cleanup-login-attempts',
+  'cleanup-expired-notifications',
+  'cleanup-job-history',
+  'rollup-crawler-hits',
+  'cleanup-crawler-hits',
+  'cleanup-expired-sessions',
+];
+
 /**
  * Manually trigger a job (run the cleanup function immediately)
  */
@@ -131,17 +141,7 @@ jobsRoutes.post('/trigger', async (c) => {
   const body = parsed.data;
 
   try {
-    // Only allow triggering known safe jobs
-    const allowedJobs = [
-      'cleanup-login-attempts',
-      'cleanup-expired-notifications',
-      'cleanup-job-history',
-      'rollup-crawler-hits',
-      'cleanup-crawler-hits',
-      'cleanup-expired-sessions',
-    ];
-
-    if (!allowedJobs.includes(body.jobName)) {
+    if (!TRIGGERABLE_JOBS.includes(body.jobName)) {
       return c.json({ error: 'Unknown job name' }, 400);
     }
 

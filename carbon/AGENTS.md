@@ -67,10 +67,13 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 
 ### API Routes
 
+The routes you meet most. `src/server/openapi.ts` describes every route under `/api/v1`, `/api/files`, `/api/health`, `/api/theme` and `/api/webhooks`: its inputs, its answers and who may call it. `/api/docs` shows it.
+
 | Route | Description |
 |-------|-------------|
 | `GET /api/health` | Liveness probe (no DB check, public) |
 | `GET /api/health/ready` | Readiness probe (checks DB connectivity, public) |
+| `GET /api/theme` | The app theme (`/api/v1/admin/theme`) as CSS, public. `index.html` links it so the first paint has the saved colors; it answers within 500 ms even when the database hangs |
 | `GET/POST /api/auth/*` | In-process auth (Better Auth): sign-up, sign-in (with account lockout), sign-out, session, OAuth callbacks, email verification, password reset, magic link. Lockout, password, session, sign-up and Turnstile rules: `content/docs/authentication.mdx` |
 | `GET /api/v1/auth/settings` | Auth settings (enabled providers, MFA config) |
 | `GET /api/v1/me` | Current user info with memberships |
@@ -82,7 +85,7 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 | `GET /api/v1/invitations` | The caller's pending invitations (verified email when SMTP is set up) |
 | `POST /api/v1/invitations/:id/accept` / `decline` | Join with the invited role, or drop the invitation |
 | `PATCH /api/v1/organizations/:orgId/members/:userId` | Update member role |
-| `GET /api/v1/notifications` | User's active notifications |
+| `GET /api/v1/notifications` | The caller's active notifications; without a session, the ones for visitors |
 | `POST /api/v1/notifications/:id/dismiss` | Dismiss notification |
 | `POST /api/v1/billing/checkout` | Create checkout session (Stripe/Paddle/Polar) |
 | `POST /api/v1/billing/portal` | Create customer portal session |
@@ -93,8 +96,8 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 | `GET /api/v1/admin/users` | List all users (super admin) |
 | `GET /api/v1/admin/organizations` | List all organizations (super admin) |
 | `POST /api/auth/admin/impersonate-user` | Impersonate a regular user for at most 1 h (super admin, always aal2); `POST /api/auth/admin/stop-impersonating` returns |
-| `POST/DELETE /api/v1/admin/forwardauth-cookie` | Mint/clear the `vc-admin-token` ForwardAuth cookie (super admin, always aal2) |
-| `GET/POST /api/v1/admin/notifications` | Manage notifications (super admin) |
+| `POST/DELETE /api/v1/admin/forwardauth-cookie` | Mint/clear the `vc-admin-token` ForwardAuth cookie (minting: super admin, always aal2; clearing needs no session) |
+| `GET/POST /api/v1/admin/notifications` | List/create notifications (super admin); change or remove one with `PATCH/DELETE /api/v1/admin/notifications/:id` |
 | `GET /api/v1/admin/stats` | Platform-wide stats (super admin) |
 | `GET /api/v1/admin/security-events` | Wrong passwords, 429s, 401s and 403s per minute, last hour (super admin) |
 | `GET /api/v1/admin/performance` | Service performance/health checks (super admin) |
@@ -102,15 +105,15 @@ db/migrations/               # Drizzle migrations, applied by the migrate step (
 | `GET /api/v1/admin/audit-log` | Security audit log, `?user=<id or email>&type=&from=&to=&page=&limit=` (super admin) |
 | `GET /api/v1/admin/jobs` | Background jobs and execution history (super admin) |
 | `POST /api/v1/admin/jobs/trigger` | Manually trigger a background job (super admin) |
-| `GET/PATCH/DELETE /api/v1/admin/contact` | Manage contact submissions (super admin) |
-| `GET /api/v1/admin/newsletter` | Manage newsletter subscribers (super admin) |
+| `GET /api/v1/admin/contact` | List contact submissions (super admin); set the status of one or remove it with `PATCH/DELETE /api/v1/admin/contact/:id` |
+| `GET /api/v1/admin/newsletter` | List newsletter subscribers (super admin); remove one with `DELETE /api/v1/admin/newsletter/:id` |
 | `POST /api/v1/admin/newsletter/send` | Send newsletter to active subscribers (super admin) |
 | `GET /api/v1/admin/newsletter/export` | Export subscribers as CSV (super admin) |
 | `POST /api/v1/files/presign` | Get a signed upload URL for an avatar or private file (`{kind, contentType, size}`) |
 | `GET /api/files/<key>` | 302 to a 5-minute signed download URL (404 unless you may read it) |
 | `GET /api/_internal/verify-role` | Traefik ForwardAuth |
 | `POST /api/webhooks/billing` | Billing webhook handler (Stripe/Paddle/Polar) |
-| `GET /api/docs` | Scalar API reference (dev only; the spec at `/api/openapi.json` is off in production until a super admin turns it on) |
+| `GET /api/docs` | The API reference (Scalar), read from `GET /api/openapi.json`. Both are on in development, and off in production until a super admin turns them on. Swagger UI at `/api/swagger` is in development only |
 
 ### Authentication Flow
 
@@ -155,16 +158,29 @@ await adminDb.insert(items).values({ ... });
 
 1. Create route in `src/server/routes/v1/`. Follow existing routes for the `Variables` type, Zod validation, and auth check pattern
 2. Mount in `src/server/index.ts`: `app.route('/api/v1/items', myRoutes)`
+3. Describe it in `src/server/openapi.ts` (the API reference), with the Zod schema your route exports. `tests/unit/server/openapi.test.ts` fails until you do
 
 ### Adding a Page
 
-1. Create component in `src/client/pages/`. Use `SidebarProvider` + `AppSidebar` + `SidebarInset` layout (see existing pages)
-2. Add route in `src/client/App.tsx` wrapped in `<ProtectedRoute>`
+1. Create component in `src/client/pages/`: `<PageHeader title="...">` (it also names the browser tab), then the content in `<ContentPanel variant="...">`. Give the route the same variant in `src/client/lib/route-layout.ts`, so the title, the content and the loading placeholder line up
+2. Add route in `src/client/App.tsx` next to the other signed-in pages, which share `<AppLayout>` (the navigation) and `<ProtectedRoute>`. Its link goes in `src/client/lib/navigation.ts`: the menu reads that list in all four positions a super admin can pick at `/admin/theme`. A part that is `sticky` at the top starts at `calc(var(--top-strip-h)+var(--app-bar-h,0px))`, below the bars
 3. Classify it for search: add the path to `PRIVATE_ROUTES` in `src/shared/routes.ts` (served `200` + `noindex`), or, for a public page, a manifest entry in `scripts/generate-seo.ts`. Unclassified routes return `404` on a hard load; `tests/structural/route-indexing.test.ts` enforces this.
 
 ### The Home Page
 
-`src/client/pages/Home.tsx` (`/`) is yours to rewrite. It is built from the generic sections in `src/client/components/sections/`; their default copy is `home.*` in the locale files, and each section also takes its copy as props. `src/client/pages/Carbon8Home.tsx` (`/carbon8`, served `noindex`) is Carbon8's own marketing page, kept as a worked example of a full landing page: copy from it, point `/` at it, or remove its route.
+`src/client/pages/Home.tsx` (`/`) is yours to rewrite. It is built from the generic sections in `src/client/components/sections/`; their default copy is `home.*` in the locale files, and each section also takes its copy as props. The app in the hero's window (`src/client/components/DashboardPreview.tsx`) is made of the parts in `DashboardParts.tsx` with sample data, so it follows your colors, logo and language, and what you change in those parts. A card you add in `pages/Dashboard.tsx` itself goes in there too. Give the hero a `mockup` to show something else. `src/client/pages/Carbon8Home.tsx` (`/carbon8`, served `noindex`) is Carbon8's own marketing page, kept as a worked example of a full landing page: copy from it, point `/` at it, or remove its route.
+
+### Colors, Panels and Corners
+
+A page to read is plain black or white, with outlined cards. An app page (signed-in, onboarding) is gray in the light theme and black in the dark one, and its cards are filled, without a line. What stands out on both is a flat panel in a strong color. Don't add shadow, blur, glow or gradient text, and never put two nearly equal fills on top of each other.
+
+- **Values**: the top of `src/client/index.css`. A super admin changes the colors and corners at `/admin/theme` without a deploy (`src/shared/theme.ts` writes the same variables), so a component never holds a color value or a fixed corner. Use the names (`text-primary`, `border-border`, `rounded-xl`), or `rounded-[calc(var(--radius)*1.6)]` for a size in between. To change a default, edit `index.css` and `THEME_DEFAULTS` in `theme.ts` together; `tests/unit/shared/theme.test.ts` compares them.
+- **Panels**: `panel-brand` and `panel-accent` are the two brand colors, `panel-contrast` is white in the dark theme and near-black in the light one, `panel-pale` and `panel-deep` are for marketing sections. The class also sets the text, line, focus and button colors of everything on it, so `<Card className="panel-brand">` needs no other color classes inside. `text-panel-mark` is for icons and for text from 24px up. A marketing section is `<Section tone="brand">` (`src/client/components/ui/section.tsx`) that starts with a `<SectionHeading>`, and a label on one is `<Badge variant="filled">`.
+- **Boxes**: use `<Card>`. Another box directly on the page is `border border-card-line bg-card`, which is right on both kinds of page. A box in a card is `border` without a fill. A new field you type into or open is `border border-input bg-field`.
+- **Lines**: `border-border` for dividers and boxes in a card, `border-border-strong` for labels, tracks and outline buttons, `border-input` for a field you type into or tick.
+- **Fills**: `bg-button` for the main button, `bg-accent` for a row under the mouse, `bg-accent-strong` for a button or a link of the navigation under the mouse, `bg-muted` for loading placeholders and code only. A notice is an `<Alert>`: outlined in its color, not filled with it.
+- **Contrast**: text 4.5 (3 from 24px up), outlines and marks that carry meaning 3, in both themes.
+- **Size**: a page outside the signed-in layout that is a tool, not something to read, gets `data-app` on its root element for the 16px base and the colors of an app page. A new signed-in path also goes into `src/client/public/theme-init.js`, so the page does not start white. A control gives a finger 44px without being larger on a desktop: `pointer-coarse:h-11`, or `relative tap-area`.
 
 ### Rebranding the logo
 
@@ -382,7 +398,7 @@ Files go from the browser straight to the S3 bucket. They never touch the server
 
 - **Prefer existing patterns**: follow the established code style in existing routes/components
 - **Auth is the in-process auth API** (`src/server/auth/`, `/api/auth/*`). On the client use `useAuth()` (`src/client/components/auth/AuthProvider.tsx`), which wraps `authClient` (`src/client/lib/auth-client.ts`); don't hand-roll sign-in, session or two-factor calls
-- **Two UI libraries**: build UI from **Shadcn UI** primitives (`src/client/components/ui/`) for interface elements (buttons, inputs, dialogs, dropdowns, tabs, tooltips, badges) and **Launch UI** blocks (MIT, vendored copy/paste; retinted to the OKLCH palette) for marketing/landing sections (hero, feature grids, pricing, FAQ, CTA). Write a custom component only when neither covers the need, and note what was missing in a short comment.
+- **Two UI libraries**: build UI from **Shadcn UI** primitives (`src/client/components/ui/`) for interface elements (buttons, inputs, dialogs, dropdowns, tabs, tooltips, badges) and **Launch UI** blocks (MIT, vendored copy/paste, in the app's own colors) for marketing/landing sections (hero, feature grids, pricing, FAQ, CTA). Write a custom component only when neither covers the need, and note what was missing in a short comment.
 - **Add Shadcn components** with `npx shadcn@latest add [component-name]`
 
 ---
@@ -601,6 +617,7 @@ These limits are configured in `src/server/index.ts` (the `/api/auth` caps in `s
 | Route Pattern | Limit | Reason |
 |--------------|-------|--------|
 | `/api/v1/*` | 100/min per IP | Standard API endpoints |
+| `GET /api/theme` | 100/min per IP | Public, read on every page load |
 | `/api/webhooks/*` | 500/min per IP | External services (Stripe) send bursts |
 | `/api/auth/*` | 100/min per IP | Auth endpoints |
 | `/api/auth/sign-in/email` | 10/15min per IP | Credential stuffing across emails (the account lockout is per email + IP) |
