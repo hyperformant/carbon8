@@ -25,6 +25,9 @@ vi.mock('@/hooks/api', () => ({
   useGitHubStars: () => ({ data: undefined }),
 }));
 
+// The hero's picture of the app. Its links are not links of this page.
+vi.mock('@/components/DashboardPreview', () => ({ DashboardPreview: () => null }));
+
 import { Nav } from '@/components/Nav';
 import Footer from '@/components/sections/footer';
 import Hero from '@/components/sections/hero';
@@ -102,17 +105,28 @@ describe('Footer docs column', () => {
     expect(screen.getByRole('heading', { name: 'footer.docs.title' })).toBeInTheDocument();
   });
 
-  it('drops the whole column — heading included — when user docs are off', () => {
-    // Every link in the default Docs column points at /docs, so filtering the
-    // links alone would leave a bare heading over empty space.
-    setVisibility(false, true);
+  it.each([
+    { on: 'user', links: ['/docs'] },
+    { on: 'api', links: ['/api/docs'] },
+  ])('has only the link to the $on docs when the other ones are off', ({ on, links }) => {
+    setVisibility(on === 'user', on === 'api');
+    const { container } = render(
+      <MemoryRouter>
+        <Footer />
+      </MemoryRouter>
+    );
+    expect(renderedHrefs(container).filter((h) => h.includes('/docs'))).toEqual(links);
+  });
+
+  it('drops the whole column, heading included, when both are off', () => {
+    setVisibility(false, false);
     const { container } = render(
       <MemoryRouter>
         <Footer />
       </MemoryRouter>
     );
     expect(screen.queryByRole('heading', { name: 'footer.docs.title' })).not.toBeInTheDocument();
-    expect(renderedHrefs(container).filter((h) => h.startsWith('/docs'))).toHaveLength(0);
+    expect(renderedHrefs(container).filter((h) => h.includes('/docs'))).toHaveLength(0);
   });
 
   it('leaves non-docs columns untouched', () => {
@@ -130,7 +144,11 @@ describe('Footer docs column', () => {
 describe('Hero docs CTA', () => {
   it('renders the docs CTA alongside the primary button when docs are on', () => {
     setVisibility(true, true);
-    const { container } = render(<Hero />);
+    const { container } = render(
+      <MemoryRouter>
+        <Hero />
+      </MemoryRouter>
+    );
     const hrefs = renderedHrefs(container);
     expect(hrefs).toContain('/docs');
     expect(hrefs).toContain('/signup');
@@ -138,7 +156,11 @@ describe('Hero docs CTA', () => {
 
   it('drops the docs CTA but keeps the primary button when docs are off', () => {
     setVisibility(false, true);
-    const { container } = render(<Hero />);
+    const { container } = render(
+      <MemoryRouter>
+        <Hero />
+      </MemoryRouter>
+    );
     const hrefs = renderedHrefs(container);
     expect(hrefs).not.toContain('/docs');
     expect(hrefs).toContain('/signup');

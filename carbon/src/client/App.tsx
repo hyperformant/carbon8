@@ -1,11 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { AppTheme } from './components/AppTheme';
 import { HostMaintenanceNotice } from './components/admin/HostMaintenanceNotice';
+import { TwoFactorGate } from './components/admin/TwoFactorGate';
 import { useAuth } from './components/auth/AuthProvider';
-import { SidebarLayout } from './components/layouts/SidebarLayout';
+import { AppLayout } from './components/layouts/AppLayout';
+import { PageSpinner } from './components/PageSpinner';
+import { ScrollToTarget } from './components/ScrollToTarget';
 import { useDocsVisibility } from './hooks/api';
-import { applyTheme } from './lib/theme';
 
 // Eagerly loaded (landing page critical path)
 import Home from './pages/Home';
@@ -55,23 +57,6 @@ const AdminCrawlers = lazy(() => import('./pages/admin/Crawlers'));
 const AdminContactSubmissions = lazy(() => import('./pages/admin/ContactSubmissions'));
 const AdminNewsletter = lazy(() => import('./pages/admin/Newsletter'));
 const Contact = lazy(() => import('./pages/Contact'));
-
-function PageSpinner() {
-  return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-    </div>
-  );
-}
-
-function ScrollToTop() {
-  const { pathname } = useLocation();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional trigger on route change
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
-  return null;
-}
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -141,22 +126,18 @@ function SuperAdminProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  useQuery({
-    queryKey: ['app-theme'],
-    queryFn: async () => {
-      const r = await fetch('/api/v1/admin/theme');
-      if (!r.ok) return null;
-      const data = await r.json();
-      if (data?.theme && Object.keys(data.theme).length > 0) applyTheme(data.theme);
-      return data;
-    },
-    staleTime: 1000 * 60 * 30, // 30 minutes
-    refetchOnWindowFocus: false,
-  });
+  return (
+    <>
+      <AppTheme />
+      <AppRoutes />
+    </>
+  );
+}
 
+function AppRoutes() {
   return (
     <Suspense fallback={<PageSpinner />}>
-      <ScrollToTop />
+      <ScrollToTarget />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/carbon8" element={<Carbon8Home />} />
@@ -207,11 +188,11 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-        {/* Protected routes with sidebar layout */}
+        {/* Protected routes with the app's navigation */}
         <Route
           element={
             <ProtectedRoute>
-              <SidebarLayout />
+              <AppLayout />
             </ProtectedRoute>
           }
         >
@@ -226,11 +207,13 @@ export default function App() {
           <Route path="/organizations/:orgId/details" element={<OrgDetails />} />
           <Route path="/organizations/:orgId/members" element={<OrgMembers />} />
         </Route>
-        {/* Admin routes with sidebar layout */}
+        {/* Admin routes with the app's navigation */}
         <Route
           element={
             <SuperAdminProtectedRoute>
-              <SidebarLayout banner={<HostMaintenanceNotice />} />
+              <TwoFactorGate>
+                <AppLayout banner={<HostMaintenanceNotice />} />
+              </TwoFactorGate>
             </SuperAdminProtectedRoute>
           }
         >

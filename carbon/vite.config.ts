@@ -49,7 +49,8 @@ export default defineConfig(({ mode }) => {
     SITE_URL: portOffset !== 0 ? `http://localhost:${vitePort}` : env.SITE_URL,
   });
 
-  const logger = createLogger();
+  // The API server prints to the same terminal. Vite would wipe its messages at every change.
+  const logger = createLogger('info', { allowClearScreen: false });
   const baseInfo = logger.info.bind(logger);
   // Our dev.js banner is the single source of truth for service URLs; drop
   // Vite's redundant Local/Network/"press h" lines but keep readiness, HMR,

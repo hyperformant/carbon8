@@ -10,7 +10,7 @@ Background jobs are powered by **pg_cron**, a PostgreSQL extension that runs sch
 
 ## Built-in Jobs
 
-Your app comes with seven pre-configured jobs:
+Your app comes with seven pre-configured jobs. All times are UTC:
 
 | Job | Schedule | Description |
 |-----|----------|-------------|
@@ -28,14 +28,20 @@ Super admins can view and manage jobs from **Admin > Jobs**:
 
 - View all scheduled jobs and their last execution status
 - See execution history with timestamps and results
-- Manually trigger any job with the "Run Now" button
+- Run a built-in job at once with the "Run Now" button. Two kinds of jobs are refused: `cleanup-security-events`, because the app itself may not delete the audit log, and your own jobs, until you add them to `src/server/routes/v1/admin/jobs.ts`
 
 ## Adding Custom Jobs
 
-To add a new scheduled job, create a new SQL migration:
+To add a new scheduled job, create an empty migration:
+
+```bash
+npx drizzle-kit generate --custom --name my_custom_job
+```
+
+Then schedule the job in the file it makes:
 
 ```sql
--- db/migrations/XXXXXX_my_custom_job.sql
+-- db/migrations/0003_my_custom_job.sql
 
 SELECT cron.schedule(
   'my-job-name',           -- unique job name
@@ -59,7 +65,13 @@ SELECT cron.schedule(
 );
 ```
 
-Run `npm run db:migrate` to apply the migration.
+Run `npm run db:migrate` to apply the migration. Your next deploy applies it on your servers.
+
+To change a job later, call `cron.schedule` with the same name in a new migration. It replaces the old schedule and SQL.
+
+### Jobs That Need Your App's Code
+
+`pg_cron` runs SQL inside the database, so a job there cannot send an email or call another service. For that, run a timer in the API server. `src/server/jobs/host-maintenance-email.ts` is a working example, started in `src/server/index.ts`. Keep its lock (`withTryAdvisoryLock`): on Kubernetes several copies of your app run at once, and without it each copy would do the work.
 
 ## Cron Expression Reference
 
@@ -85,6 +97,8 @@ Common patterns:
 
 ## Managing Jobs
 
+These statements need the owner role `postgres` (see [Connecting to the Database](/docs/database#connecting-to-the-database)). To remove a job from every environment, put its `cron.unschedule` in a migration instead.
+
 ### Remove a Job
 
 ```sql
@@ -105,9 +119,11 @@ ORDER BY start_time DESC
 LIMIT 20;
 ```
 
+This is `pg_cron`'s own log. It has every run and its error message, so look here when the Jobs page says that a job never ran.
+
 ## Job History
 
-All job executions are logged in the `cron_job_history` table. Use `public.log_cron_job()` in your custom jobs to record results:
+The built-in jobs log every run in the `cron_job_history` table, which the Jobs page reads. A job of your own shows up as "Never run" until it logs too, so use `public.log_cron_job()` in it to record results:
 
 ```sql
 -- Log success

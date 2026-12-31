@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../src/lib/db-volume-version.js', () => ({ checkDbVolumeVersion: mocks.check }));
-vi.mock('../../../src/lib/project-guard.js', () => ({ assertInProjectDir: () => {} }));
+vi.mock('../../../src/lib/project-guard.js', () => ({ assertInLocalDevDir: () => {} }));
 vi.mock('../../../src/lib/cli/intro.js', () => ({ introCommand: () => {} }));
 vi.mock('../../../src/lib/local-stacks.js', () => ({
   listCarbon8Stacks: () => [],

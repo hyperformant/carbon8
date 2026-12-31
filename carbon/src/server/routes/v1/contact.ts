@@ -17,7 +17,7 @@ const contactRoutes = new Hono<{ Variables: HonoVariables }>();
 // Stricter rate limiting for contact form (5 per 15 minutes per IP)
 contactRoutes.use('/submit', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 }));
 
-const contactSchema = z.object({
+export const contactSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200),
   email: z.string().email('Valid email is required').max(200),
   subject: z.string().min(1, 'Subject is required').max(300),

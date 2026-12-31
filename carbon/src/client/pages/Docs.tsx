@@ -6,11 +6,14 @@ import {
   IconX as X,
 } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
 import { Nav } from '@/components/Nav';
 import { SEO } from '@/components/SEO';
 import FooterSection from '@/components/sections/footer';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Kbd } from '@/components/ui/kbd';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   type PackageManager,
@@ -27,7 +30,6 @@ function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const navigate = useNavigate();
 
   const handleSearch = useCallback((value: string) => {
     setQuery(value);
@@ -40,15 +42,11 @@ function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
     }
   }, []);
 
-  const handleSelect = useCallback(
-    (slug: string) => {
-      navigate(`/docs/${slug}`);
-      setQuery('');
-      setIsOpen(false);
-      onNavigate?.();
-    },
-    [navigate, onNavigate]
-  );
+  const handleSelect = () => {
+    setQuery('');
+    setIsOpen(false);
+    onNavigate?.();
+  };
 
   // Cmd+K / Ctrl+K keyboard shortcut
   useEffect(() => {
@@ -67,47 +65,53 @@ function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
   }, []);
 
   return (
-    <div className="relative mb-4">
+    <search
+      className="relative mb-4 block"
+      // The results stay open while the focus is in them, so Tab gets there from the field.
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setIsOpen(false);
+      }}
+    >
       <div className="relative">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-        <input
+        <Input
           ref={inputRef}
           type="text"
           value={query}
           onChange={(e) => handleSearch(e.target.value)}
           onFocus={() => query.length >= 2 && setIsOpen(true)}
-          onBlur={() => setTimeout(() => setIsOpen(false), 200)}
           placeholder="Search docs..."
-          className="w-full rounded-md border border-border bg-muted/50 pl-8 pr-12 py-1.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+          className="pl-8 pr-14"
         />
-        <kbd className="absolute right-2 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center gap-0.5 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
-          <span className="text-xs">⌘</span>K
-        </kbd>
+        <Kbd className="absolute right-2 top-1/2 hidden -translate-y-1/2 sm:inline-flex">⌘K</Kbd>
       </div>
 
       {/* Results dropdown */}
       {isOpen && results.length > 0 && (
-        <div className="absolute z-50 mt-1 w-full rounded-md border border-border bg-popover shadow-lg">
+        <div className="absolute z-50 mt-1 w-full rounded-xl border border-border-strong bg-popover p-1.5">
           {results.map((result) => (
-            <button
+            <Link
               key={result.slug}
-              type="button"
-              onMouseDown={() => handleSelect(result.slug)}
-              className="w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors first:rounded-t-md last:rounded-b-md"
+              to={`/docs/${result.slug}`}
+              onClick={handleSelect}
+              // Safari does not focus a pressed link: the field would lose the focus to
+              // nothing, and the results close before the click.
+              onMouseDown={(e) => e.preventDefault()}
+              className="block rounded-md px-3 py-2 text-sm hover:bg-accent transition-colors focus-visible:-outline-offset-2"
             >
               <div className="font-medium">{result.title}</div>
               <div className="text-xs text-muted-foreground truncate">{result.snippet}</div>
-            </button>
+            </Link>
           ))}
         </div>
       )}
 
       {isOpen && query.length >= 2 && results.length === 0 && (
-        <div className="absolute z-50 mt-1 w-full rounded-md border border-border bg-popover p-3 shadow-lg">
+        <div className="absolute z-50 mt-1 w-full rounded-xl border border-border-strong bg-popover p-3">
           <p className="text-sm text-muted-foreground">No results found.</p>
         </div>
       )}
-    </div>
+    </search>
   );
 }
 
@@ -126,11 +130,12 @@ function DocsSidebar({
           key={page.slug}
           to={`/docs/${page.slug}`}
           onClick={onNavigate}
+          aria-current={page.slug === currentSlug ? 'page' : undefined}
           className={cn(
-            'flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors',
+            'flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors focus-visible:-outline-offset-2',
             page.slug === currentSlug
-              ? 'bg-primary/10 text-primary font-medium'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+              ? 'panel-brand font-medium text-foreground'
+              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-accent-strong'
           )}
         >
           {page.frontmatter.title}
@@ -150,7 +155,7 @@ export function DocsIndex() {
     <div className="min-h-screen bg-background">
       <Nav />
       <main className="mx-auto max-w-3xl px-6 pt-32 pb-24 text-center">
-        <h1 className="mb-4 text-2xl font-bold">No documentation yet</h1>
+        <h1 className="mb-4 text-2xl">No documentation yet</h1>
         <p className="text-muted-foreground">Check back soon!</p>
       </main>
     </div>
@@ -191,7 +196,9 @@ function PackageManagerSwitcher({
 }
 
 export function DocsPage() {
+  const { t } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
+  const { hash } = useLocation();
   const page = slug ? getPage(slug) : undefined;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pm, setPm] = usePackageManager();
@@ -212,12 +219,18 @@ export function DocsPage() {
     [pm]
   );
 
+  // Opened by its address, this page waits for a setting (App.tsx), so ScrollToTarget looks
+  // for the heading before there is one.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
+
   if (!page) {
     return (
       <div className="min-h-screen bg-background">
         <Nav />
         <main className="mx-auto max-w-3xl px-6 pt-32 pb-24 text-center">
-          <h1 className="mb-4 text-2xl font-bold">Page not found</h1>
+          <h1 className="mb-4 text-2xl">Page not found</h1>
           <Button variant="outline" asChild>
             <Link to="/docs" className="inline-flex items-center gap-2">
               <BookOpen className="size-4 shrink-0" />
@@ -242,7 +255,7 @@ export function DocsPage() {
       <div className="mx-auto max-w-7xl px-6 pt-28 pb-24">
         <div className="flex gap-10">
           {/* Desktop sidebar */}
-          <aside className="hidden lg:block w-56 shrink-0 sticky top-28 h-[calc(100vh-8rem)] overflow-y-auto">
+          <aside className="hidden lg:block w-56 shrink-0 sticky top-[calc(7rem+var(--top-strip-h))] h-[calc(100vh-8rem-var(--top-strip-h))] overflow-y-auto">
             <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Documentation
             </h3>
@@ -253,7 +266,9 @@ export function DocsPage() {
           <Button
             variant="outline"
             size="icon-sm"
-            className="fixed bottom-6 right-6 z-50 lg:hidden shadow-lg"
+            className="fixed right-[calc(1.5rem+var(--safe-x))] bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-50 bg-background hover:bg-background lg:hidden"
+            aria-label={t('common.docsMenu')}
+            aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             {sidebarOpen ? <X className="size-4" /> : <Menu className="size-4" />}
@@ -261,21 +276,16 @@ export function DocsPage() {
 
           {/* Mobile sidebar overlay */}
           {sidebarOpen && (
-            <div
-              role="button"
-              tabIndex={0}
-              aria-label="Close sidebar"
-              className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm lg:hidden"
-              onClick={() => setSidebarOpen(false)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') setSidebarOpen(false);
-              }}
-            >
-              <aside
-                className="absolute left-0 top-20 bottom-0 w-64 bg-background border-r p-6 overflow-y-auto"
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={() => {}}
-              >
+            <div className="fixed inset-0 z-40 lg:hidden">
+              {/* Out of the Tab order: the button above opens and closes the menu there. */}
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label={t('common.closeDocsMenu')}
+                className="absolute inset-0 size-full bg-overlay"
+                onClick={() => setSidebarOpen(false)}
+              />
+              <aside className="absolute left-0 top-[calc(5rem+var(--top-strip-h))] bottom-0 w-[calc(16rem+var(--safe-x))] bg-background border-r p-6 pl-[calc(1.5rem+var(--safe-x))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto">
                 <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Documentation
                 </h3>
@@ -288,9 +298,7 @@ export function DocsPage() {
           <main className="min-w-0 flex-1">
             <header className="mb-10">
               <div className="flex items-start justify-between gap-4">
-                <h1 className="mb-3 text-4xl font-black tracking-tight">
-                  {page.frontmatter.title}
-                </h1>
+                <h1 className="mb-3 text-4xl">{page.frontmatter.title}</h1>
                 {SHOW_PACKAGE_MANAGER_SWITCHER && (
                   <PackageManagerSwitcher pm={pm} onChange={setPm} />
                 )}
@@ -300,7 +308,7 @@ export function DocsPage() {
               )}
             </header>
 
-            <article className="prose dark:prose-invert max-w-none">
+            <article className="prose max-w-none">
               <page.Component components={mdxComponents} />
             </article>
 

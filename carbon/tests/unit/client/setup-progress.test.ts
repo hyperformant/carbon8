@@ -17,29 +17,27 @@ describe('buildSetupProgress', () => {
       'create',
       'customize',
       'email',
+      'payments',
       'oauth',
       'analytics',
-      'payments',
       'deploy',
     ]);
     expect(r.total).toBe(7);
   });
 
-  it('always counts create + customize as done (non-zero start at 29%)', () => {
+  it('always counts create + customize as done', () => {
     const r = buildSetupProgress(base);
     expect(r.steps.find((s) => s.id === 'create')?.done).toBe(true);
     expect(r.steps.find((s) => s.id === 'customize')?.done).toBe(true);
     expect(r.doneCount).toBe(2);
-    expect(r.percent).toBe(29); // round(2/7 * 100)
-    expect(r.remaining).toBe(5);
   });
 
   it('marks the first incomplete step as current', () => {
     expect(buildSetupProgress(base).current?.id).toBe('email');
-    expect(buildSetupProgress({ ...base, email: true }).current?.id).toBe('oauth');
+    expect(buildSetupProgress({ ...base, email: true }).current?.id).toBe('payments');
   });
 
-  it('reflects detection flags and reaches 100%', () => {
+  it('has no current step when all are done', () => {
     const r = buildSetupProgress({
       ...base,
       email: true,
@@ -48,8 +46,7 @@ describe('buildSetupProgress', () => {
       payments: true,
       deployed: true,
     });
-    expect(r.complete).toBe(true);
-    expect(r.percent).toBe(100);
+    expect(r.doneCount).toBe(r.total);
     expect(r.current).toBeNull();
   });
 
@@ -59,6 +56,9 @@ describe('buildSetupProgress', () => {
     expect(pay?.done).toBe(true);
     expect(pay?.optedOut).toBe(true);
     expect(r.current?.id).not.toBe('payments');
+    // Set up after all: it is done, not skipped.
+    const both = buildSetupProgress({ ...base, billingOptOut: true, payments: true });
+    expect(both.steps.find((s) => s.id === 'payments')).toMatchObject({ done: true, optedOut: false });
   });
 
   it('exposes integrations only for email and analytics', () => {

@@ -23,7 +23,7 @@ import { formatStackPath, listCarbon8Stacks } from './lib/local-stacks.js';
 import { reclaimOrphanPorts } from './lib/orphan.js';
 import { warnAboutOrphanStacks } from './lib/orphan-stack-notice.js';
 import { detectPackageManager } from './lib/project.js';
-import { assertInProjectDir } from './lib/project-guard.js';
+import { assertInLocalDevDir } from './lib/project-guard.js';
 import { judgeVersion, tooOldMessage, unreadableMessage } from './lib/runtime-floors.js';
 import { parseComposePs, publishedPorts } from './lib/status/compose-ps.js';
 import {
@@ -359,7 +359,7 @@ export async function run(args = []) {
   // Project guard runs first so an accidental `carbon8 up` from a
   // parent directory fails with the canonical "not in a Carbon8
   // project" message instead of a confusing package.json error.
-  assertInProjectDir();
+  assertInLocalDevDir();
 
   introCommand('up');
 

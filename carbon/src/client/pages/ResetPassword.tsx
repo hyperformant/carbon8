@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AuthCardLayout, AuthLinkButton } from '../components/auth/AuthCardLayout';
 import { FormError } from '../components/auth/FormError';
+import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
-import { CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { authClient } from '../lib/auth-client';
 import { authErrorKey, unwrap } from '../lib/auth-errors';
@@ -58,68 +58,56 @@ export default function ResetPassword() {
 
   if (!validToken) {
     return (
-      <AuthCardLayout>
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl text-destructive">
-            {t('auth.reset.invalidTitle')}
-          </CardTitle>
-          <CardDescription>{t('auth.reset.invalidDescription')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <AuthLinkButton to="/forgot-password">{t('auth.reset.requestNew')}</AuthLinkButton>
-        </CardContent>
+      <AuthCardLayout
+        title={t('auth.reset.invalidTitle')}
+        description={t('auth.reset.invalidDescription')}
+      >
+        <AuthLinkButton to="/forgot-password">{t('auth.reset.requestNew')}</AuthLinkButton>
       </AuthCardLayout>
     );
   }
 
   return (
-    <AuthCardLayout>
-      <CardHeader className="text-center">
-        <CardTitle className="text-2xl text-primary">
-          {success ? t('auth.reset.successTitle') : t('auth.reset.title')}
-        </CardTitle>
-        <CardDescription>
-          {success ? t('auth.reset.redirecting') : t('auth.reset.description')}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {success ? (
-          <div className="p-3 text-sm text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 dark:text-emerald-400 rounded-lg">
-            {t('auth.reset.successDetail')}
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && <FormError>{error}</FormError>}
+    <AuthCardLayout
+      title={success ? t('auth.reset.successTitle') : t('auth.reset.title')}
+      description={success ? t('auth.reset.redirecting') : t('auth.reset.description')}
+    >
+      {success ? (
+        <Alert variant="success" role="status">
+          {t('auth.reset.successDetail')}
+        </Alert>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error && <FormError>{error}</FormError>}
 
-            <Input
-              type="password"
-              placeholder={t('auth.reset.newPassword')}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={MIN_PASSWORD_LENGTH}
-              maxLength={MAX_PASSWORD_LENGTH}
-              autoComplete="new-password"
-              autoFocus
-            />
+          <Input
+            type="password"
+            placeholder={t('auth.reset.newPassword')}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            minLength={MIN_PASSWORD_LENGTH}
+            maxLength={MAX_PASSWORD_LENGTH}
+            autoComplete="new-password"
+            autoFocus
+          />
 
-            <Input
-              type="password"
-              placeholder={t('auth.reset.confirmPassword')}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              minLength={MIN_PASSWORD_LENGTH}
-              maxLength={MAX_PASSWORD_LENGTH}
-              autoComplete="new-password"
-            />
+          <Input
+            type="password"
+            placeholder={t('auth.reset.confirmPassword')}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+            minLength={MIN_PASSWORD_LENGTH}
+            maxLength={MAX_PASSWORD_LENGTH}
+            autoComplete="new-password"
+          />
 
-            <Button type="submit" disabled={loading} className="w-full">
-              {loading ? t('auth.reset.updating') : t('auth.reset.update')}
-            </Button>
-          </form>
-        )}
-      </CardContent>
+          <Button type="submit" disabled={loading} className="w-full">
+            {loading ? t('auth.reset.updating') : t('auth.reset.update')}
+          </Button>
+        </form>
+      )}
     </AuthCardLayout>
   );
 }

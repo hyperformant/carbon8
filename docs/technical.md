@@ -302,6 +302,7 @@ Locally the bucket is Garage on `localhost`; deployed, it is the S3-compatible o
 |-------|---------|
 | `/api/health` | Liveness probe (no DB check) |
 | `/api/health/ready` | Readiness probe (checks DB connectivity) |
+| `/api/theme` | The saved app theme as CSS (public) |
 | `/api/v1/*` | Versioned API endpoints |
 | `/api/v1/admin/stats` | Super admin stats |
 | `/api/v1/admin/performance` | Service performance/health checks |

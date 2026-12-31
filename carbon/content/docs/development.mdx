@@ -14,7 +14,7 @@ If you installed Carbon8 globally, you can manage your dev environment with thes
 | `carbon8 down` | Stop all Docker services |
 | `carbon8 reset` | Remove containers, volumes, and built images (run `carbon8 up` to restart) |
 
-These are wrappers around the `npm` scripts listed below; use whichever you prefer.
+These are wrappers around the `npm` scripts listed below; use whichever you prefer. `carbon8 up` keeps running while you work: Ctrl+C stops the API and Vite, and the Docker services run on until `carbon8 down`.
 
 ## Dev Commands
 
@@ -40,12 +40,12 @@ These are wrappers around the `npm` scripts listed below; use whichever you pref
 `npm run dev:start` runs three phases in sequence:
 
 1. **Docker startup**: starts PostgreSQL, Traefik, and a local S3 service (Garage) for file uploads. Blocks until all services are healthy.
-2. **Migrations**: executes all SQL files in `db/migrations/` to set up the schema and RLS policies. The API server creates the admin user (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) when it starts.
+2. **Migrations**: applies the SQL files in `db/migrations/` that your database does not have yet, for the schema and the RLS policies. The API server creates the admin user (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) when it starts.
 3. **Dev servers**: spawns two processes in parallel:
    - **Hono API** on port 3000 via `tsx watch` (auto-restarts on file changes)
    - **Vite** on port 5173 with full HMR (instant browser updates)
 
-Vite proxies all `/api/*` requests to the Hono server, so the client can call `fetch('/api/v1/...')` without worrying about ports or CORS.
+Vite proxies `/api/*` requests to the Hono server (all but `/api/docs`, a page of the client), so the client can call `fetch('/api/v1/...')` without worrying about ports or CORS.
 
 Local dev services use `restart: on-failure:5`, so they don't start by
 themselves after a reboot. Run `carbon8 up` (or `npm run dev:start`) to bring
@@ -58,8 +58,8 @@ The admin tools live at `/admin/<name>` on the app's URL, the same paths as in p
 
 | Service | URL |
 |---------|-----|
-| App | http://app.localhost |
-| Traefik Dashboard | http://app.localhost/admin/traefik/dashboard/ |
+| App | http://localhost:5173 |
+| Traefik Dashboard | http://localhost:5173/admin/traefik/dashboard/ |
 
 ## Hot Reloading
 
@@ -79,28 +79,37 @@ The admin tools live at `/admin/<name>` on the app's URL, the same paths as in p
 
 ## Adding a Page
 
-1. Create a component in `src/client/pages/`:
+1. Create a component in `src/client/pages/`. `PageHeader` shows the title and names the browser tab:
 
 ```tsx
+import { ContentPanel } from '../components/ContentPanel';
+import { PageHeader } from '../components/PageHeader';
+
 export default function MyPage() {
-  return <h1>My Page</h1>;
+  return (
+    <>
+      <PageHeader title="My Page" />
+      <ContentPanel>Page content here.</ContentPanel>
+    </>
+  );
 }
 ```
 
-2. Add a route in `src/client/App.tsx`:
+2. Load it in `src/client/App.tsx`, and add its route next to `/dashboard`. The routes there share `<ProtectedRoute>`, which requires sign-in, and `<AppLayout>`, which draws the navigation:
 
 ```tsx
-<Route
-  path="/my-page"
-  element={
-    <ProtectedRoute>
-      <MyPage />
-    </ProtectedRoute>
-  }
-/>
+const MyPage = lazy(() => import('./pages/MyPage'));
+
+<Route path="/my-page" element={<MyPage />} />
 ```
 
-Wrap with `<ProtectedRoute>` to require authentication, or omit it for public pages.
+A public page goes next to `/contact` instead. Copy `src/client/pages/Contact.tsx` to start with the public header and footer.
+
+3. Say how the page is served. The server answers 404 when someone opens an address it does not know, and `npm test` fails until it knows yours. For a signed-in page, add `/my-page` to `PRIVATE_ROUTES` in `src/shared/routes.ts`, which also keeps it out of search engines. For a public page, add an entry in `scripts/generate-seo.ts`.
+
+4. To put the page in the menu, add its link in `src/client/lib/navigation.ts`.
+
+For a wider or narrower page, give `ContentPanel` a `variant` (`narrow`, `wide` or `full`) and give the path the same one in `src/client/lib/route-layout.ts`, so the title lines up with the content.
 
 ## Adding an API Route
 
@@ -115,7 +124,7 @@ import type { HonoVariables } from '../../types';
 
 const items = new Hono<{ Variables: HonoVariables }>();
 
-const createSchema = z.object({
+export const createSchema = z.object({
   name: z.string().min(1).max(100),
 });
 
@@ -162,6 +171,8 @@ import { items } from './routes/v1/items';
 app.route('/api/v1/items', items);
 ```
 
+3. Describe the route in `src/server/openapi.ts`, the source of the API reference at `/api/docs`, using the `createSchema` it exports, so the reference says what the route accepts. `npm test` fails until every route is described there.
+
 The Vite proxy forwards `/api/*` to the Hono server automatically.
 
 ## Adding MDX Content
@@ -187,7 +198,7 @@ Post content with **markdown** and JSX.
 ---
 title: "My Page"
 description: "What this page covers."
-order: 7
+order: 11
 ---
 
 Page content here.
@@ -207,11 +218,28 @@ version: "1.1.0"
 - New feature
 ```
 
-The `order` field controls sidebar position in docs. Blog and changelog entries sort by `date` (newest first).
+The `order` field controls sidebar position in docs. Blog and changelog entries sort by `date` (newest first). Add `draft: true` to a blog post to keep it off the site until it is ready.
+
+## Changing Colors, Corners and Navigation
+
+Super admins set the look of the app at `/admin/theme`, without a deploy. A change is saved as you make it and applies to everyone: they see it the next time they load a page.
+
+| Setting | What it changes |
+|---------|-----------------|
+| **Navigation** | Where the menu of the signed-in pages is: docked or floating, on the left or at the top. On the left, a button or **Ctrl+B** switches between icons only and icons with names. Each has its own version for a phone |
+| **Primary** | Buttons, links, the current menu item, whatever is selected, and the first color in a chart |
+| **Accent** | The second brand color: small marks and the second line in a chart |
+| **Destructive**, **Warning**, **Success** | Errors and delete buttons, warnings, and what went well |
+| **Border Radius** | How round the corners are. With **Sharp** only round things stay round, like switches and avatars |
+| **Smooth Scrolling** | Whether pages glide when you scroll, and for how long |
+
+You pick each color once, for the light and the dark theme. The text on it, and the darker or lighter shade it needs on a white or a black page, are worked out for you, so no choice becomes unreadable. **Reset to Defaults** takes back every setting.
+
+The defaults are the variables at the top of `src/client/index.css`. The Theme page shows the five colors and the radius from `THEME_DEFAULTS` in `src/shared/theme.ts`, so change those in both files: `npm test` compares them. The links in the menu are in `src/client/lib/navigation.ts`.
 
 ## Running Multiple Projects
 
-To run two Carbon8 projects simultaneously, set a port offset in `.env.local`:
+Run `carbon8 up` in each project. When a port is taken, it looks for a free set, saves a port offset to `.env.local`, and prints the addresses. You can also set the offset yourself:
 
 ```bash
 DEV_PORT_OFFSET=100
@@ -224,6 +252,15 @@ DEV_VITE_PORT=5273
 DEV_API_PORT=3100
 DEV_DB_PORT=5532
 ```
+
+The proxy and the local S3 service have `DEV_TRAEFIK_PORT` and `DEV_S3_PORT`. When you move S3 by hand, with the offset or with its own port, change the port in `S3_ENDPOINT` to match (8333 → 8433 for an offset of 100), or file uploads fail. `carbon8 up` does that for you when it picks the offset.
+
+## Git Hooks
+
+`carbon8 create` adds two git hooks to your project, so a mistake stops on your machine instead of in CI:
+
+- **Before each commit**: the linter runs, and your staged files are checked for secrets such as API keys.
+- **Before each push**: `npm run test:prepush` runs the linter and the unit, component and integration tests.
 
 ## Resetting the Environment
 

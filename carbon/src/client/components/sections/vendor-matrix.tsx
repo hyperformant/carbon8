@@ -1,11 +1,15 @@
-import { useState } from 'react';
-import { cn } from '@/lib/utils';
+import { type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import digitaloceanLogo from '../../assets/logos/provider-digitalocean.svg';
 import hetznerLogo from '../../assets/logos/provider-hetzner.svg';
 import linodeLogo from '../../assets/logos/provider-linode.svg';
 import scalewayLogo from '../../assets/logos/provider-scaleway.svg';
 import vultrLogo from '../../assets/logos/provider-vultr.svg';
+import { FadeIn } from '../FadeIn';
+import { SectionHeading } from '../SectionHeading';
+import { Badge } from '../ui/badge';
 import { Section } from '../ui/section';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import perfData from './vendor-matrix-data.json';
 
 /*
@@ -42,7 +46,7 @@ interface ProviderRow {
   name: string;
   /** Official mark (Simple Icons, CC0), brand fill baked into the SVG. */
   logo: string;
-  badge?: { text: string; tone: 'success' | 'primary' };
+  badge?: string;
   tiers: Record<TierKey, Support>;
 }
 
@@ -63,21 +67,21 @@ const PROVIDERS: ProviderRow[] = [
     id: 'linode',
     name: 'Linode',
     logo: linodeLogo,
-    badge: { text: 'New', tone: 'success' },
+    badge: 'New',
     tiers: { compose: 'yes', 'compose-ha': 'yes', k8s: 'yes', 'k8s-ha': 'yes' },
   },
   {
     id: 'vultr',
     name: 'Vultr',
     logo: vultrLogo,
-    badge: { text: 'New', tone: 'success' },
+    badge: 'New',
     tiers: { compose: 'yes', 'compose-ha': 'yes', k8s: 'yes', 'k8s-ha': 'yes' },
   },
   {
     id: 'scaleway',
     name: 'Scaleway',
     logo: scalewayLogo,
-    badge: { text: 'New', tone: 'success' },
+    badge: 'New',
     tiers: { compose: 'yes', 'compose-ha': 'yes', k8s: 'yes', 'k8s-ha': 'yes' },
   },
 ];
@@ -140,13 +144,14 @@ const PAIR_LABELS: Partial<Record<StepKey, [string, string]>> = {
 /** Failover is an HA capability; it never applies to the single-* tiers. */
 const HA_TIERS: ReadonlySet<TierKey> = new Set(['compose-ha', 'k8s-ha']);
 
-function ComingSoon() {
+/** Every cell is this high, so the table keeps its height whichever command is selected. */
+const CELL = 'flex h-[2.45rem] flex-col items-center justify-center';
+
+function Pill({ children }: { children: ReactNode }) {
   return (
-    <span className="flex h-[44px] items-center justify-center">
-      <span className="text-muted-foreground rounded-full border border-border px-2.5 py-1 text-[10.5px] font-semibold tracking-wide uppercase">
-        Coming soon
-      </span>
-    </span>
+    <Badge variant="filled" className="h-5 px-2.5 text-[0.6rem] uppercase tracking-wide">
+      {children}
+    </Badge>
   );
 }
 
@@ -165,21 +170,14 @@ function Cell({
   // support state: "coming soon" is reserved for cells that will one day
   // hold a number.
   if (support === 'no' || (step === 'failover' && !HA_TIERS.has(tier)))
-    return (
-      <span className="text-muted-foreground/50 flex h-[44px] items-center justify-center text-lg">
-        –
-      </span>
-    );
+    return <span className={CELL}>–</span>;
   if (support === 'beta') {
     return (
-      <span className="flex h-[44px] items-center justify-center">
-        <span className="border-primary text-primary rounded-full border px-2.5 py-1 text-[10.5px] font-semibold tracking-wide uppercase">
-          Beta
-        </span>
+      <span className={CELL}>
+        <Pill>Beta</Pill>
       </span>
     );
   }
-  if (support === 'soon') return <ComingSoon />;
 
   // Supported: lead with the measured timing(s) when this scenario has a
   // green CI baseline; "coming soon" otherwise. The applicable-but-unmeasured
@@ -187,28 +185,24 @@ function Cell({
   // same promise as an unbuilt scenario: a number is on its way. Pair tabs
   // (deploy, backup/restore) stack two times, labeled once per table by the
   // row key; the rest are a single time.
-  const pair = PAIRS[step];
-  if (!pair) {
-    const value = timings?.[step as keyof PerfScenario];
-    if (value == null) return <ComingSoon />;
+  const keys = PAIRS[step] ?? [step as keyof PerfScenario];
+  if (support === 'soon' || keys.every((key) => timings?.[key] == null)) {
     return (
-      <span className="flex h-[44px] items-center justify-center text-[17px] leading-none font-semibold tabular-nums">
-        {formatDuration(value)}
+      <span className={CELL}>
+        <Pill>Coming soon</Pill>
       </span>
     );
   }
-
-  const top = timings?.[pair[0]];
-  const bottom = timings?.[pair[1]];
-  if (top == null && bottom == null) return <ComingSoon />;
   return (
-    <span className="flex h-[44px] flex-col items-center justify-center gap-2.5">
-      <span className="flex h-[17px] items-center text-[17px] leading-none font-semibold tabular-nums">
-        {top != null ? formatDuration(top) : '–'}
-      </span>
-      <span className="flex h-[17px] items-center text-[17px] leading-none font-semibold tabular-nums">
-        {bottom != null ? formatDuration(bottom) : '–'}
-      </span>
+    <span className={`${CELL} gap-2.5`}>
+      {keys.map((key) => {
+        const time = timings?.[key];
+        return (
+          <span key={key} className="font-semibold text-[0.95rem] tabular-nums leading-[1.05]">
+            {time == null ? '–' : formatDuration(time)}
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -216,13 +210,15 @@ function Cell({
 /** Once-per-table timing-pair key, aligned to the stacked pair in every cell. */
 function RowKey({ labels }: { labels: [string, string] }) {
   return (
-    <span className="flex h-[44px] flex-col items-end justify-center gap-2.5">
-      <span className="text-muted-foreground/70 flex h-[17px] items-center text-[11.5px] font-semibold tracking-wider uppercase whitespace-nowrap">
-        {labels[0]}
-      </span>
-      <span className="text-muted-foreground/70 flex h-[17px] items-center text-[11.5px] font-semibold tracking-wider uppercase">
-        {labels[1]}
-      </span>
+    <span className={`${CELL} items-end gap-2.5 text-muted-foreground`}>
+      {labels.map((label) => (
+        <span
+          key={label}
+          className="flex h-[1rem] items-center whitespace-nowrap font-semibold text-[0.65rem] uppercase tracking-wider"
+        >
+          {label}
+        </span>
+      ))}
     </span>
   );
 }
@@ -232,121 +228,107 @@ function RowKey({ labels }: { labels: [string, string] }) {
 // ---------------------------------------------------------------------------
 
 export default function VendorMatrix() {
+  const { t } = useTranslation();
   const [step, setStep] = useState<StepKey>('deploy');
+  const pair = PAIR_LABELS[step];
   return (
-    <Section id="deploy">
-      <div className="mx-auto max-w-5xl">
-        <div className="text-center">
-          {/* Leads with the measurement, not the ideology. The Sovereign and
-              Agnostic argument this used to open with now lives in the pillars
-              section above, and making it twice weakened both. */}
-          <div className="text-primary text-sm font-semibold tracking-[0.12em] uppercase">
-            Performance
-          </div>
-          <h2 className="mt-3 text-3xl font-black tracking-tight text-balance sm:text-4xl md:text-5xl">
-            Fast Automated DevOps.
-          </h2>
-          <p className="text-muted-foreground mx-auto mt-4 max-w-2xl text-balance sm:text-lg">
+    <Section id="performance" tone="accent" className="py-12 md:py-30 lg:px-6">
+      {/* Leads with the measurement, not the ideology. The Sovereign and Agnostic argument
+          lives in the pillars section above, and making it twice would weaken both. */}
+      <FadeIn>
+        <SectionHeading eyebrow="Performance" title="Fast Automated DevOps.">
+          <span className="block text-balance max-md:text-base">
             Carbon8 CLI commands are constantly tested and optimized for speed and reliability on
             real infrastructure.
-          </p>
-        </div>
+          </span>
+        </SectionHeading>
+      </FadeIn>
 
-        {/* One tab per perf-tracked CLI command; the table below re-reads
-            the same generated data for whichever command is selected. */}
-        <div
-          className="mt-10 flex flex-wrap justify-center gap-2 sm:mt-12"
-          role="tablist"
+      {/* One tab per perf-tracked CLI command; the table below re-reads the same generated
+          data for whichever command is selected. */}
+      <Tabs
+        value={step}
+        onValueChange={(value: StepKey) => setStep(value)}
+        className="mx-auto mt-10 max-w-5xl gap-6 sm:mt-12 sm:gap-8"
+      >
+        <TabsList
           aria-label="CLI command"
+          className="mx-auto flex-wrap gap-2 border-0 p-0 group-data-horizontal/tabs:h-auto"
         >
           {STEP_TABS.map((tab) => (
-            <button
+            <TabsTrigger
               key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={step === tab.key}
-              onClick={() => setStep(tab.key)}
-              className={cn(
-                'cursor-pointer rounded-full border px-4 py-1.5 font-mono text-sm transition-colors',
-                step === tab.key
-                  ? 'border-primary/40 bg-primary/10 text-primary'
-                  : 'text-muted-foreground border-border hover:border-primary/30 hover:text-foreground'
-              )}
+              value={tab.key}
+              className="h-auto flex-none rounded-md border border-border-strong px-4 py-1.5 font-mono font-normal text-foreground hover:bg-accent-strong active:border-current pointer-coarse:before:-inset-y-1"
             >
               {tab.label}
-            </button>
+            </TabsTrigger>
           ))}
-        </div>
+        </TabsList>
 
-        <div className="glass-3 mt-6 overflow-hidden rounded-2xl border border-border sm:mt-8">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] border-collapse">
+        {/* The panel scrolls sideways, not the page. It takes the focus itself, so the arrow
+            keys scroll it too. */}
+        <div className="glass rounded-[calc(var(--radius)*1.6)]">
+          <TabsContent value={step} className="overflow-x-auto rounded-[inherit] text-base">
+            {/* On a phone it leaves out what is not a name or a time, so that the first times show
+                without scrolling, and the next column looks in from the side. */}
+            <table className="w-full sm:min-w-[39rem]">
               <thead>
-                <tr>
-                  <th className="text-muted-foreground border-b border-border px-6 py-5 text-left text-xs font-semibold tracking-wide uppercase">
-                    Provider
-                  </th>
+                <tr className="text-muted-foreground text-xs uppercase tracking-wide">
+                  <th className="py-5 pr-0 pl-3 text-left font-semibold sm:px-6">Provider</th>
                   {/* Row-key column. Fixed width so the timing columns sit in
                       the same place whether or not a tab renders the key. */}
-                  <th className="w-[104px] min-w-[104px] border-b border-border" />
-                  {DISPLAYED_TIERS.map((t) => (
-                    <th
-                      key={t.key}
-                      className="text-muted-foreground border-b border-border px-4 py-5 text-center text-xs font-semibold tracking-wide whitespace-nowrap uppercase"
-                    >
-                      {t.label}
-                      {/* block + w-fit forces the pill onto its own line
-                          despite the th's whitespace-nowrap. */}
-                      <span className="border-secondary-accent/30 text-secondary-accent mx-auto mt-1.5 block w-fit rounded-full border px-2.5 py-0.5 text-xs font-medium tracking-normal normal-case">
-                        {t.note}
-                      </span>
+                  <th className="w-[5.8rem] min-w-[5.8rem] max-sm:hidden" />
+                  {DISPLAYED_TIERS.map(({ key, label, note }) => (
+                    <th key={key} className="whitespace-nowrap px-1.5 py-5 font-semibold sm:px-4">
+                      {label}
+                      <Badge
+                        variant="filled"
+                        className="mx-auto mt-1.5 flex h-5.5 px-2 normal-case tracking-normal sm:px-3"
+                      >
+                        {note}
+                      </Badge>
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {PROVIDERS.map((p, i) => (
-                  <tr key={p.id}>
-                    {/* Every cell renders a fixed 44px-tall content box (the
-                        h-[44px] wrappers below), so the table keeps one height
-                        whichever tab is selected: stacked timing pairs,
-                        single values, chips, and dashes all occupy the same
-                        row. */}
-                    <td className="border-b border-border/60 px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <img src={p.logo} alt="" aria-hidden="true" className="size-8 shrink-0" />
-                        <div className="flex items-center gap-2 text-[15px] font-semibold">
-                          {/* min-width spans the longest name so every row's
-                              badge starts at the same x. */}
-                          <span className="min-w-28">{p.name}</span>
-                          {p.badge && (
-                            <span
-                              className={cn(
-                                'rounded-full border px-1.5 text-[10px] font-bold tracking-wide uppercase',
-                                p.badge.tone === 'success'
-                                  ? 'border-success text-success'
-                                  : 'border-primary text-primary'
-                              )}
-                            >
-                              {p.badge.text}
-                            </span>
-                          )}
-                        </div>
+                  <tr key={p.id} className="border-t">
+                    <td className="py-4 pr-0 pl-3 sm:px-6">
+                      <div className="flex items-center gap-2 font-semibold text-sm sm:gap-3">
+                        {/* White, so a logo keeps its own colors on the panel. */}
+                        <img
+                          src={p.logo}
+                          alt=""
+                          className="size-8 shrink-0 rounded-md bg-white p-1.5"
+                        />
+                        {/* min-width spans the longest name so every row's
+                            badge starts at the same x. */}
+                        <span className="sm:min-w-28">{p.name}</span>
+                        {p.badge && (
+                          <Badge
+                            variant="filled"
+                            className="h-4 px-1.5 font-bold text-[0.6rem] uppercase tracking-wide max-sm:hidden"
+                          >
+                            {p.badge}
+                          </Badge>
+                        )}
                       </div>
                     </td>
-                    <td className="border-b border-border/60 py-4 pr-1 pl-2 text-right">
+                    <td className="py-4 pr-1 pl-2 max-sm:hidden">
                       {/* The key reads once, on the top row; the alignment
                           carries it for the rows below. Only the pair tabs
                           need it. */}
-                      {i === 0 && PAIR_LABELS[step] && <RowKey labels={PAIR_LABELS[step]} />}
+                      {i === 0 && pair && <RowKey labels={pair} />}
                     </td>
-                    {DISPLAYED_TIERS.map((t) => (
-                      <td key={t.key} className="border-b border-border/60 px-4 py-4 text-center">
+                    {DISPLAYED_TIERS.map(({ key }) => (
+                      <td key={key} className="px-1.5 py-4 sm:px-4">
                         <Cell
-                          support={p.tiers[t.key]}
-                          timings={SCENARIOS[p.id]?.[t.key]}
+                          support={p.tiers[key]}
+                          timings={SCENARIOS[p.id]?.[key]}
                           step={step}
-                          tier={t.key}
+                          tier={key}
                         />
                       </td>
                     ))}
@@ -354,15 +336,18 @@ export default function VendorMatrix() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TabsContent>
         </div>
+      </Tabs>
 
-        <div className="text-muted-foreground mt-5 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
-          <span className="inline-flex items-center gap-2">
-            <span className="text-muted-foreground/50">–</span> Not applicable
+      <p className="mt-5 text-balance text-center text-muted-foreground text-sm">
+        {pair && (
+          <span className="block sm:hidden">
+            {t('landing.performance.pair', { first: pair[0], second: pair[1] })}
           </span>
-        </div>
-      </div>
+        )}
+        – Not applicable
+      </p>
     </Section>
   );
 }

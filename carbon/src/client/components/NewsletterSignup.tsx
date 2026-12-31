@@ -2,49 +2,31 @@ import { IconCircleCheck as CheckCircle, IconLoader2 as Loader2 } from '@tabler/
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FormError } from '@/components/auth/FormError';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-
-interface NewsletterSignupProps {
-  className?: string;
-  variant?: 'inline' | 'stacked';
-  buttonText?: string;
-}
+import { ApiError, apiJson } from '@/lib/api';
+import { cn } from '@/lib/utils';
 
 /**
  * Newsletter signup form. Embeddable in landing pages, footers, or standalone.
  * Uses double opt-in (sends confirmation email).
  */
-export function NewsletterSignup({
-  className,
-  variant = 'inline',
-  buttonText,
-}: NewsletterSignupProps) {
+export function NewsletterSignup({ className }: { className?: string }) {
   const { t } = useTranslation();
-  const resolvedButtonText = buttonText ?? t('landing.newsletter.button');
   const [email, setEmail] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const subscribeMutation = useMutation({
-    mutationFn: async () => {
-      const response = await fetch('/api/v1/newsletter/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || 'Failed to subscribe');
-      }
-      return response.json();
-    },
+    mutationFn: () => apiJson('/api/v1/newsletter/subscribe', { method: 'POST', body: { email } }),
     onSuccess: () => {
       setEmail('');
       setValidationError(null);
     },
   });
 
-  const handleSubmit = () => {
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
     if (!email.trim()) {
       setValidationError(t('landing.newsletter.errorEmpty'));
       return;
@@ -62,87 +44,50 @@ export function NewsletterSignup({
     if (validationError) setValidationError(null);
   };
 
-  const hasError = !!validationError || !!subscribeMutation.error;
-  const errorMessage = validationError || subscribeMutation.error?.message;
+  // The server answers in English, and a proxy or a lost connection with no sentence at all.
+  const { error } = subscribeMutation;
+  const refused = error instanceof ApiError && error.status === 400;
+  const errorMessage =
+    validationError ||
+    (error && t(`landing.newsletter.${refused ? 'errorInvalid' : 'errorFailed'}`));
 
   if (subscribeMutation.isSuccess) {
     return (
-      <div className={`flex items-center gap-2 text-sm ${className || ''}`}>
-        <CheckCircle className="size-4 text-primary" />
-        <span className="text-muted-foreground">{t('landing.newsletter.success')}</span>
-      </div>
-    );
-  }
-
-  if (variant === 'stacked') {
-    return (
-      <div className={`space-y-2 ${className || ''}`}>
-        <Input
-          type="email"
-          value={email}
-          onChange={handleEmailChange}
-          placeholder={t('landing.newsletter.placeholder')}
-          className="bg-background"
-          aria-invalid={hasError}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              handleSubmit();
-            }
-          }}
-        />
-        <Button
-          onClick={handleSubmit}
-          disabled={subscribeMutation.isPending}
-          className="w-full"
-          size="sm"
-          sparkle
-        >
-          {subscribeMutation.isPending && <Loader2 className="size-3 mr-1 animate-spin" />}
-          {resolvedButtonText}
-        </Button>
-        {hasError && (
-          <p className="text-sm text-destructive text-center animate-in fade-in slide-in-from-top-1 duration-200">
-            {errorMessage}
-          </p>
-        )}
-      </div>
+      <p role="status" className={cn('w-fit text-pretty text-sm', className)}>
+        <CheckCircle className="mr-2 inline size-4 align-text-bottom text-primary" />
+        {t('landing.newsletter.success')}
+      </p>
     );
   }
 
   return (
-    <div className={`flex w-full flex-col gap-2 sm:w-fit ${className || ''}`}>
+    <form
+      noValidate
+      onSubmit={handleSubmit}
+      className={cn('flex w-full flex-col gap-2 sm:w-fit', className)}
+    >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <Input
           type="email"
+          autoComplete="email"
           value={email}
           onChange={handleEmailChange}
           placeholder={t('landing.newsletter.placeholder')}
-          className="bg-background h-9 w-full min-w-0 sm:w-[300px]"
-          aria-invalid={hasError}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              handleSubmit();
-            }
-          }}
+          aria-label={t('landing.newsletter.placeholder')}
+          aria-invalid={!!validationError || refused}
+          className="sm:w-[16.7rem]"
         />
         <Button
-          onClick={handleSubmit}
+          type="submit"
           disabled={subscribeMutation.isPending}
-          size="default"
-          className="w-full sm:w-auto"
-          sparkle
+          focusableWhenDisabled
+          className="data-disabled:opacity-50 pointer-coarse:h-11"
         >
-          {subscribeMutation.isPending && <Loader2 className="size-3 mr-1 animate-spin" />}
-          {resolvedButtonText}
+          {subscribeMutation.isPending && <Loader2 className="size-3 animate-spin" />}
+          {t('landing.newsletter.button')}
         </Button>
       </div>
-      {hasError && (
-        <p className="text-sm text-destructive text-center animate-in fade-in slide-in-from-top-1 duration-200">
-          {errorMessage}
-        </p>
-      )}
-    </div>
+      {errorMessage && <FormError>{errorMessage}</FormError>}
+    </form>
   );
 }

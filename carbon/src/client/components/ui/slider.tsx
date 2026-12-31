@@ -46,13 +46,13 @@ function Slider({
     >
       <SliderPrimitive.Control
         className={cn(
-          'data-vertical:min-h-40 relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:w-auto data-vertical:flex-col',
+          'data-vertical:min-h-40 relative flex w-full touch-none items-center select-none pointer-coarse:after:absolute pointer-coarse:after:-inset-3.5 data-disabled:opacity-50 data-vertical:h-full data-vertical:w-auto data-vertical:flex-col',
           className
         )}
       >
         <SliderPrimitive.Track
           data-slot="slider-track"
-          className="bg-input/30 border-input border rounded-4xl data-horizontal:h-3 data-horizontal:w-full data-vertical:h-full data-vertical:w-3 relative overflow-hidden select-none"
+          className="border-border-strong border rounded-4xl data-horizontal:h-3 data-horizontal:w-full data-vertical:h-full data-vertical:w-3 relative overflow-hidden select-none"
         >
           <SliderPrimitive.Indicator
             data-slot="slider-range"
@@ -66,7 +66,7 @@ function Slider({
             data-slot="slider-thumb"
             // biome-ignore lint/suspicious/noArrayIndexKey: thumbs are positional; the index is their identity
             key={index}
-            className="border-primary ring-ring/50 size-4 rounded-4xl border bg-white shadow-sm transition-colors hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50"
+            className="border-primary z-10 size-4 rounded-full border bg-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring block shrink-0 select-none"
           />
         ))}
       </SliderPrimitive.Control>

@@ -4,7 +4,6 @@ import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { secureHeaders } from 'hono/secure-headers';
 import { timeout } from 'hono/timeout';
-import { sessionCookieName } from '../shared/session-cookie';
 import { auth } from './auth';
 import { turnstileSiteKey } from './auth/turnstile';
 import { pool } from './db/client';
@@ -27,6 +26,7 @@ import { csrfProtection } from './middleware/csrf';
 import { migrationsGate } from './middleware/migrations-gate';
 import { securityEvents } from './middleware/security-events';
 import { sessionMiddleware } from './middleware/session';
+import { openApiSpec } from './openapi';
 import { servicesStatusRoutes } from './routes/_internal/services-status';
 import { verifyRoleRoutes } from './routes/_internal/verify-role';
 import { healthRoutes } from './routes/health';
@@ -45,7 +45,7 @@ import { fileReadRoutes, filesRoutes } from './routes/v1/files';
 import { newsletterRoutes } from './routes/v1/newsletter';
 import { performanceRoutes } from './routes/v1/performance';
 import { statsRoutes } from './routes/v1/stats';
-import { themeRoutes } from './routes/v1/theme';
+import { themeRoutes, themeStylesheet } from './routes/v1/theme';
 import { billingWebhookRoutes } from './routes/webhooks/billing';
 import type { HonoVariables } from './types';
 
@@ -124,6 +124,11 @@ app.use('/api/v1/*', createRateLimiter({ windowMs: 60 * 1000, max: 100, scope: '
 // vector. Cover the bare path and the glob.
 app.use('/api/health', createRateLimiter({ windowMs: 60 * 1000, max: 100 }));
 app.use('/api/health/*', createRateLimiter({ windowMs: 60 * 1000, max: 100 }));
+
+// The saved theme as CSS. The first paint of every page waits for it, so it is
+// answered here, ahead of CORS, CSRF and the session lookup in the database.
+// No .css in the path: a CDN that caches by file extension could keep old colors.
+app.get('/api/theme', createRateLimiter({ windowMs: 60 * 1000, max: 100 }), themeStylesheet);
 
 // Auth endpoints: a general budget plus strict per-IP caps on sign-in,
 // sign-up, password reset, verification email and second factor (see
@@ -215,334 +220,9 @@ app.post('/api/organizations', (c) => c.redirect('/api/v1/organizations', 307));
 // API DOCUMENTATION
 // ============================================================================
 
-// Calculate API port for OpenAPI spec
-const portOffset = Number.parseInt(process.env.DEV_PORT_OFFSET || '0', 10);
-const apiPort = process.env.DEV_API_PORT || String(3000 + portOffset);
-
-// OpenAPI spec
-const openApiSpec = {
-  openapi: '3.0.0',
-  info: {
-    title: '{{PROJECT_DISPLAY_NAME}} API',
-    version: '1.0.0',
-    description: 'API documentation for {{PROJECT_DISPLAY_NAME}}',
-  },
-  servers: [{ url: `http://localhost:${apiPort}`, description: 'Development server' }],
-  paths: {
-    '/api/health': {
-      get: {
-        summary: 'Health check',
-        tags: ['Health'],
-        responses: {
-          '200': {
-            description: 'Service is healthy',
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  properties: {
-                    status: { type: 'string', example: 'ok' },
-                    timestamp: { type: 'string', format: 'date-time' },
-                    adminReady: {
-                      type: 'boolean',
-                      description: 'Whether the ADMIN_EMAIL super admin exists and can sign in',
-                    },
-                    adminStatus: {
-                      type: 'string',
-                      enum: ['pending', 'ready', 'skipped', 'refused', 'failed'],
-                    },
-                    migrationStatus: {
-                      type: 'string',
-                      enum: ['pending', 'applied', 'failed'],
-                      description: 'Whether the database migrations are applied',
-                    },
-                    migrationError: {
-                      type: 'string',
-                      description: 'SQLSTATE of a failed migration (the app log has the error)',
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    '/api/v1/me': {
-      get: {
-        summary: 'Get current user',
-        tags: ['User'],
-        security: [{ sessionCookie: [] }],
-        responses: {
-          '200': { description: 'User info with memberships and role' },
-          '401': { description: 'Unauthorized' },
-        },
-      },
-    },
-    '/api/v1/organizations': {
-      get: {
-        summary: 'List organizations',
-        tags: ['Organizations'],
-        security: [{ sessionCookie: [] }],
-        responses: {
-          '200': { description: 'List of organizations' },
-          '401': { description: 'Unauthorized' },
-        },
-      },
-      post: {
-        summary: 'Create organization',
-        tags: ['Organizations'],
-        security: [{ sessionCookie: [] }],
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['name', 'slug'],
-                properties: {
-                  name: { type: 'string' },
-                  slug: { type: 'string' },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          '201': { description: 'Organization created' },
-          '400': { description: 'Bad request' },
-          '401': { description: 'Unauthorized' },
-        },
-      },
-    },
-    '/api/v1/organizations/{orgId}': {
-      patch: {
-        summary: 'Rename organization (owner or admin)',
-        tags: ['Organizations'],
-        security: [{ sessionCookie: [] }],
-        parameters: [{ name: 'orgId', in: 'path', required: true, schema: { type: 'string' } }],
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['name'],
-                properties: {
-                  name: { type: 'string', maxLength: 100 },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          '200': { description: 'Organization renamed' },
-          '400': { description: 'Bad request' },
-          '401': { description: 'Unauthorized' },
-          '403': { description: 'Not an owner or admin' },
-          '404': { description: 'Organization not found or access denied' },
-        },
-      },
-    },
-    '/api/v1/billing/checkout': {
-      post: {
-        summary: 'Create checkout session',
-        tags: ['Billing'],
-        security: [{ sessionCookie: [] }],
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['priceId', 'type'],
-                properties: {
-                  priceId: { type: 'string' },
-                  type: { type: 'string', enum: ['user', 'organization'] },
-                  organizationId: { type: 'string', format: 'uuid' },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          '200': { description: 'Checkout session URL' },
-          '401': { description: 'Unauthorized' },
-        },
-      },
-    },
-    '/api/v1/contact/submit': {
-      post: {
-        summary: 'Submit contact form',
-        description: 'Public endpoint, rate-limited (5 per 15 minutes). Honeypot spam protection.',
-        tags: ['Contact'],
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['name', 'email', 'subject', 'message'],
-                properties: {
-                  name: { type: 'string', maxLength: 200 },
-                  email: { type: 'string', format: 'email' },
-                  subject: { type: 'string', maxLength: 300 },
-                  message: { type: 'string', minLength: 10, maxLength: 5000 },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          '200': { description: 'Submission received' },
-          '400': { description: 'Validation error' },
-          '429': { description: 'Rate limit exceeded' },
-        },
-      },
-    },
-    '/api/v1/newsletter/subscribe': {
-      post: {
-        summary: 'Subscribe to newsletter',
-        description:
-          'Public endpoint, rate-limited. Uses double opt-in (sends confirmation email).',
-        tags: ['Newsletter'],
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['email'],
-                properties: {
-                  email: { type: 'string', format: 'email' },
-                  name: { type: 'string', maxLength: 200 },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          '200': { description: 'Subscription initiated; check email to confirm' },
-          '400': { description: 'Validation error' },
-        },
-      },
-    },
-    '/api/v1/admin/jobs': {
-      get: {
-        summary: 'List background jobs',
-        tags: ['Admin'],
-        security: [{ sessionCookie: [] }],
-        responses: {
-          '200': { description: 'Job summaries and execution history' },
-          '403': { description: 'Forbidden: requires super admin' },
-        },
-      },
-    },
-    '/api/v1/admin/audit-log': {
-      get: {
-        summary: 'List security audit events',
-        description:
-          'Newest first. Filters: type, user (account id or email), from and to (ISO dates), page, limit (max 100).',
-        tags: ['Admin'],
-        security: [{ sessionCookie: [] }],
-        responses: {
-          '200': { description: 'Paginated security events' },
-          '400': { description: 'Invalid filter' },
-          '403': { description: 'Forbidden: requires super admin' },
-        },
-      },
-    },
-    '/api/v1/admin/host-maintenance': {
-      get: {
-        summary: 'Which servers need a restart',
-        tags: ['Admin'],
-        security: [{ sessionCookie: [] }],
-        responses: {
-          '200': { description: 'Restart state per server, as the host reporter published it' },
-          '403': { description: 'Forbidden: requires super admin' },
-          '503': { description: 'The restart state could not be read' },
-        },
-      },
-    },
-    '/api/v1/admin/contact': {
-      get: {
-        summary: 'List contact submissions',
-        tags: ['Admin'],
-        security: [{ sessionCookie: [] }],
-        responses: {
-          '200': { description: 'Paginated contact submissions' },
-          '403': { description: 'Forbidden: requires super admin' },
-        },
-      },
-    },
-    '/api/v1/admin/newsletter': {
-      get: {
-        summary: 'List newsletter subscribers',
-        tags: ['Admin'],
-        security: [{ sessionCookie: [] }],
-        responses: {
-          '200': { description: 'Paginated subscriber list' },
-          '403': { description: 'Forbidden: requires super admin' },
-        },
-      },
-    },
-    '/api/webhooks/billing': {
-      post: {
-        summary: 'Billing webhook handler',
-        description:
-          'Provider-agnostic webhook endpoint. Detects Stripe/Paddle/Polar from active provider. Signature verified internally.',
-        tags: ['Webhooks'],
-        responses: {
-          '200': { description: 'Webhook processed' },
-          '400': { description: 'Invalid signature or payload' },
-        },
-      },
-    },
-    '/api/_internal/verify-role': {
-      get: {
-        summary: 'Verify user role (ForwardAuth)',
-        description:
-          'Internal endpoint for Traefik ForwardAuth. Verifies the ForwardAuth cookie and checks the user role.',
-        tags: ['Internal'],
-        parameters: [
-          {
-            name: 'role',
-            in: 'query',
-            description: 'Required role (e.g., admin)',
-            schema: { type: 'string' },
-          },
-          {
-            name: 'roles',
-            in: 'query',
-            description: 'Comma-separated list of acceptable roles',
-            schema: { type: 'string' },
-          },
-        ],
-        responses: {
-          '200': { description: 'User authenticated and has required role' },
-          '401': { description: 'Not authenticated' },
-          '403': { description: 'Authenticated but lacks required role' },
-        },
-      },
-    },
-  },
-  components: {
-    securitySchemes: {
-      // The session cookie the auth API sets on sign-in. There is no Bearer
-      // token: a script must sign in and send the cookie, plus a matching
-      // Origin on writes (AGENTS.md "CSRF").
-      sessionCookie: {
-        type: 'apiKey',
-        in: 'cookie',
-        name: sessionCookieName(env.SITE_URL),
-      },
-    },
-  },
-};
-
 // The API documentation surface (spec + both viewers) is gated on a runtime
 // setting a super admin can flip, so the check has to happen per request
-// rather than at mount time. isApiDocsEnabled() is cached and fails open.
+// rather than at mount time. isApiDocsEnabled() is cached and fails closed.
 const requireApiDocsEnabled = createMiddleware(async (c, next) => {
   if (!(await isApiDocsEnabled())) {
     return c.notFound();
@@ -565,7 +245,7 @@ if (process.env.NODE_ENV !== 'production') {
     apiReference({
       url: '/api/openapi.json',
       pageTitle: '{{PROJECT_DISPLAY_NAME}} API',
-      theme: 'purple',
+      theme: 'default',
       // Scalar's own toolbar, hosting invitation and AI chat: on by default
       // on localhost, and they advertise Scalar's products on your docs.
       showDeveloperTools: 'never',

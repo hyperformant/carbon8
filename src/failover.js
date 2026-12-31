@@ -156,7 +156,7 @@ const SPEC = {
   description: [
     'Scenarios:',
     '  HA + Cloudflare DNS   Promotes standby DB, switches DNS A record automatically',
-    '  HA + Hetzner DNS      Promotes standby DB, switches DNS A record automatically',
+    '  HA + provider DNS     Promotes standby DB, switches DNS A record automatically',
     '  HA + Manual DNS       Promotes standby DB, prints DNS update instructions',
     '  Single Server         Prints backup/restore recovery steps',
   ].join('\n'),
@@ -213,7 +213,10 @@ const SPEC = {
   examples: [
     { command: 'carbon8 failover', description: 'prompts for env' },
     { command: 'carbon8 failover prod -dry', description: 'preview the failover plan' },
-    { command: 'carbon8 failover prod -y', description: 'execute without confirmation' },
+    {
+      command: 'carbon8 failover prod -y -confirm prod',
+      description: 'execute without a prompt (prod needs -confirm)',
+    },
     {
       command: 'carbon8 failover prod -abort',
       description: 'call off a stuck failover and keep the old primary',

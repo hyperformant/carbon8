@@ -35,7 +35,7 @@ export function PasskeyButton({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-4">
       {error && <FormError>{error}</FormError>}
       <Button
         type="button"

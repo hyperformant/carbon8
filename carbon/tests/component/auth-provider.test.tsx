@@ -370,6 +370,7 @@ describe('step-up', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'delete-org' }));
     expect(await screen.findByText('auth.stepUp.title')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('auth.mfa.codeLabel')).toHaveFocus());
 
     await userEvent.click(screen.getByRole('button', { name: 'auth.mfa.useBackupCode' }));
     await userEvent.type(screen.getByLabelText('auth.mfa.backupLabel'), 'abcde-fghij');

@@ -1,21 +1,15 @@
-'use client';
+import { useSyncExternalStore } from 'react';
 
-import * as React from 'react';
+/** Where Tailwind's `md:` does not apply. In rem as well: both move with the reader's text size. */
+const PHONE = '(width < 48rem)';
 
-const MOBILE_BREAKPOINT = 768;
+function subscribe(onChange: () => void) {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
 
-export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined);
-
-  React.useEffect(() => {
-    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
-    const onChange = () => {
-      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
-    };
-    mql.addEventListener('change', onChange);
-    setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
-    return () => mql.removeEventListener('change', onChange);
-  }, []);
-
-  return !!isMobile;
+/** Whether the window is as narrow as a phone's. Right from the first render on. */
+export function useIsMobile(): boolean {
+  return useSyncExternalStore(subscribe, () => window.matchMedia(PHONE).matches);
 }

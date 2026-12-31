@@ -30,9 +30,9 @@ interface SettingToggleProps {
   settingKey: 'mfa_enabled' | 'user_docs_enabled' | 'api_docs_enabled';
   label: string;
   description: string;
-  checked: boolean;
+  /** Undefined when the settings could not be loaded. */
+  checked: boolean | undefined;
   loading: boolean;
-  loadingText: string;
   /** Shown in a toast when the update fails, and the request's fallback error. */
   errorMessage: string;
 }
@@ -45,9 +45,9 @@ function SettingToggle({
   description,
   checked,
   loading,
-  loadingText,
   errorMessage,
 }: SettingToggleProps) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: (enabled: boolean) =>
@@ -65,15 +65,18 @@ function SettingToggle({
   });
 
   return (
-    <div className="flex items-center justify-between">
-      <div className="space-y-0.5">
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0 space-y-0.5">
         <div className="font-medium">{label}</div>
         <div className="text-sm text-muted-foreground">{description}</div>
       </div>
       {loading ? (
-        <div className="text-sm text-muted-foreground">{loadingText}</div>
+        <div className="text-sm text-muted-foreground">{t('common.loading')}</div>
+      ) : checked === undefined ? (
+        <div className="text-sm text-destructive">{t('common.notLoaded')}</div>
       ) : (
         <Switch
+          aria-label={label}
           checked={checked}
           onCheckedChange={(enabled) => mutation.mutate(enabled)}
           disabled={mutation.isPending}
@@ -88,11 +91,13 @@ export default function AdminSettings() {
   const queryClient = useQueryClient();
 
   const { data: authSettings, isLoading: mfaLoading } = useAuthSettings();
-  const mfaEnabled = authSettings?.settings?.mfaEnabled ?? false;
-  const userDocsEnabled = authSettings?.settings?.userDocsEnabled ?? true;
-  const apiDocsEnabled = authSettings?.settings?.apiDocsEnabled ?? true;
+  const settings = authSettings?.settings;
 
-  const { data: lockedAccountsData, isLoading: lockedLoading } = useQuery<LockedAccount[]>({
+  const {
+    data: lockedAccounts,
+    isLoading: lockedLoading,
+    error: lockedError,
+  } = useQuery<LockedAccount[]>({
     queryKey: lockedAccountsQueryKey,
     queryFn: async () => {
       const data = await apiJson<{ lockedAccounts?: LockedAccount[] }>(
@@ -103,8 +108,6 @@ export default function AdminSettings() {
       return data.lockedAccounts || [];
     },
   });
-
-  const lockedAccounts = lockedAccountsData ?? [];
 
   const unlockMutation = useMutation({
     mutationFn: (email: string) =>
@@ -141,9 +144,8 @@ export default function AdminSettings() {
                 settingKey="mfa_enabled"
                 label="Require MFA"
                 description="Users must set up two-factor authentication"
-                checked={mfaEnabled}
+                checked={settings?.mfaEnabled}
                 loading={mfaLoading}
-                loadingText="Loading..."
                 errorMessage="Failed to update MFA setting"
               />
             </CardContent>
@@ -163,18 +165,16 @@ export default function AdminSettings() {
                 settingKey="user_docs_enabled"
                 label={t('admin.settings.documentation.userDocsLabel')}
                 description={t('admin.settings.documentation.userDocsDescription')}
-                checked={userDocsEnabled}
+                checked={settings?.userDocsEnabled}
                 loading={mfaLoading}
-                loadingText={t('common.loading')}
                 errorMessage={t('admin.settings.documentation.userDocsUpdateFailed')}
               />
               <SettingToggle
                 settingKey="api_docs_enabled"
                 label={t('admin.settings.documentation.apiDocsLabel')}
                 description={t('admin.settings.documentation.apiDocsDescription')}
-                checked={apiDocsEnabled}
+                checked={settings?.apiDocsEnabled}
                 loading={mfaLoading}
-                loadingText={t('common.loading')}
                 errorMessage={t('admin.settings.documentation.apiDocsUpdateFailed')}
               />
             </CardContent>
@@ -202,8 +202,8 @@ export default function AdminSettings() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <pre className="text-xs bg-muted p-3 rounded-lg overflow-x-auto">
-                {`# .env.local
+              <pre className="overflow-x-auto rounded-lg border p-3 text-xs">
+                {`# .env, and .env.local for your own machine
 SMTP_HOST=smtp.resend.com
 SMTP_PORT=465
 SMTP_USER=resend
@@ -228,6 +228,8 @@ SMTP_SENDER_NAME=YourApp`}
             <CardContent>
               {lockedLoading ? (
                 <div className="text-sm text-muted-foreground">Loading...</div>
+              ) : !lockedAccounts ? (
+                <div className="text-sm text-destructive">{lockedError?.message}</div>
               ) : lockedAccounts.length === 0 ? (
                 <div className="text-sm text-muted-foreground">
                   No accounts are currently locked.
@@ -237,9 +239,9 @@ SMTP_SENDER_NAME=YourApp`}
                   {lockedAccounts.map((account) => (
                     <div
                       key={account.email}
-                      className="flex items-center justify-between p-3 border rounded-lg"
+                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 border rounded-lg"
                     >
-                      <div>
+                      <div className="min-w-0 flex-1 basis-40">
                         <div className="font-medium">{account.email}</div>
                         <div className="text-sm text-muted-foreground">
                           {account.attemptCount} failed attempts

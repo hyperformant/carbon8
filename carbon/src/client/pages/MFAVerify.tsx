@@ -4,7 +4,6 @@ import { AuthCardLayout, AuthLinkButton } from '../components/auth/AuthCardLayou
 import { syncAdminCookie, useAuth } from '../components/auth/AuthProvider';
 import { TwoFactorCodeForm } from '../components/auth/TwoFactorCodeForm';
 import { Button } from '../components/ui/button';
-import { CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { getSafeRedirect, leavesTheApp, performRedirect } from '../lib/safe-redirect';
 
 /**
@@ -33,34 +32,24 @@ export default function MFAVerify() {
     navigate('/login');
   };
 
+  if (!pendingMfaChallenge) {
+    return (
+      <AuthCardLayout
+        title={t('auth.mfa.expiredTitle')}
+        description={t('auth.mfa.expiredDescription')}
+      >
+        <AuthLinkButton to="/login">{t('auth.signIn')}</AuthLinkButton>
+      </AuthCardLayout>
+    );
+  }
+
   return (
-    <AuthCardLayout>
-      {pendingMfaChallenge ? (
-        <>
-          <CardHeader className="text-center">
-            <CardTitle className="text-2xl text-primary">{t('auth.mfa.title')}</CardTitle>
-            <CardDescription>{t('auth.mfa.description')}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <TwoFactorCodeForm onSubmit={handleVerify}>
-              <Button type="button" variant="ghost" onClick={handleCancel} className="w-full">
-                {t('auth.mfa.cancel')}
-              </Button>
-            </TwoFactorCodeForm>
-            <p className="text-center text-sm text-muted-foreground">{t('auth.mfa.help')}</p>
-          </CardContent>
-        </>
-      ) : (
-        <>
-          <CardHeader className="text-center">
-            <CardTitle className="text-2xl text-primary">{t('auth.mfa.expiredTitle')}</CardTitle>
-            <CardDescription>{t('auth.mfa.expiredDescription')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <AuthLinkButton to="/login">{t('auth.signIn')}</AuthLinkButton>
-          </CardContent>
-        </>
-      )}
+    <AuthCardLayout title={t('auth.mfa.title')} description={t('auth.mfa.description')}>
+      <TwoFactorCodeForm onSubmit={handleVerify} autoFocus>
+        <Button type="button" variant="ghost" onClick={handleCancel} className="w-full">
+          {t('auth.mfa.cancel')}
+        </Button>
+      </TwoFactorCodeForm>
     </AuthCardLayout>
   );
 }

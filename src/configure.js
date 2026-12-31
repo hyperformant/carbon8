@@ -92,7 +92,7 @@ export const SPEC = {
     '               of main can read. Run it again any time: each run rotates',
     '               the keys.',
     '               Secrets stay with `carbon8 deploy <env>`, which',
-    '               applies them from .env.local and builds no image there.',
+    '               applies them from .env and builds no image there.',
     '               A Compose env has no Flux step, so naming one installs',
     '               the workflow and stops there.',
     '',
@@ -270,6 +270,53 @@ const BILLING_PROVIDERS = [
   { value: 'polar', label: 'Polar', hint: 'open-source focused', parked: true },
 ];
 
+// The plans the app sells: the variable checkout reads for each, its id, and
+// the name it ships with (carbon/src/shared/pricing.ts).
+const STRIPE_PLANS = [
+  { key: 'STRIPE_PRICE_STARTER', id: 'starter', name: 'Pro' },
+  { key: 'STRIPE_PRICE_PRO', id: 'pro', name: 'Team' },
+];
+
+const stripePriceLabel = (pr) =>
+  `${pr.name}: ${formatAmount(pr.amount, pr.currency)}${pr.type === 'one_time' ? ' (one-time)' : `/${pr.interval}`}`;
+
+/**
+ * Ask which Stripe price each plan charges. Without its price id a plan's
+ * Upgrade button stays disabled. One price goes to one plan only: the app tells
+ * the plan a customer bought from the price. Returns null when cancelled.
+ */
+async function promptStripePlanPrices(env, prices) {
+  // Checkout sells subscriptions only.
+  let options = prices.filter((pr) => pr.type === 'recurring' && pr.amount > 0);
+  if (options.length === 0) {
+    p.log.warn(
+      'None of these products has a paid recurring price, so customers cannot upgrade yet. Add one in Stripe, then re-run.',
+    );
+    return {};
+  }
+  const vars = {};
+  for (const { key, id, name } of STRIPE_PLANS) {
+    vars[key] = '';
+    if (options.length === 0) continue;
+    const current = options.find((pr) => pr.priceId === env[key]);
+    const priceId = await p.select({
+      message: `Which price does the ${name} plan charge? (plan id: ${id})`,
+      options: [
+        ...options.map((pr) => ({ value: pr.priceId, label: stripePriceLabel(pr) })),
+        { value: '', label: "Don't sell this plan", hint: 'its Upgrade button stays disabled' },
+      ],
+      initialValue: (current ?? options[0]).priceId,
+    });
+    if (p.isCancel(priceId)) return null;
+    vars[key] = priceId;
+    options = options.filter((pr) => pr.priceId !== priceId);
+  }
+  p.log.info(
+    'The Billing page shows the plan names and prices in src/shared/pricing.ts. Change them there to match what you charge.',
+  );
+  return vars;
+}
+
 async function promptBilling(env, _ctx = {}, { provider: preselected } = {}) {
   p.log.info(c.bold('Billing Configuration'));
   p.log.info(c.dim('Choose your payment provider and enter API credentials.'));
@@ -369,7 +416,7 @@ async function promptBilling(env, _ctx = {}, { provider: preselected } = {}) {
         message: 'Select the products to activate',
         options: prices.map((pr) => ({
           value: pr.priceId,
-          label: `${pr.name}: ${formatAmount(pr.amount, pr.currency)}${pr.type === 'one_time' ? ' (one-time)' : `/${pr.interval}`}`,
+          label: stripePriceLabel(pr),
         })),
         initialValues: prices.map((pr) => pr.priceId), // pre-check all; user deselects
         required: false,
@@ -395,6 +442,10 @@ async function promptBilling(env, _ctx = {}, { provider: preselected } = {}) {
             `Activated ${activeTiers.length} product${activeTiers.length === 1 ? '' : 's'}. Wrote pricing snapshot to src/shared/billing-catalog.ts`,
           );
         }
+
+        const planPrices = await promptStripePlanPrices(env, activeTiers);
+        if (planPrices === null) return null;
+        Object.assign(vars, planPrices);
       } else {
         p.log.warn('No products selected, left the existing pricing snapshot unchanged.');
       }
@@ -1226,7 +1277,13 @@ const isSecretKey = (key) => SECRET_ENV_KEYS.has(key);
 // Billing is provider-tagged; infer the active provider from BILLING_PROVIDER
 // or, for hand-edited envs, from whichever provider secret is present.
 const BILLING_KEYS = {
-  stripe: ['BILLING_PROVIDER', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'],
+  stripe: [
+    'BILLING_PROVIDER',
+    'STRIPE_SECRET_KEY',
+    'STRIPE_WEBHOOK_SECRET',
+    'STRIPE_PRICE_STARTER',
+    'STRIPE_PRICE_PRO',
+  ],
   paddle: [
     'BILLING_PROVIDER',
     'PADDLE_API_KEY',

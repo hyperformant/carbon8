@@ -18,7 +18,7 @@ const filesRoutes = new Hono<{ Variables: HonoVariables }>();
 filesRoutes.use('/presign', createRateLimiter({ windowMs: 10 * 60 * 1000, max: 30 }));
 
 // z.object strips unknown keys by default: the key's owner always comes from the session.
-const presignSchema = z.object({
+export const presignSchema = z.object({
   kind: z.enum(['avatar', 'private']),
   contentType: z.string().min(1).max(127),
   size: z.number().int(),

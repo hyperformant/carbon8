@@ -17,8 +17,8 @@ import type { HonoVariables } from '../../types';
  *
  * GET reports which runtime-detectable `configure` features are set plus a
  * persisted "launching without charging" opt-out; the client turns these into
- * a completion percentage (see client/lib/setup-progress.ts). PATCH persists
- * the opt-out in app_settings alongside the theme.
+ * steps (see client/lib/setup-progress.ts). PATCH persists the opt-out in
+ * app_settings alongside the theme.
  */
 const setupRoutes = new Hono<{ Variables: HonoVariables }>();
 
@@ -51,7 +51,7 @@ setupRoutes.get('/', async (c) => {
   });
 });
 
-const patchSchema = z.object({ billingOptOut: z.boolean() });
+export const patchSchema = z.object({ billingOptOut: z.boolean() });
 
 setupRoutes.patch('/', async (c) => {
   const user = c.get('user');

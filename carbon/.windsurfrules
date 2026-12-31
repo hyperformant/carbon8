@@ -49,17 +49,17 @@
 - Don't build a parallel auth path: extend the existing auth instance (plugins, hooks) instead
 
 ### API Routes
-- Create in `src/server/routes/v1/`, mount in `src/server/index.ts`
+- Create in `src/server/routes/v1/`, mount in `src/server/index.ts`, describe in `src/server/openapi.ts`
 - Validate input with Zod schemas
 - Get user via `c.get('user')`, query via `withUserDb(user.id, (tx) => ...)`
 
 ### React Pages
 - Protected pages: wrap with `<ProtectedRoute>` in `App.tsx`
 - Admin pages: wrap with `<SuperAdminProtectedRoute>`
-- App pages use `<SidebarProvider>` + `<AppSidebar />` + `<SidebarInset>` layout
+- Both share `<AppLayout>`, which has the navigation; a new page only adds its link in `src/client/lib/navigation.ts`
 
 ### UI
-- **Two design libraries**: Shadcn UI primitives (`src/client/components/ui/`) for interface elements; Launch UI blocks (MIT, vendored copy/paste; retinted to the OKLCH palette) for marketing/landing sections. Build custom only when neither fits, and comment why.
+- **Two design libraries**: Shadcn UI primitives (`src/client/components/ui/`) for interface elements; Launch UI blocks (MIT, vendored copy/paste, in the app's own colors) for marketing/landing sections. Build custom only when neither fits, and comment why.
 - Shadcn UI components in `src/client/components/ui/`
 - Use `cn()` from `@/lib/utils` for conditional classes
 - Use `toast` from `sonner` for notifications

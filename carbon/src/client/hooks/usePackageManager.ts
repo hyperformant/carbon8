@@ -27,6 +27,8 @@ const VALID: Set<string> = new Set(['npm', 'pnpm', 'bun']);
 
 // Tiny external store so every hook instance shares the same value
 let current: PackageManager = (() => {
+  // A choice saved while the switcher was shown: without it, nobody could change it back.
+  if (!SHOW_PACKAGE_MANAGER_SWITCHER) return DEFAULT_PM;
   try {
     const v = localStorage.getItem(STORAGE_KEY);
     return v && VALID.has(v) ? (v as PackageManager) : DEFAULT_PM;

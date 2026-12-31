@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { planIdFromPriceId, plans } from '../../../shared/pricing';
@@ -32,7 +32,7 @@ for (const p of ['/checkout', '/setup', '/portal']) {
 // VALIDATION SCHEMAS
 // ============================================================================
 
-const checkoutSchema = z.object({
+export const checkoutSchema = z.object({
   priceId: z.string().min(1, 'Price ID is required'),
   type: z.enum(['user', 'organization']),
   organizationId: z.string().uuid().optional(),
@@ -40,7 +40,7 @@ const checkoutSchema = z.object({
   cancelUrl: z.string().url().optional(),
 });
 
-const portalSchema = z.object({
+export const portalSchema = z.object({
   type: z.enum(['user', 'organization']),
   organizationId: z.string().uuid().optional(),
   returnUrl: z.string().url().optional(),
@@ -322,11 +322,16 @@ billingRoutes.get('/subscription', requireOrgRole(ORG_BILLING_ROLES), async (c) 
       });
     }
 
-    // Get subscription from database (newest active one)
+    // Get subscription from database: the newest one that opens a plan (requirePlan)
     const [subscription] = await adminDb
       .select()
       .from(subscriptions)
-      .where(and(eq(subscriptions.customerId, customer.id), eq(subscriptions.status, 'active')))
+      .where(
+        and(
+          eq(subscriptions.customerId, customer.id),
+          inArray(subscriptions.status, ['active', 'trialing'])
+        )
+      )
       .orderBy(desc(subscriptions.createdAt))
       .limit(1);
 
@@ -480,7 +485,7 @@ billingRoutes.post('/checkout', requireAal2, requireOrgRole(ORG_BILLING_ROLES), 
 // SETUP (add payment method without subscribing, Stripe-only feature)
 // ============================================================================
 
-const setupSchema = z.object({
+export const setupSchema = z.object({
   type: z.enum(['user', 'organization']),
   organizationId: z.string().uuid().optional(),
 });

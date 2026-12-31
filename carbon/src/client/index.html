@@ -5,7 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#000000" />
 
@@ -40,9 +40,15 @@
          privacy-friendly analytics with no cookies. -->
     <!-- %ANALYTICS% -->
 
-    <!-- Dark theme - prevent any flash -->
+    <!-- No flash while the page loads: the visitor's light or dark choice and
+         the owner's saved colors are in place before the first paint. The
+         server answers /api/theme, so Vite must not look for that file. -->
+    <script src="/theme-init.js"></script>
+    <link rel="stylesheet" href="/api/theme" vite-ignore />
     <style>
-      html, body { background-color: #0d0d0d; color-scheme: dark; }
+      html, body { background-color: #fff; color-scheme: light; }
+      html:has([data-app]), html:has([data-app]) body { background-color: #e9eeee; }
+      html.dark, html.dark body { background-color: #000; color-scheme: dark; }
     </style>
   </head>
   <body>

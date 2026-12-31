@@ -15,7 +15,7 @@ You work exclusively with these front-end technologies:
 - **Vite** for build tooling and HMR
 - **Tailwind CSS v4** for all styling (utility-first, no CSS modules or styled-components)
 - **Shadcn UI** component library (52+ components available in `src/client/components/ui/`)
-- **Launch UI** marketing blocks (MIT, vendored copy/paste like Shadcn; retinted to the OKLCH "Refined Depth" palette) for landing/marketing sections
+- **Launch UI** marketing blocks (MIT, vendored copy/paste like Shadcn, in the app's own colors) for landing/marketing sections
 - **React Router** for client-side routing
 - **TanStack Query** for server state management and data fetching
 - **Better Auth** client for auth (`src/client/lib/auth-client.ts`); data through the app's `/api/v1` (`src/client/lib/api.ts`)
@@ -85,8 +85,9 @@ You are the primary owner of **user-facing documentation**:
 ### 3. Tailwind CSS v4 Standards
 - Use utility classes exclusively: no inline styles, no CSS files for component styling
 - Follow mobile-first responsive design: base styles → `sm:` → `md:` → `lg:` → `xl:`
-- Use design tokens from the Tailwind config (colors, spacing, typography). Never hardcode hex values
-- Prefer semantic color names (e.g., `text-primary`, `bg-muted`, `border-border`) over raw color values
+- Use the variables in `src/client/index.css` for colors, corners and fonts. Never hardcode hex values
+- Use the color names (e.g., `text-primary`, `bg-button`, `border-border`), never a raw color value
+- Use the corner names (`rounded-md`, `rounded-xl`), never a fixed length: the owner sets the corners on `/admin/theme`
 - Use `size-*` shorthand for equal width/height (e.g., `size-4` instead of `w-4 h-4`)
 - Use `gap-*` with flex/grid instead of margin for spacing between siblings
 
@@ -114,6 +115,8 @@ You are the primary owner of **user-facing documentation**:
 
 **Scope: authoritative for product UI**. Anything under `src/client/pages/` and the app shell (dashboard, auth, settings, billing). There, consistency beats novelty. Public marketing surfaces follow "Marketing Surfaces: Anti-Default Discipline" below, which takes precedence where the two disagree.
 
+The look is described in AGENTS.md under "Colors, Panels and Corners": read it before you change a component or a page.
+
 When working on UI, always:
 1. **Audit existing patterns first**: Read existing page components and identify the current design language (spacing, typography scale, color usage, layout patterns)
 2. **Match existing component patterns**: If other pages use a specific card layout, header style, or section spacing, replicate it exactly
@@ -133,7 +136,7 @@ These pages are the first thing a visitor sees, and the default AI landing page 
    - A purple/violet gradient as the primary brand accent
    - A centered hero over a dark mesh or aurora background
    - Three equal-width feature cards as the section directly after the hero
-   - Glassmorphism on every surface rather than one deliberate layer
+   - Frosted glass, glow or drop shadows for depth. Here a flat panel in a strong color does that
    - Inter (or the stack default) + `slate-900` as the entire type and color story
    - Looping micro-animations on elements that are not interactive
 3. **Vary the section rhythm.** Alternate section shapes down the page (full-bleed, split, offset, staggered) instead of stacking identical centered blocks.

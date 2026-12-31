@@ -334,7 +334,10 @@ function publishPr(changedFiles: string[]): void {
   run('git', ['checkout', '-B', branch]);
   run('git', ['add', ...relFiles]);
   run('git', ['commit', '-m', commitMessage()]);
-  run('git', ['push', '--force', 'origin', `HEAD:${branch}`]);
+  // The checkout keeps no login, so nothing the install runs can push. This
+  // one push gets it from gh, which reads the GH_TOKEN this step holds.
+  const login = ['-c', 'credential.helper=!gh auth git-credential'];
+  run('git', [...login, 'push', '--force', 'origin', `HEAD:${branch}`]);
 
   try {
     run('gh', ['pr', 'create', '--fill', '--head', branch, '--base', base]);

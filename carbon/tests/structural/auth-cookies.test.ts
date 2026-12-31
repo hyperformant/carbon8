@@ -7,7 +7,8 @@ import { mockEnv } from '../_helpers/env';
 const ROOT = join(__dirname, '..', '..');
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf-8');
 
-describe('Session cookies: on https every auth cookie is __Host-', () => {
+// Each test loads the whole auth server again, which takes over 5 s on a busy machine.
+describe('Session cookies: on https every auth cookie is __Host-', { timeout: 30_000 }, () => {
   // Projects share a parent domain (<project>.carbon8.run) that is not a
   // public suffix, so a sibling host can set cookies with Domain=<parent>
   // and is same-site. Browsers refuse a __Host- cookie that has a Domain or

@@ -19,7 +19,7 @@ const newsletterRoutes = new Hono<{ Variables: HonoVariables }>();
 // Rate limiting for subscribe (10 per 15 minutes per IP)
 newsletterRoutes.use('/subscribe', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 }));
 
-const subscribeSchema = z.object({
+export const subscribeSchema = z.object({
   email: z.string().email('Valid email is required').max(200),
   name: z.string().max(200).optional(),
 });

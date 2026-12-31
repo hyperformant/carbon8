@@ -7,7 +7,8 @@ order: 1
 ## Prerequisites
 
 - **Node.js 24.15+** ([Download](https://nodejs.org))
-- **Docker** ([Download](https://docker.com/get-started))
+- **Docker** ([Download](https://docker.com/get-started)) with Docker Compose 2.24.4 or newer. It runs your local database, file storage and proxy
+- **macOS or Linux**. On Windows, work inside [WSL2](https://learn.microsoft.com/en-us/windows/wsl/install), because the CLI doesn't run on Windows itself
 
 ## 1. Install the CLI
 
@@ -23,17 +24,17 @@ Installing globally puts the `carbon8` command on your PATH, so every command be
 carbon8 create my-app
 ```
 
-This scaffolds a complete full-stack application. You'll be prompted for an admin email and password. These become your first sign-in credentials.
+This scaffolds a complete full-stack application. You'll be prompted for an admin email and a password of at least 15 characters. These become your first sign-in credentials.
 
-Behind the scenes, `create` generates secure secrets, copies the template, installs dependencies, and initializes a git repository. When it finishes you'll have a complete project in the `my-app/` directory, ready for local development.
+Behind the scenes, `create` generates secure secrets, copies the template, and initializes a git repository with a first commit. When it finishes you'll have a complete project in the `my-app/` directory, ready for local development. The dependencies are installed the first time you run `carbon8 up`.
 
 ### What's Included
 
 | Category | Features |
 |----------|----------|
-| Auth | Email/password, magic links, OAuth (Google, Microsoft), MFA |
+| Auth | Email/password, magic links, passkeys, OAuth (Google, Microsoft), MFA |
 | Billing | Multi-provider (Stripe, Paddle, Polar) subscriptions, checkout, portal, plan gating |
-| Admin | Super admin panel, user/org management, impersonation, notifications, jobs, contact, newsletter |
+| Admin | Super admin panel, user/org management, impersonation, notifications, jobs, contact, newsletter, AI visibility, security events, logs, theme |
 | Content | MDX blog, changelog, docs (with search), legal pages (privacy, terms) |
 | Engagement | Contact form, newsletter (double opt-in), analytics (Plausible) |
 | Languages | Internationalized throughout. English ships; add more with `carbon8 configure globalization` |
@@ -46,31 +47,39 @@ cd my-app
 carbon8 up
 ```
 
-This single command boots your entire development environment:
+This single command boots your entire development environment. The first run installs the dependencies before it starts:
 
 1. **Starts Docker services**: your PostgreSQL database, a local S3 service for file uploads, and the Traefik reverse proxy
-2. **Runs database migrations**: creates tables, security policies, and your admin user
-3. **Launches dev servers**: Hono API on port 3000 and Vite on port 5173 with hot reloading
+2. **Runs database migrations**: creates tables and security policies
+3. **Launches dev servers**: Hono API on port 3000 and Vite on port 5173 with hot reloading. The API creates your admin user the first time it starts
+
+The command keeps running while you work. Ctrl+C stops the API and Vite, and `carbon8 down` stops the Docker services.
 
 Local services don't start by themselves after a reboot (so a deleted or moved project can't crash-loop in the background). Run `carbon8 up` again when you come back.
 
-Open [http://app.localhost](http://app.localhost) and sign in with the credentials you chose during creation. You'll be guided through onboarding to set up your profile, create an organization, and choose a plan.
+Open [http://localhost:5173](http://localhost:5173) and sign in with the credentials you chose during creation. You land on the dashboard. People who sign up get a short onboarding first: they set up a profile, create an organization, and choose a plan.
 
 | Service | URL |
 |---------|-----|
-| App | http://app.localhost |
-| Traefik Dashboard | http://app.localhost/admin/traefik/dashboard/ |
+| App | http://localhost:5173 |
+| Traefik Dashboard | http://localhost:5173/admin/traefik/dashboard/ |
+
+If other programs already use these ports, `carbon8 up` moves the whole project to free ones and prints the addresses it uses.
+
+### The admin area
+
+Your account is a `super_admin`. Open **Super Admin** in your account menu to manage users, organizations, jobs, logs, the theme and settings. It asks you to set up two-factor authentication first, because an admin account can change everything in the app. The overview there lists what is left to set up (email, payments, social login, analytics, deploy) and the command for each step.
 
 ### Documentation visibility
 
-Your admin account is a `super_admin`, and **Admin → Settings** carries two toggles for the documentation surfaces this project ships:
+**Super Admin → Settings** carries two toggles for the documentation surfaces this project ships:
 
-- **User Docs**: the guides at `/docs`, plus their links in the navigation, footer, pricing, and dashboard.
-- **API Docs**: the reference at `/api/docs` and the spec at `/api/openapi.json`, enforced server-side rather than merely hidden.
+- **User Docs**: the guides at `/docs`, plus their links in the navigation, home page, footer, and dashboard.
+- **API (API Docs, OpenAPI Spec, Swagger)**: the reference at `/api/docs`, the spec at `/api/openapi.json`, and in development the Swagger UI at `/api/swagger`. Enforced server-side rather than merely hidden.
 
-User Docs default to on. API Docs default to on in development and off in production, so a deployed app does not publish a map of its routes until you choose to. Turn one off and that surface stops serving, and every link to it disappears from the app.
+User Docs default to on. The API surface defaults to on in development and off in production, so a deployed app does not publish a map of its routes until you choose to. Turn one off and its pages, and every link to them, disappear from the app.
 
-Before deploying, configure `DOMAIN` in `.env.local` to match your production domain.
+For the API, the server then refuses the requests as well. For User Docs it does not: the build has already written copies of your guides for search engines and AI crawlers (`/llms.txt`, `/llms-full.txt`, `/docs/<slug>.md` and the text of each page), and the server keeps serving them. To take a guide away from everyone, delete its MDX file. See [SEO & AI Search](/docs/seo).
 
 ## 4. Deploy to Production
 
@@ -90,9 +99,9 @@ Run `deploy` from inside this project's directory:
 carbon8 deploy
 ```
 
-The bare `deploy` command opens a guided prompt that walks you through environment selection, mode (`compose`, `k8s`, or `k8s-ha`), region, and other settings. Behind the scenes it builds your app, pushes container images, and applies your infrastructure configuration. Traefik handles SSL certificates automatically via Let's Encrypt.
+The bare `deploy` command opens a guided prompt that walks you through the environment name, cloud provider, mode (`compose`, `k8s`, or `k8s-ha`), region, storage keys, DNS and domain. Behind the scenes it creates your servers, builds your app, puts it on them, and gets an SSL certificate from Let's Encrypt.
 
-See the [Deployment](/docs/deployment) guide for details on Docker Compose and Kubernetes options.
+Have an API token and storage keys from your cloud provider ready, and install Pulumi, which creates the servers. The [Deployment](/docs/deployment#prerequisites) guide lists everything you need and explains the Docker Compose and Kubernetes options.
 
 ## Project Structure
 
@@ -100,20 +109,21 @@ See the [Deployment](/docs/deployment) guide for details on Docker Compose and K
 src/
 ├── client/              # React SPA (Vite)
 ├── server/              # Hono API (Node.js)
-└── shared/              # Shared TypeScript types
+└── shared/              # Code both sides use (types, plans, theme, routes)
 
 db/
-└── migrations/          # Database migrations (Drizzle), applied at startup
+└── migrations/          # Database migrations (Drizzle), applied before the app starts
 
 content/
 ├── blog/                # Blog posts (MDX)
 ├── changelog/           # Release notes (MDX)
 └── docs/                # Documentation (MDX)
 
-docker-compose.yml       # Local dev environment (Postgres, Traefik)
+docker-compose.yml       # Local dev environment (Postgres, file storage, Traefik)
 docker-compose.prod.yml  # Production overlay
 k8s/                     # Kubernetes manifests (Kustomize)
-.env.local               # Local environment variables (git-ignored)
+.env                     # Your app's variables: what a deploy ships (git-ignored)
+.env.local               # This machine only: cloud tokens, local overrides (git-ignored)
 ```
 
 ## Next Steps
@@ -125,4 +135,5 @@ k8s/                     # Kubernetes manifests (Kustomize)
 - [Deployment](/docs/deployment): deploy to production
 - [Background Jobs](/docs/background-jobs): scheduled tasks with pg_cron
 - [Analytics](/docs/analytics): privacy-friendly analytics with Plausible
+- [SEO & AI Search](/docs/seo): how search engines and AI crawlers read your site
 - [Environments](/docs/environments): manage staging, dev, and production environments

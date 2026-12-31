@@ -7,7 +7,9 @@ This guide covers developing and testing the `carbon/` template directory locall
 From the **carbon8 repo root**, `pnpm dev` is the one-command way to boot the template for testing:
 
 ```bash
-pnpm dev    # ensures carbon/'s dev env exists, then runs `carbon8 up` in carbon/
+pnpm dev         # ensures carbon/'s dev env exists, then runs `carbon8 up` in carbon/
+pnpm dev:stop    # stops it
+pnpm dev:reset   # deletes the local data and images, for example after the baseline migrations were rewritten
 ```
 
 `carbon/.env` and `.env.local` are gitignored, so a fresh checkout has none. `pnpm dev` runs `npm run dev:init` inside `carbon/` for you when they're missing, then starts the stack via the working-tree CLI. Running `carbon8 up` directly from `carbon/` also works, but you must `npm run dev:init` first.

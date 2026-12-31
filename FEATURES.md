@@ -242,7 +242,7 @@
 - Admin Dashboard
   - Service health overview
   - Security settings (MFA enforcement toggle)
-  - Documentation visibility settings (User Docs `/docs` route, API Docs `/api/docs` + `/api/openapi.json`, server-enforced, both default on)
+  - Documentation visibility settings (User Docs `/docs` route, API Docs `/api/docs` + `/api/openapi.json`, server-enforced; User Docs start on, API Docs start off in production)
   - Locked accounts list with manual unlock
 - User Management
   - Paginated, searchable, sortable user list
@@ -324,8 +324,8 @@
 - Type-safe context injection (user and session per request)
 - Middleware stack: secure headers, timeout, logging, rate limiting, CORS, CSRF origin check, body size limit, session lookup
 - Structured logging via Pino (info in production, debug in development with pretty-printing)
-- OpenAPI 3.0 spec at `/api/openapi.json`
-- Scalar API Reference at `/api/docs` (dev only)
+- OpenAPI 3.1 spec at `/api/openapi.json`: every route of the app's own API, with its inputs, its answers and who may call it. A test fails while a route is missing
+- Scalar API Reference at `/api/docs`: on in development, off in production until a super admin turns it on
 - Swagger UI at `/api/swagger` (dev only)
 - Health check endpoints: `/api/health` (liveness probe, no DB check) and `/api/health/ready` (readiness probe, checks DB connectivity)
 - Admin API endpoints: `GET /api/v1/admin/stats` (super admin stats), `GET /api/v1/admin/performance` (service performance/health checks)
@@ -334,11 +334,11 @@
 - Graceful shutdown on SIGINT/SIGTERM (10-second drain timeout)
 - Periodic maintenance via pg_cron (login attempt, notification, expired session and crawler cleanup, job history pruning)
 
-## UI Components (59)
+## UI Components (56)
 
 - Built on Shadcn UI patterns with Radix UI, Base UI, and CVA for variants
 - Styled with Tailwind CSS v4
-- **Forms (13):** Button (7 variants, 8 sizes, SparkBurst effect), Input, Textarea, Checkbox, RadioGroup, Switch, Select, Slider, InputOTP, Calendar, Label, Field system (inline/horizontal/responsive), InputGroup (addons, icons, buttons)
+- **Forms (13):** Button (6 variants, 8 sizes), Input, Textarea, Checkbox, RadioGroup, Switch, Select, Slider, InputOTP, Calendar, Label, Field system (inline/horizontal/responsive), InputGroup (addons, icons, buttons)
 - **Data Display (5):** Table, Chart (Recharts wrapper with theme-aware CSS vars), Badge, Avatar, Item (composable list items)
 - **Navigation (5):** Sidebar (collapsible, cookie-persisted, mobile sheet, `Cmd+B` shortcut), NavigationMenu, Breadcrumb, Tabs, Pagination
 - **Overlays & Modals (6):** Dialog, AlertDialog, Sheet (slide-in panel), Drawer (bottom, via Vaul), Tooltip, HoverCard
@@ -346,6 +346,7 @@
 - **Feedback & Status (5):** Alert, Toaster (Sonner), Progress, Skeleton, Spinner
 - **Layout & Structure (9):** Card, Separator, ScrollArea, ResizablePanel, AspectRatio, Collapsible, ButtonGroup, Empty state, Popover
 - **Miscellaneous (5):** Accordion, Carousel (Embla), Toggle, ToggleGroup, Kbd (keyboard shortcut display)
+- **Marketing pages (4):** Section (plain or a panel in one of four colors), FeatureItem, LinkButton, Screenshot (light and dark image)
 
 ## SEO
 

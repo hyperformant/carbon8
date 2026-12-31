@@ -214,9 +214,11 @@ When each one leaves something alone, and why: [docs/internals.md](./docs/intern
 
 ## Pull requests
 
+**Small visual changes: look first, then the pull request.** `pnpm dev` runs from the main checkout and shows an edit there within seconds. So edit in that checkout, on a branch, never in a worktree, and leave the change uncommitted while the person looks at it. Collect the whole round of changes. When they are happy, run the tests, commit and open one pull request.
+
 CI is the full gate. How a change lands:
 
-1. Run only the tests your change touches (`pnpm exec vitest run --project unit <path>`). The push hook runs lint and the unit tests related to your changes; CI runs everything.
+1. Run only the tests your change touches (`pnpm exec vitest run --project unit <path>`). The push hook runs lint, the unit tests related to your changes and, for a change in `carbon/`, the template's lint, types, unit and component tests; CI runs everything.
 2. Finish the review rounds on the local branch, then push once. Every push starts a full CI round. Measured 2026-12-01: pull requests pushed once merged in 7 to 12 minutes; those pushed 4 to 6 times took 57 to 118.
 3. Open the pull request and run `gh pr merge <n> --auto --squash` right away. GitHub merges it when the required checks pass.
 4. Do not wait for it, and do not merge pull requests one at a time. A branch need not be up to date with main; update it only on a conflict.
@@ -243,8 +245,9 @@ To run/test the `carbon/` template in place (the contributor inner loop), use `p
 ```bash
 pnpm dev         # ensures carbon/ has a dev env (runs dev:init if .env/.env.local are missing), then runs `carbon8 up` in carbon/
 pnpm dev:stop    # the opposite: runs `carbon8 down` in carbon/, stopping the dev stack's Docker services
+pnpm dev:reset   # runs `carbon8 reset` in carbon/: deletes the local data and images, for example after the baseline migrations were rewritten
 ```
 
-Generated projects never hit a missing-env wall: `carbon8 create` writes their `.env`/`.env.local` at create time. Only the `carbon/` source tree has no create step, and its env files are gitignored, so a fresh checkout has none. `pnpm dev` (`scripts/dev.js`) bootstraps them, then starts the stack via the working-tree CLI (`src/cli.js`) rather than whatever `carbon8` is globally linked. Running `carbon8 up` directly from `carbon/` still works, but requires you to `pnpm dev:init` first.
+Generated projects never hit a missing-env wall: `carbon8 create` writes their `.env`/`.env.local` at create time. Only the `carbon/` source tree has no create step, and its env files are gitignored, so a fresh checkout has none. `pnpm dev` (`scripts/dev.js`) bootstraps them, then starts the stack via the working-tree CLI (`src/cli.js`) rather than whatever `carbon8` is globally linked. `carbon8 up`, `down` and `reset` also run directly in `carbon/`, after `npm run dev:init` there. The other project commands (`deploy`, `add`, `destroy`, ...) refuse that folder: it is the template, not a project (`src/lib/project-guard.js`).
 
 Never parse env text by hand or build a `KEY=value` line yourself. `src/lib/dotenv.js` (copied byte for byte to `carbon/scripts/lib/dotenv.js`) is the one reader and writer of every `.env*` file, and `tests/unit/lib/dotenv-dialect-census.test.ts` fails on anything that goes around it. The grammar and why: [docs/internals.md](./docs/internals.md#the-dotenv-dialect).

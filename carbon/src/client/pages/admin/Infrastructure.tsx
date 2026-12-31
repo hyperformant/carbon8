@@ -17,7 +17,7 @@ import { ContentPanel } from '@/components/ContentPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useServicesStatus } from '@/hooks/api/useServicesStatus';
+import { type ServiceStatus, useServicesStatus } from '@/hooks/api/useServicesStatus';
 import { cn } from '@/lib/utils';
 
 // Service topology: layers from top (user-facing) to bottom (data)
@@ -57,15 +57,14 @@ function topologyLayers(t: TFunction) {
   ] as const;
 }
 
-function StatusDot({ status }: { status: 'healthy' | 'unhealthy' | 'unknown' | 'not_running' }) {
+function StatusDot({ status }: { status: ServiceStatus['status'] }) {
   return (
     <span
       className={cn(
         'inline-block size-2.5 rounded-full',
         status === 'healthy' && 'bg-success',
         status === 'unhealthy' && 'bg-destructive',
-        status === 'unknown' && 'bg-warning',
-        status === 'not_running' && 'bg-muted-foreground/30'
+        status === 'unknown' && 'bg-warning'
       )}
     />
   );
@@ -73,10 +72,16 @@ function StatusDot({ status }: { status: 'healthy' | 'unhealthy' | 'unknown' | '
 
 export default function Infrastructure() {
   const { t } = useTranslation();
-  const layers = topologyLayers(t);
   const { data, isLoading } = useServicesStatus();
 
   const serviceMap = new Map(data?.services.map((s) => [s.container, s]) ?? []);
+  // Only the containers this environment runs, and no layer without one.
+  const layers = topologyLayers(t)
+    .map((layer) => ({
+      ...layer,
+      running: layer.services.flatMap((name) => serviceMap.get(name) ?? []),
+    }))
+    .filter((layer) => layer.running.length > 0);
 
   return (
     <>
@@ -117,65 +122,49 @@ export default function Infrastructure() {
               <div className="flex items-center justify-center py-12">
                 <Loader2 className="size-6 animate-spin text-muted-foreground" />
               </div>
+            ) : !data ? (
+              <p className="py-8 text-center text-destructive">{t('common.notLoaded')}</p>
             ) : (
               <div className="space-y-3">
-                {layers.map((layer, i) => {
-                  const layerServices = layer.services
-                    .map((name) => ({
-                      name,
-                      status: serviceMap.get(name),
-                    }))
-                    // Only containers this environment runs.
-                    .filter((s) => s.status);
-
-                  if (layerServices.length === 0) return null;
-
-                  return (
-                    <div key={layer.key}>
-                      {/* Layer */}
-                      <div className="rounded-lg border p-4">
-                        <div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
-                          <layer.icon className="size-4" />
-                          <span className="font-medium">{layer.name}</span>
-                          <span className="text-xs">({layer.description})</span>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {layerServices.map((svc) => (
-                            <div
-                              key={svc.name}
-                              className={cn(
-                                'flex items-center gap-2 rounded-md border px-3 py-2 text-sm',
-                                svc.status?.status === 'healthy' &&
-                                  'border-success/20 bg-success/5',
-                                svc.status?.status === 'unhealthy' &&
-                                  'border-destructive/20 bg-destructive/5',
-                                svc.status?.status === 'unknown' &&
-                                  'border-warning/20 bg-warning/5',
-                                !svc.status && 'border-border/50 opacity-40'
-                              )}
-                            >
-                              <StatusDot status={svc.status?.status ?? 'not_running'} />
-                              <span className="font-medium">{svc.status?.name ?? svc.name}</span>
-                              {svc.status?.latencyMs !== undefined &&
-                                svc.status.status === 'healthy' && (
-                                  <span className="text-xs text-muted-foreground">
-                                    {svc.status.latencyMs}ms
-                                  </span>
-                                )}
-                            </div>
-                          ))}
-                        </div>
+                {layers.map((layer, i) => (
+                  <div key={layer.key}>
+                    {/* Layer */}
+                    <div className="rounded-lg border p-4">
+                      <div className="mb-3 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                        <layer.icon className="size-4 shrink-0" />
+                        <span className="font-medium">{layer.name}</span>
+                        <span className="text-xs">({layer.description})</span>
                       </div>
-
-                      {/* Connector */}
-                      {i < layers.length - 1 && layerServices.length > 0 && (
-                        <div className="flex justify-center py-1">
-                          <div className="h-3 w-px bg-border" />
-                        </div>
-                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {layer.running.map((svc) => (
+                          <div
+                            key={svc.container}
+                            className={cn(
+                              'flex items-center gap-2 rounded-md border px-3 py-2 text-sm',
+                              svc.status === 'unhealthy' && 'border-destructive',
+                              svc.status === 'unknown' && 'border-warning'
+                            )}
+                          >
+                            <StatusDot status={svc.status} />
+                            <span className="font-medium">{svc.name}</span>
+                            {svc.latencyMs !== undefined && svc.status === 'healthy' && (
+                              <span className="text-xs text-muted-foreground">
+                                {svc.latencyMs}ms
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  );
-                })}
+
+                    {/* Connector */}
+                    {i < layers.length - 1 && (
+                      <div className="flex justify-center py-1">
+                        <div className="h-3 w-px bg-border" />
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </CardContent>
@@ -191,16 +180,17 @@ export default function Infrastructure() {
             <CardDescription>Configuration and deployment details</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <InfoRow label="Environment" value={data?.environment ?? ''} />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <InfoRow label="Environment" value={data?.environment} />
               <InfoRow label="Version" value={import.meta.env.VITE_APP_VERSION || '0.1.0'} />
               <InfoRow label="Site URL" value={window.location.origin} />
               <InfoRow
                 label="HA Mode"
                 value={
-                  data?.services.some((s) => s.container.includes('standby'))
+                  data &&
+                  (data.services.some((s) => s.container.includes('standby'))
                     ? 'Multi-region'
-                    : 'Single region'
+                    : 'Single region')
                 }
               />
             </div>
@@ -214,11 +204,11 @@ export default function Infrastructure() {
   );
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({ label, value }: { label: string; value: string | undefined }) {
   return (
     <div className="rounded-lg border p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-sm font-medium truncate">{value}</p>
+      <p className="mt-0.5 text-sm font-medium">{value ?? '–'}</p>
     </div>
   );
 }

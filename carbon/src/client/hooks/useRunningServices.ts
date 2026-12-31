@@ -41,11 +41,16 @@ async function fetchAddonState(): Promise<AddonState> {
  * The server is the only source of which add-ons are on (the services-status
  * API, super admin only). One app image serves every environment and mode, so
  * nothing about add-ons is in the build.
+ *
+ * The server refuses everyone else and counts that as a forbidden request on the
+ * Security Events page. So a component that other users see too asks only when
+ * `enabled`.
  */
-export function useEnabledServices() {
+export function useEnabledServices({ enabled = true }: { enabled?: boolean } = {}) {
   const { data, isLoading } = useQuery({
     queryKey: ['running-services'],
     queryFn: fetchAddonState,
+    enabled,
     staleTime: 30 * 1000, // 30 seconds
     refetchInterval: 60 * 1000, // Refresh every minute
   });
