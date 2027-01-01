@@ -1907,3 +1907,13 @@ vulnerabilities:
       - "usr/local/bin/wal-g"
     expired_at: 2027-02-21
     statement: "golang.org/x/net v0.62.0 (fixed 0.64.0). wal-g 3.0.10 pins this module; a wal-g version bump is what moves it. Images: postgres:17.12-walg3.0.10-r1."
+  - id: CVE-2026-154739
+    purls:
+      - "pkg:apk/alpine/sqlite-libs@3.53.4-r0?distro=3.24.4"
+    expired_at: 2027-01-31
+    statement: "sqlite-libs 3.53.4-r0 (fixed 3.54.1-r2). The driver does not use SQLite: it is there for Python, which only two XFS tools need that the driver never runs. Take the next hcloud-csi-driver release, whose build installs the fix. Images: hcloud-csi-driver:v2.25.0."
+  - id: CVE-2026-154740
+    purls:
+      - "pkg:apk/alpine/sqlite-libs@3.53.4-r0?distro=3.24.4"
+    expired_at: 2027-01-31
+    statement: "sqlite-libs 3.53.4-r0 (fixed 3.54.1-r2). The driver does not use SQLite: it is there for Python, which only two XFS tools need that the driver never runs. Take the next hcloud-csi-driver release, whose build installs the fix. Images: hcloud-csi-driver:v2.25.0."
